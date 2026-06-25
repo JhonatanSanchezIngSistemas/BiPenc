@@ -16,8 +16,8 @@ import 'package:bipenc/utilidades/fiscal.dart';
 import 'package:path/path.dart' as p;
 import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/servicios/servicio_configuracion.dart';
-import 'package:bipenc/arquitectura/constantes/categorias_producto.dart';
-import 'package:bipenc/arquitectura/constantes/estados_producto.dart';
+import 'package:bipenc/base/constantes/categorias_producto.dart';
+import 'package:bipenc/base/constantes/estados_producto.dart';
 import 'package:bipenc/servicios/supabase/servicio_monitoreo.dart';
 import 'package:bipenc/datos/modelos/perfil.dart';
 import 'package:sqflite/sqflite.dart';
@@ -877,7 +877,12 @@ class ServicioSupabase {
   static Future<List<Producto>> obtenerProductosParaAuditoria() =>
       _obtenerProductosParaAuditoria();
 
-  static Future<bool> aprobarProducto(String id) => _aprobarProducto(id);
+  static Future<bool> aprobarProducto(
+    String sku,
+    double precioBase,
+    double precioMayorista,
+  ) =>
+      _aprobarProducto(sku, precioBase, precioMayorista);
 
   // ──────────────────────────────────────────────
   // Helpers

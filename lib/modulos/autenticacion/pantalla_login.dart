@@ -338,15 +338,74 @@ class _PantallaLoginState extends State<PantallaLogin> {
                         style: TextStyle(
                             color: Colors.tealAccent.withValues(alpha: 0.8)),
                       ),
+                      const SizedBox(height: 24),
+                      // Caja de texto de PIN alternativo para ingresar cuando falla la huella
+                      Container(
+                        constraints: const BoxConstraints(maxWidth: 250),
+                        child: Column(
+                          children: [
+                            TextField(
+                              controller: _passCtrl,
+                              obscureText: true,
+                              keyboardType: TextInputType.number,
+                              maxLength: 6,
+                              style: const TextStyle(color: Colors.white),
+                              textAlign: TextAlign.center,
+                              decoration: InputDecoration(
+                                hintText: 'PIN / Contraseña Alternativo',
+                                hintStyle: const TextStyle(color: Colors.grey),
+                                counterText: '',
+                                enabledBorder: UnderlineInputBorder(
+                                  borderSide: BorderSide(color: Colors.grey.shade700),
+                                ),
+                                focusedBorder: const UnderlineInputBorder(
+                                  borderSide: BorderSide(color: Colors.tealAccent),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: _isAuthenticating ? null : () async {
+                                final pin = _passCtrl.text;
+                                if (pin.isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Ingresa tu PIN/Contraseña')),
+                                  );
+                                  return;
+                                }
+                                setState(() => _isAuthenticating = true);
+                                final ok = await context.read<GestorSesion>().desbloquearConPin(pin);
+                                setState(() => _isAuthenticating = false);
+                                if (ok && mounted) {
+                                  await _ingresarApp();
+                                } else if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('PIN/Contraseña incorrecto'),
+                                      backgroundColor: Colors.redAccent,
+                                    ),
+                                  );
+                                }
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.tealAccent,
+                                foregroundColor: Colors.black,
+                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                              ),
+                              child: const Text('Ingresar con PIN'),
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 32),
                       TextButton(
                         onPressed: () async {
                           await context.read<GestorSesion>().cerrarSesion();
                           ServicioSesion().limpiarSesion();
                           try {
-                            await ServicioBackend.cerrarSesion();
+                             await ServicioBackend.cerrarSesion();
                           } catch (_) {
-                            // Ignorar fallos de red al cerrar sesión.
+                             // Ignorar fallos de red al cerrar sesión.
                           }
                           _checkSession();
                         },

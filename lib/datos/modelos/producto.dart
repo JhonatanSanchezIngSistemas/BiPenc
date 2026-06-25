@@ -395,25 +395,3 @@ class ItemCarrito {
       'ItemCarrito(${producto.nombre} x$cantidad @ \$$precioActual = \$$subtotal)';
 }
 
-class Perfil {
-  final String id;
-  final String nombre;
-  final String apellido;
-  final String alias;
-  final String rol;
-  final String estado;
-  final String? deviceId;
-
-  Perfil({
-    required this.id,
-    required this.nombre,
-    this.apellido = '',
-    this.alias = '',
-    this.rol = 'VENTAS',
-    this.estado = 'ACTIVO',
-    this.deviceId,
-  });
-
-  String get nombreCompleto =>
-      '$nombre${apellido.isNotEmpty ? ' $apellido' : ''}';
-}

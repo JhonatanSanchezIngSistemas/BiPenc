@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../servicios/servicio_sesion.dart';
-import '../../datos/modelos/producto.dart';
+import '../../datos/modelos/perfil.dart';
 import '../../base/tema.dart';
 
 class MenuLateral extends StatelessWidget {

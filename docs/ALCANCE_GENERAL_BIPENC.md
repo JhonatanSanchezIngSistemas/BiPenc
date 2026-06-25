@@ -42,6 +42,10 @@ Análisis reconstruido el **2026-05-16** desde commit `797e9e1d`:
 - No se detectaron “surprising connections” entre módulos (buen indicador de límites).
 - `Community 0` (caja/componentes) tiene cohesión baja: normal por composición de widgets, pero es buen candidato para **ordenar por sub-feature** (escaneo/cobro/carrito/pedido) si queremos mejorar navegabilidad.
 
+## Hitos de Infraestructura / Backend
+
+- **[2026-05-17] Venta Idempotente y Atómica (Supabase RPC)**: Se aplicaron las migraciones faltantes (`018_link_pedido_venta.sql`), y se corrigió y desplegó el RPC `insert_venta_with_items`. Esto asegura que la cabecera de la venta y sus ítems (`venta_items`) se inserten en una sola transacción en el motor de base de datos, eliminando las discrepancias detectadas previamente (ventas huérfanas de ítems) y evitando tener que recurrir al inestable fallback de la app.
+
 ## Checklist rápido (antes de commitear)
 
 - `flutter analyze`

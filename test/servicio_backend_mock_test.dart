@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/datos/modelos/presentacion.dart';
+import 'package:bipenc/datos/modelos/perfil.dart';
 import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -67,7 +68,13 @@ class MockProveedorBackend implements ProveedorBackend {
   Future<bool> tieneConexionRemota() async => tieneConexion;
 
   @override
+  Future<String?> obtenerCorreoActual() async => 'tester@bipenc.local';
+
+  @override
   Future<bool> sincronizarProductos() async => !debeFallar;
+
+  @override
+  Future<DateTime?> obtenerUltimaActualizacionProductos() async => null;
 
   // ── Stubs que retornan valores seguros ──────────────────────────────────
   @override
@@ -77,9 +84,9 @@ class MockProveedorBackend implements ProveedorBackend {
   Future<void> cerrarSesion() async {}
 
   @override
-  Future<Map<String, dynamic>?> getEmpresaConfig() async => null;
+  Future<Map<String, dynamic>?> getConfiguracionEmpresa() async => null;
   @override
-  Future<void> upsertEmpresaConfig(Map<String, dynamic> values) async {}
+  Future<void> upsertConfiguracionEmpresa(Map<String, dynamic> values) async {}
   @override
   Future<List<Map<String, dynamic>>> obtenerConfigCorrelativos() async => [];
   @override
@@ -119,11 +126,10 @@ class MockProveedorBackend implements ProveedorBackend {
   Future<AuthResponse?> iniciarSesion(String email, String password) async =>
       null;
   @override
-  Future<String?> crearCuenta(
-          String email, String password, String nombre, String apellido) async =>
-      null;
-  @override
   Future<double?> obtenerIgvRate() async => null;
+
+  @override
+  Future<bool?> obtenerStockHabilitado() async => true;
   @override
   Future<void> upsertModoPrueba(bool enabled) async {}
   @override

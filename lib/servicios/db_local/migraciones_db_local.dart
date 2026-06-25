@@ -411,6 +411,32 @@ class MigracionesDbLocal {
         fecha TEXT NOT NULL
       )
     ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS stock_depositos (
+        deposito_id TEXT NOT NULL,
+        producto_id TEXT NOT NULL,
+        presentacion_id TEXT NOT NULL,
+        cantidad INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (deposito_id, producto_id, presentacion_id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS paquetes_abiertos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deposito_id TEXT NOT NULL,
+        producto_id TEXT NOT NULL,
+        presentacion_origen_id TEXT NOT NULL,
+        presentacion_destino_id TEXT NOT NULL,
+        unidades_generadas INTEGER NOT NULL,
+        unidades_restantes INTEGER NOT NULL,
+        factor_origen INTEGER NOT NULL,
+        factor_destino INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
   }
 
   static Future<void> migrateSensitiveCachesV23(Database db) async {
@@ -784,6 +810,32 @@ class MigracionesDbLocal {
     ''');
 
     await db.execute('''
+      CREATE TABLE IF NOT EXISTS stock_depositos (
+        deposito_id TEXT NOT NULL,
+        producto_id TEXT NOT NULL,
+        presentacion_id TEXT NOT NULL,
+        cantidad INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (deposito_id, producto_id, presentacion_id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS paquetes_abiertos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deposito_id TEXT NOT NULL,
+        producto_id TEXT NOT NULL,
+        presentacion_origen_id TEXT NOT NULL,
+        presentacion_destino_id TEXT NOT NULL,
+        unidades_generadas INTEGER NOT NULL,
+        unidades_restantes INTEGER NOT NULL,
+        factor_origen INTEGER NOT NULL,
+        factor_destino INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
       CREATE TABLE caja_turnos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         abierto_at TEXT NOT NULL,
@@ -887,6 +939,10 @@ class MigracionesDbLocal {
         'CREATE INDEX IF NOT EXISTS idx_clientes_cache_updated ON clientes_cache(updated_at DESC)');
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_config_corr_tipo_serie ON config_correlativos(tipo_documento, serie)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_stock_depositos_prod_pres ON stock_depositos(producto_id, presentacion_id)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_paquetes_abiertos_fifo ON paquetes_abiertos(producto_id, deposito_id, created_at ASC)');
   }
 
   static Future<void> hardResetDatabase() async {
@@ -901,6 +957,8 @@ class MigracionesDbLocal {
       await txn.delete('caja_turnos');
       await txn.delete('document_cache');
       await txn.delete('clientes_cache');
+      await txn.delete('stock_depositos');
+      await txn.delete('paquetes_abiertos');
     });
     RegistroApp.info('Hard Reset ejecutado: DB local limpia', tag: 'LOCAL_DB');
   }

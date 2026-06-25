@@ -130,6 +130,34 @@ class RepositorioCajaLocal {
       where: 'id = ?',
       whereArgs: [turnoId],
     );
+
+    if (diferencia != 0) {
+      final detalleDesc =
+          'Descuadre de caja. Turno ID: $turnoId. Esperado: \$${montoTeorico.toStringAsFixed(2)}. Real: \$${montoCierreReal.toStringAsFixed(2)}. Diferencia: \$${diferencia.toStringAsFixed(2)}. Obs: ${observaciones ?? "N/A"}';
+
+      await RepositorioAuditoriaLocal.logAudit(
+        accion: 'DESCUADRE_CAJA',
+        usuario: aliasUsuario,
+        detalle: detalleDesc,
+      );
+
+      final syncId =
+          'audit_caja_${turnoId}_${DateTime.now().millisecondsSinceEpoch}';
+      final datosAudit = {
+        'accion': 'DESCUADRE_CAJA',
+        'usuario': aliasUsuario,
+        'detalle': detalleDesc,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      };
+
+      await RepositorioSyncLocal.insertarEnSyncQueueV2(
+        id: syncId,
+        tabla: 'audit_logs',
+        operacion: 'INSERT',
+        datosJson: jsonEncode(datosAudit),
+      );
+    }
+
     return true;
   }
 }

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import '../datos/modelos/producto.dart';
+import '../datos/modelos/perfil.dart';
 import '../utilidades/registro_app.dart';
 import 'servicio_backend.dart';
 import 'servicio_db_local.dart';

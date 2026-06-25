@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -404,6 +403,19 @@ class ServicioDbLocal {
           String productId, int cantidad) async =>
       RepositorioProductosLocal.decrementarStockConVersioning(
           productId, cantidad);
+
+  static Future<void> descontarStockConFraccionamiento({
+    required String depositoId,
+    required String productoId,
+    required String presentacionId,
+    int cantidad = 1,
+  }) async =>
+      RepositorioProductosLocal.descontarStockConFraccionamiento(
+        depositoId: depositoId,
+        productoId: productoId,
+        presentacionId: presentacionId,
+        cantidad: cantidad,
+      );
 
   static Future<List<Producto>> obtenerProductosModificadosLocalmente() async =>
       RepositorioProductosLocal.obtenerProductosModificadosLocalmente();

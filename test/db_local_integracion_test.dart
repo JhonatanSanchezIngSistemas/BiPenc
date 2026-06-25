@@ -169,5 +169,73 @@ void main() {
       final all = await ServicioDbLocal.buscarLocal('');
       expect(all, isNotEmpty);
     });
+
+    test('fraccionamiento: abre paquete mayor si unidad sin stock', () async {
+      final productoFx = producto.copyWith(presentaciones: [
+        Presentacion(
+          id: 'unid',
+          skuCode: producto.skuCode,
+          name: 'Unidad',
+          conversionFactor: 1,
+          prices: [PuntoPrecio(type: 'NORMAL', amount: 2.5)],
+        ),
+        Presentacion(
+          id: 'caja',
+          skuCode: producto.skuCode,
+          name: 'Caja',
+          conversionFactor: 12,
+          prices: [PuntoPrecio(type: 'NORMAL', amount: 25.0)],
+        ),
+      ]);
+      await ServicioDbLocal.upsertProducto(productoFx);
+
+      final db = await ServicioDbLocal.database;
+      final ts = DateTime.now().toIso8601String();
+      await db.insert('stock_depositos', {
+        'deposito_id': 'DEP-1',
+        'producto_id': productoFx.id,
+        'presentacion_id': 'unid',
+        'cantidad': 0,
+        'updated_at': ts,
+      });
+      await db.insert('stock_depositos', {
+        'deposito_id': 'DEP-1',
+        'producto_id': productoFx.id,
+        'presentacion_id': 'caja',
+        'cantidad': 1,
+        'updated_at': ts,
+      });
+
+      await ServicioDbLocal.descontarStockConFraccionamiento(
+        depositoId: 'DEP-1',
+        productoId: productoFx.id,
+        presentacionId: 'unid',
+        cantidad: 1,
+      );
+
+      final unid = await db.query('stock_depositos',
+          where:
+              'deposito_id = ? AND producto_id = ? AND presentacion_id = ?',
+          whereArgs: ['DEP-1', productoFx.id, 'unid'],
+          limit: 1);
+      final caja = await db.query('stock_depositos',
+          where:
+              'deposito_id = ? AND producto_id = ? AND presentacion_id = ?',
+          whereArgs: ['DEP-1', productoFx.id, 'caja'],
+          limit: 1);
+      expect(unid, isNotEmpty);
+      expect(caja, isNotEmpty);
+      expect((unid.first['cantidad'] as int), 11);
+      expect((caja.first['cantidad'] as int), 0);
+
+      final eventos = await db.query('paquetes_abiertos',
+          where: 'deposito_id = ? AND producto_id = ?',
+          whereArgs: ['DEP-1', productoFx.id]);
+      expect(eventos.length, 1);
+      expect(eventos.first['presentacion_origen_id'], 'caja');
+      expect(eventos.first['presentacion_destino_id'], 'unid');
+      expect(eventos.first['unidades_generadas'], 12);
+      expect(eventos.first['unidades_restantes'], 12);
+    });
   });
 }

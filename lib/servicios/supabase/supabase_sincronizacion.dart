@@ -493,3 +493,48 @@ Future<void> _procesarSyncQueueV2() async {
         tag: 'SYNC', error: e);
   }
 }
+
+Future<(bool, String)> _syncAll(
+    {bool soloProductos = false, bool soloVentas = false}) async {
+  try {
+    if (!soloVentas) {
+      final ok = await _sincronizarProductos();
+      if (!ok) return (false, 'sync productos falló');
+    }
+    if (!soloProductos) {
+      await _subirVentasPendientes();
+    }
+    await _procesarSyncQueueV2();
+    return (true, '');
+  } catch (e, st) {
+    RegistroApp.warn('syncAll falló', tag: 'SYNC', error: e, stackTrace: st);
+    return (false, e.toString());
+  }
+}
+
+Future<void> _sincronizarDepositos() async {
+  RegistroApp.debug('sincronizarDepositos: no-op (sin cache local)',
+      tag: 'SYNC');
+}
+
+Future<void> _sincronizarStockMultiDeposito() async {
+  RegistroApp.debug('sincronizarStockMultiDeposito: no-op (pendiente)',
+      tag: 'SYNC');
+}
+
+Future<DateTime?> _obtenerMaxUpdatedProductos() async {
+  try {
+    final row = await ServicioSupabase.client
+        .from('productos')
+        .select('updated_at')
+        .order('updated_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    if (row == null) return null;
+    return DateTime.tryParse(row['updated_at']?.toString() ?? '');
+  } catch (e, st) {
+    RegistroApp.warn('No se pudo leer updated_at productos',
+        tag: 'SYNC', error: e, stackTrace: st);
+    return null;
+  }
+}

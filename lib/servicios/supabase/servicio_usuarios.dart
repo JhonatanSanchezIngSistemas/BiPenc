@@ -80,11 +80,10 @@ class ServicioUsuariosSupabase {
         'rol': rolLimpio,
       });
 
-      if (response.error != null) {
-        throw Exception(response.error!.message);
-      }
       if (response.status < 200 || response.status >= 300) {
-        throw Exception('Error invitando usuario (HTTP ${response.status})');
+        final data = response.data;
+        final details = data == null ? '' : ': $data';
+        throw Exception('Error invitando usuario (HTTP ${response.status})$details');
       }
     } catch (e) {
       RegistroApp.error('Error invitando usuario', tag: 'USUARIOS', error: e);

@@ -5,6 +5,7 @@ import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/servicios/servicio_supabase.dart';
 import 'package:bipenc/servicios/supabase/servicio_monitoreo.dart';
 import 'package:bipenc/datos/modelos/perfil.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class SesionBackend {
   final String id;
@@ -517,8 +518,16 @@ class ServicioBackend {
   static Future<Map<String, dynamic>?> getConfiguracionEmpresa() =>
       _proveedor.getConfiguracionEmpresa();
 
+  // Alias legacy (UI vieja)
+  static Future<Map<String, dynamic>?> getEmpresaConfig() =>
+      getConfiguracionEmpresa();
+
   static Future<void> upsertConfiguracionEmpresa(Map<String, dynamic> values) =>
       _proveedor.upsertConfiguracionEmpresa(values);
+
+  // Alias legacy (UI vieja)
+  static Future<void> upsertEmpresaConfig(Map<String, dynamic> values) =>
+      upsertConfiguracionEmpresa(values);
 
   static Future<List<Map<String, dynamic>>> obtenerConfigCorrelativos() =>
       _proveedor.obtenerConfigCorrelativos();
@@ -575,6 +584,21 @@ class ServicioBackend {
 
   static Future<AuthResponse?> iniciarSesion(String email, String password) =>
       _proveedor.iniciarSesion(email, password);
+
+  @Deprecated(
+      'Registro público eliminado. Usa invitación (Edge Function admin_invitar_usuario).')
+  static Future<String?> crearCuenta(
+    String email,
+    String password,
+    String nombre,
+    String apellido,
+  ) async {
+    RegistroApp.warning(
+      'Intento de registro público bloqueado (email=$email)',
+      tag: 'AUTH',
+    );
+    return 'Registro público deshabilitado. Solicita invitación al administrador.';
+  }
 
   static Future<double?> obtenerIgvRate() => _proveedor.obtenerIgvRate();
 
