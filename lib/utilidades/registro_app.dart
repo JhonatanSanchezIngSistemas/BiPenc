@@ -8,19 +8,19 @@ class RegistroApp {
 
   static void debug(String message, {String? tag}) {
     if (kDebugMode) {
-      _log('🔵 DEBUG', tag, message);
+      _log('[DEBUG]', tag, message);
     }
   }
 
   static void info(String message, {String? tag}) {
     if (kDebugMode) {
-      _log('✅ INFO', tag, message);
+      _log('[INFO]', tag, message);
     }
   }
 
   static void warning(String message, {String? tag}) {
     if (kDebugMode) {
-      _log('🟡 WARN', tag, message);
+      _log('[WARN]', tag, message);
     }
   }
 
@@ -31,7 +31,7 @@ class RegistroApp {
     StackTrace? stackTrace,
   }) {
     if (kDebugMode) {
-      _log('🔴 ERROR', tag, message);
+      _log('[ERROR]', tag, message);
       if (error != null) debugPrint('   ↳ Error: $error');
       if (stackTrace != null) {
         debugPrint('   ↳ Stack:');
@@ -64,7 +64,7 @@ class RegistroApp {
     StackTrace? stackTrace,
   }) {
     if (kDebugMode) {
-      _log('🔴🔴 CRITICAL', tag, message);
+      _log('[CRITICAL]', tag, message);
       if (error != null) debugPrint('   ↳ Error: $error');
       if (stackTrace != null) {
         debugPrint('   ↳ Stack Trace:');

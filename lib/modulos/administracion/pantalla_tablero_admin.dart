@@ -322,42 +322,44 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
           TabUsuarios(
             usuarios: _usuariosGlobales,
             onUpdate: (id, field, value) async {
+              final messenger = ScaffoldMessenger.of(context);
               await ServicioUsuariosSupabase.actualizarCampoPerfil(id, field, value);
-              ScaffoldMessenger.of(context).showSnackBar(
+              if (!mounted) return;
+              messenger.showSnackBar(
                   SnackBar(content: Text('Actualizado: $field a $value')));
             },
             onEdit: (id, data) async {
+              final messenger = ScaffoldMessenger.of(context);
               await ServicioUsuariosSupabase.actualizarDatosPerfil(id, data);
-              ScaffoldMessenger.of(context).showSnackBar(
+              if (!mounted) return;
+              messenger.showSnackBar(
                   const SnackBar(content: Text('Usuario actualizado')));
             },
             onInvite: (email, nombre, apellido, rol) async {
+              final messenger = ScaffoldMessenger.of(context);
               try {
                 await ServicioUsuariosSupabase.invitarUsuario(
                     email: email, nombre: nombre, apellido: apellido, rol: rol);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Invitación enviada')));
-                }
+                if (!mounted) return;
+                messenger.showSnackBar(
+                    const SnackBar(content: Text('Invitación enviada')));
               } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
-                }
+                if (!mounted) return;
+                messenger.showSnackBar(
+                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
               }
             },
             onEstado: (id, estado) async {
+              final messenger = ScaffoldMessenger.of(context);
               try {
                 await ServicioUsuariosSupabase.actualizarEstado(id, estado);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Estado actualizado a $estado')));
-                }
+                if (!mounted) return;
+                messenger.showSnackBar(
+                    SnackBar(content: Text('Estado actualizado a $estado')));
               } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
-                }
+                if (!mounted) return;
+                messenger.showSnackBar(
+                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
               }
             },
           ),
@@ -419,9 +421,9 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.blueAccent.withOpacity(0.1),
+                      color: Colors.blueAccent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.blueAccent.withOpacity(0.3)),
+                      border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.3)),
                     ),
                     child: const Column(
                       children: [
@@ -667,7 +669,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     required VoidCallback onTap,
   }) {
     return ListTile(
-      tileColor: color.withOpacity(0.05),
+      tileColor: color.withValues(alpha: 0.05),
       leading: Icon(icon, color: color),
       title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 13)),
       subtitle: Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 11)),

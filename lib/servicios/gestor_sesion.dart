@@ -9,8 +9,7 @@ import 'package:bipenc/servicios/servicio_cifrado.dart';
 /// La huella solo se pide al (a) abrir la app en frío o (b) tras 15 min sin uso.
 class GestorSesion extends ChangeNotifier {
   static const _kLastActivityKey = 'last_activity_ts';
-  // cambió 60→15 tras auditoría de seguridad. Temporalmente 1 para pruebas.
-  static const _inactivityMinutes = 1;
+  static const _inactivityMinutes = 15;
 
   final LocalAuthentication _auth = LocalAuthentication();
   Timer? _inactivityTimer;
@@ -113,19 +112,9 @@ class GestorSesion extends ChangeNotifier {
   /// No se llama automáticamente. GuardiaSesion maneja el UI.
   /// Esta es una operación A DEMANDA, no automática.
   Future<bool> desbloquear() async {
-    if (!_biometriaSoportada()) {
-      _bloqueado = false;
-      registrarActividad();
-      notifyListeners();
-      debugPrint('[GestorSesion] Desbloqueado sin biometría (no soportado)');
-      return true;
-    }
-    if (!_biometricoDisponible) {
-      _bloqueado = false;
-      registrarActividad();
-      notifyListeners();
-      debugPrint('[GestorSesion] Desbloqueado sin biometría (no disponible)');
-      return true;
+    if (!_biometriaSoportada() || !_biometricoDisponible) {
+      debugPrint('[GestorSesion] Biometría no disponible, se requiere PIN/Clave');
+      return false;
     }
     try {
       final ok = await _auth.authenticate(

@@ -81,6 +81,33 @@ BEGIN
       NULLIF(item->>'subtotal','')::numeric,
       NULLIF(item->>'precio_override','')::numeric
     FROM jsonb_array_elements(COALESCE(p_items_norm, '[]'::jsonb)) AS item;
+
+    -- Descontar inventario en el backend (PostgreSQL)
+    UPDATE public.productos p
+    SET stock = GREATEST(0, COALESCE(p.stock, 0) - COALESCE(item_agg.total_cant, 0))
+    FROM (
+      SELECT 
+        NULLIF(item->>'producto_id','')::text AS p_id,
+        SUM(COALESCE(NULLIF(item->>'cantidad','')::numeric, 0)) AS total_cant
+      FROM jsonb_array_elements(COALESCE(p_items_norm, '[]'::jsonb)) AS item
+      WHERE NULLIF(item->>'producto_id','') IS NOT NULL
+      GROUP BY NULLIF(item->>'producto_id','')::text
+    ) item_agg
+    WHERE (p.sku = item_agg.p_id OR p.id::text = item_agg.p_id);
+
+    IF to_regclass('public.stocks') IS NOT NULL THEN
+      UPDATE public.stocks s
+      SET stock = GREATEST(0, COALESCE(s.stock, 0) - COALESCE(item_agg.total_cant, 0))
+      FROM (
+        SELECT 
+          NULLIF(item->>'producto_id','')::text AS p_id,
+          SUM(COALESCE(NULLIF(item->>'cantidad','')::numeric, 0)) AS total_cant
+        FROM jsonb_array_elements(COALESCE(p_items_norm, '[]'::jsonb)) AS item
+        WHERE NULLIF(item->>'producto_id','') IS NOT NULL
+        GROUP BY NULLIF(item->>'producto_id','')::text
+      ) item_agg
+      WHERE (s.sku = item_agg.p_id);
+    END IF;
   END IF;
 
   RETURN v_venta_id;

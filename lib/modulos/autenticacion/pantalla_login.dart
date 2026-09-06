@@ -277,7 +277,11 @@ class _PantallaLoginState extends State<PantallaLogin> {
       );
     }
 
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboardVisible = bottomInset > 0;
+
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -286,14 +290,23 @@ class _PantallaLoginState extends State<PantallaLogin> {
             colors: [Color(0xFF0B1320), Color(0xFF101827), Color(0xFF0A0A0A)],
           ),
         ),
-        child: Stack(
-          children: [
-            Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
+        child: SafeArea(
+          child: Stack(
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 32, vertical: 20),
+                    child: ConstrainedBox(
+                      constraints:
+                          BoxConstraints(minHeight: constraints.maxHeight),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
@@ -373,19 +386,21 @@ class _PantallaLoginState extends State<PantallaLogin> {
                                   );
                                   return;
                                 }
-                                setState(() => _isAuthenticating = true);
-                                final ok = await context.read<GestorSesion>().desbloquearConPin(pin);
-                                setState(() => _isAuthenticating = false);
-                                if (ok && mounted) {
-                                  await _ingresarApp();
-                                } else if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('PIN/Contraseña incorrecto'),
-                                      backgroundColor: Colors.redAccent,
-                                    ),
-                                  );
-                                }
+                                 final messenger = ScaffoldMessenger.of(context);
+                                 setState(() => _isAuthenticating = true);
+                                 final ok = await context.read<GestorSesion>().desbloquearConPin(pin);
+                                 if (!mounted) return;
+                                 setState(() => _isAuthenticating = false);
+                                 if (ok) {
+                                   await _ingresarApp();
+                                 } else {
+                                   messenger.showSnackBar(
+                                     const SnackBar(
+                                       content: Text('PIN/Contraseña incorrecto'),
+                                       backgroundColor: Colors.redAccent,
+                                     ),
+                                   );
+                                 }
                               },
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.tealAccent,
@@ -527,25 +542,29 @@ class _PantallaLoginState extends State<PantallaLogin> {
                       ),
                     ],
                   ],
-                ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
-            ),
-            if (_packageInfo != null)
-              Positioned(
-                bottom: 16,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Text(
-                    'v${_packageInfo!.version}+${_packageInfo!.buildNumber} | BiPenc Official',
-                    style: TextStyle(
-                        color: Colors.grey.shade700,
-                        fontSize: 11,
-                        letterSpacing: 0.5),
+              if (_packageInfo != null && !keyboardVisible)
+                Positioned(
+                  bottom: 16,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Text(
+                      'v${_packageInfo!.version}+${_packageInfo!.buildNumber} | BiPenc Official',
+                      style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 11,
+                          letterSpacing: 0.5),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

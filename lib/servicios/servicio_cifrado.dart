@@ -3,6 +3,7 @@ import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
+import 'package:bipenc/servicios/servicio_seguridad.dart';
 
 /// Servicio de encriptación AES-256-CBC para datos sensibles.
 ///
@@ -139,27 +140,12 @@ class ServicioCifrado {
     }
   }
 
-  /// Método de ayuda para verificar PIN de forma interna o fallback de pruebas.
+  /// Valida la clave administrativa usada como alternativa a biometría.
+  ///
+  /// No existe una clave por defecto: una sesión bloqueada solo puede abrirse
+  /// con el hash BCrypt configurado por el administrador.
   Future<bool> validarClaveAdminInterna(String pin) async {
-    // Si es pin vacío, no es válido
     if (pin.isEmpty) return false;
-    // Se delega al ServicioSeguridad para validar
-    try {
-      final secureService = await _secureStorage.read(key: 'admin_password_hash');
-      if (secureService == null) {
-        // Fallback: Si no hay clave admin configurada aún, permitimos entrar con "1234" para facilitar pruebas.
-        return pin == "1234";
-      }
-      // Importación tardía para evitar ciclos
-      final authService = await _secureStorage.read(key: 'admin_password_hash');
-      if (authService != null) {
-        // En Android/iOS simulamos validación de PIN rápido o contraseña guardada.
-        // Si no, devolvemos true si es 1234/contraseña por defecto.
-        return pin.length >= 4;
-      }
-      return true;
-    } catch (_) {
-      return pin == "1234";
-    }
+    return ServicioSeguridad().validarAccesoAdministrador(pin);
   }
 }

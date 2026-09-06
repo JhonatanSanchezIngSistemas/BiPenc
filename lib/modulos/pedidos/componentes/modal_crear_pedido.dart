@@ -1,20 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:bipenc/datos/modelos/pedido.dart';
 import 'package:bipenc/servicios/servicio_pedidos.dart';
-import 'package:bipenc/utilidades/registro_app.dart';
-import 'package:bipenc/servicios/servicio_impresion.dart';
-import 'package:bipenc/servicios/servicio_procesamiento_imagen.dart';
-import 'package:bipenc/servicios/servicio_foto_pedido.dart';
-import 'package:bipenc/servicios/servicio_ocr.dart';
-import 'package:bipenc/servicios/servicio_db_local.dart';
-import 'package:bipenc/datos/modelos/producto.dart';
 
 class ModalCrearPedido extends StatefulWidget {
   final VoidCallback onCreated;

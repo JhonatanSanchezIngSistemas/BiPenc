@@ -458,101 +458,173 @@ class _PantallaCajaState extends State<PantallaCaja> {
           );
         }
 
-        return Scaffold(
-          backgroundColor: const Color(0xFF0F0F1A),
-          body: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFF0D111B),
-                  Color(0xFF132033),
-                  Color(0xFF0F0F1A)
-                ],
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
-                    SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
-                  // ── Cabecera Personalizada (UX Architect) ─────────────────
-                  EncabezadoCaja(
-                    pos: pos,
-                    isAdmin: isAdmin,
-                    modoEscaneoContinuo: _modoEscaneoContinuo,
-                    onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
-                    onModoRafaga: () => _activarModoRafaga(pos),
-                    onRayito: () => _abrirConsultaRapida(pos),
-                    onAgregarGenerico: () => _agregarGenericoDialog(pos),
-                  ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 850;
 
-                  // ── Buscador / Escaneo ─────────────────────────────────────
-                  SeccionEscaneo(
-                    searchCtrl: _searchCtrl,
-                    buscando: _buscando,
-                    resultados: _resultados,
-                    onQueryChanged: (q) => _buscarDebounced(q, pos),
-                    onClear: () {
-                      _searchCtrl.clear();
-                      setState(() => _resultados = []);
-                    },
-                    onTapProducto: (p) {
-                      pos.agregarProducto(p);
-                      _searchCtrl.clear();
-                      setState(() => _resultados = []);
-                      HapticFeedback.lightImpact();
-                    },
-                    onDetalleProducto: (p) {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => ModalDetalleProducto(
-                          producto: p,
-                          onAddWithPresentation: (pres) =>
-                              pos.agregarProducto(p, presentacion: pres),
-                          onApplyManualPrice: (precio) async {
-                            await pos.agregarProducto(
-                              p,
-                              presentacion:
-                                  p.presentaciones.isNotEmpty
-                                      ? p.presentaciones.first
-                                      : null,
-                            );
-                            if (pos.items.isNotEmpty) {
-                              pos.setPrecioManual(
-                                  pos.items.length - 1, precio);
-                            }
-                          },
-                        ),
+            final seccionEscaneoWidget = SeccionEscaneo(
+              searchCtrl: _searchCtrl,
+              buscando: _buscando,
+              resultados: _resultados,
+              onQueryChanged: (q) => _buscarDebounced(q, pos),
+              onClear: () {
+                _searchCtrl.clear();
+                setState(() => _resultados = []);
+              },
+              onTapProducto: (p) {
+                pos.agregarProducto(p);
+                _searchCtrl.clear();
+                setState(() => _resultados = []);
+                HapticFeedback.lightImpact();
+              },
+              onDetalleProducto: (p) {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => ModalDetalleProducto(
+                    producto: p,
+                    onAddWithPresentation: (pres) =>
+                        pos.agregarProducto(p, presentacion: pres),
+                    onApplyManualPrice: (precio) async {
+                      await pos.agregarProducto(
+                        p,
+                        presentacion: p.presentaciones.isNotEmpty
+                            ? p.presentaciones.first
+                            : null,
                       );
+                      if (pos.items.isNotEmpty) {
+                        pos.setPrecioManual(pos.items.length - 1, precio);
+                      }
                     },
                   ),
+                );
+              },
+            );
 
-                  const Divider(
-                      height: 1,
-                      color: Colors.white12,
-                      indent: 12,
-                      endIndent: 12),
-
-                  // ── Carrito ───────────────────────────────────────────────────
-                  Expanded(
-                    child: ResumenCarrito(
-                      pos: pos,
-                      onScanProduct: () => _iniciarEscaneoSimple(pos),
+            if (isWide) {
+              return Scaffold(
+                backgroundColor: const Color(0xFF0F0F1A),
+                body: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xFF0D111B),
+                        Color(0xFF132033),
+                        Color(0xFF0F0F1A)
+                      ],
                     ),
                   ),
-                ],
+                  child: SafeArea(
+                    bottom: false,
+                    child: Row(
+                      children: [
+                        // Columna Izquierda: Búsqueda y Catálogo
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            children: [
+                              if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
+                                SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
+                              EncabezadoCaja(
+                                pos: pos,
+                                isAdmin: isAdmin,
+                                modoEscaneoContinuo: _modoEscaneoContinuo,
+                                onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
+                                onModoRafaga: () => _activarModoRafaga(pos),
+                                onRayito: () => _abrirConsultaRapida(pos),
+                                onAgregarGenerico: () =>
+                                    _agregarGenericoDialog(pos),
+                              ),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  child: seccionEscaneoWidget,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const VerticalDivider(
+                            width: 1, color: Colors.white12),
+                        // Columna Derecha: Carrito y Panel de Cobro
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: ResumenCarrito(
+                                  pos: pos,
+                                  onScanProduct: () =>
+                                      _iniciarEscaneoSimple(pos),
+                                ),
+                              ),
+                              BarraInferiorCaja(
+                                pos: pos,
+                                onCobrar: () => _iniciarCobro(context, pos),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            return Scaffold(
+              backgroundColor: const Color(0xFF0F0F1A),
+              body: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFF0D111B),
+                      Color(0xFF132033),
+                      Color(0xFF0F0F1A)
+                    ],
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Column(
+                    children: [
+                      if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
+                        SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
+                      EncabezadoCaja(
+                        pos: pos,
+                        isAdmin: isAdmin,
+                        modoEscaneoContinuo: _modoEscaneoContinuo,
+                        onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
+                        onModoRafaga: () => _activarModoRafaga(pos),
+                        onRayito: () => _abrirConsultaRapida(pos),
+                        onAgregarGenerico: () => _agregarGenericoDialog(pos),
+                      ),
+                      seccionEscaneoWidget,
+                      const Divider(
+                          height: 1,
+                          color: Colors.white12,
+                          indent: 12,
+                          endIndent: 12),
+                      Expanded(
+                        child: ResumenCarrito(
+                          pos: pos,
+                          onScanProduct: () => _iniciarEscaneoSimple(pos),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-          bottomNavigationBar: BarraInferiorCaja(
-            pos: pos,
-            onCobrar: () => _iniciarCobro(context, pos),
-          ),
+              bottomNavigationBar: BarraInferiorCaja(
+                pos: pos,
+                onCobrar: () => _iniciarCobro(context, pos),
+              ),
+            );
+          },
         );
       },
     );

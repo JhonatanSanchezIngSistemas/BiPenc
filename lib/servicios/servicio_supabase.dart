@@ -20,7 +20,6 @@ import 'package:bipenc/base/constantes/categorias_producto.dart';
 import 'package:bipenc/base/constantes/estados_producto.dart';
 import 'package:bipenc/servicios/supabase/servicio_monitoreo.dart';
 import 'package:bipenc/datos/modelos/perfil.dart';
-import 'package:sqflite/sqflite.dart';
 
 part 'supabase/supabase_sincronizacion.dart';
 part 'supabase/supabase_ventas.dart';

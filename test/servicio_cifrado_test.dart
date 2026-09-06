@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:encrypt/encrypt.dart' as encrypt;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:bipenc/servicios/servicio_cifrado.dart';
+import 'package:bipenc/servicios/servicio_seguridad.dart';
 
 /// Tests para la lógica de encriptación AES-256-CBC.
 ///
@@ -98,6 +101,24 @@ void main() {
         () => otherCipher.decrypt64(parts[1], iv: iv),
         throwsA(anyOf(isA<ArgumentError>(), isA<FormatException>())),
       );
+    });
+  });
+
+  group('Bloqueo administrativo', () {
+    setUp(() {
+      FlutterSecureStorage.setMockInitialValues({});
+    });
+
+    test('no acepta una clave por defecto sin configuración', () async {
+      expect(await ServicioCifrado().validarClaveAdminInterna('1234'), isFalse);
+    });
+
+    test('solo acepta la clave BCrypt configurada', () async {
+      const clave = 'ClaveSegura2026';
+      await ServicioSeguridad().cambiarClaveAdministrador(clave);
+
+      expect(await ServicioCifrado().validarClaveAdminInterna('1234'), isFalse);
+      expect(await ServicioCifrado().validarClaveAdminInterna(clave), isTrue);
     });
   });
 }

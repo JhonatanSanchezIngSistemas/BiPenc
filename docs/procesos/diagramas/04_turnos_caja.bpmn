@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_Turnos"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_Turnos">
+    <bpmn:participant id="Participant_Turnos" name="P-04: Ciclo de Turnos de Caja (Apertura, Control en Vivo y Arqueo)" processRef="Process_Turnos" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_Turnos" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Turnos">
+      <bpmn:lane id="Lane_CajeroTurno" name="Cajero">
+        <bpmn:flowNodeRef>Start_Turno</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_IngresarMontoApertura</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_VenderEnTurno</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_IngresarConteoFisico</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_TurnoCerrado</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AppTurno" name="BiPenc POS (ProveedorCaja)">
+        <bpmn:flowNodeRef>Activity_InsertTurnoAbierto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_CalcularTeorico</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_HayDiferencia</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_CerrarTurnoOK</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AuditoriaTurno" name="Auditoría y SQLite (audit_logs &amp; sync_queue)">
+        <bpmn:flowNodeRef>Activity_LogDescuadre</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_Turno" name="Iniciar Turno">
+      <bpmn:outgoing>Flow_T1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_IngresarMontoApertura" name="Declarar Sencillo Inicial en Caja">
+      <bpmn:incoming>Flow_T1</bpmn:incoming>
+      <bpmn:outgoing>Flow_T2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_InsertTurnoAbierto" name="Insertar en caja_turnos (estado = ABIERTO, abierto_at)">
+      <bpmn:incoming>Flow_T2</bpmn:incoming>
+      <bpmn:outgoing>Flow_T3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:task id="Activity_VenderEnTurno" name="Operar Mostrador (Ventas Efectivo, Yape/Plin, Tarjeta)">
+      <bpmn:incoming>Flow_T3</bpmn:incoming>
+      <bpmn:outgoing>Flow_T4</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Activity_IngresarConteoFisico" name="Solicitar Cierre de Caja e Ingresar Conteo Físico Real">
+      <bpmn:incoming>Flow_T4</bpmn:incoming>
+      <bpmn:outgoing>Flow_T5</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_CalcularTeorico" name="Calcular Teórico: Apertura + Suma(Ventas Efectivo)">
+      <bpmn:incoming>Flow_T5</bpmn:incoming>
+      <bpmn:outgoing>Flow_T6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_HayDiferencia" name="¿Existe Descuadre (Diferencia != 0)?">
+      <bpmn:incoming>Flow_T6</bpmn:incoming>
+      <bpmn:outgoing>Flow_DiffSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DiffNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_LogDescuadre" name="Registrar Descuadre en audit_logs y Encolar en sync_queue_v2">
+      <bpmn:incoming>Flow_DiffSi</bpmn:incoming>
+      <bpmn:outgoing>Flow_T7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_CerrarTurnoOK" name="Actualizar caja_turnos (estado = CERRADO, cerrado_at, diferencia)">
+      <bpmn:incoming>Flow_DiffNo</bpmn:incoming>
+      <bpmn:incoming>Flow_T7</bpmn:incoming>
+      <bpmn:outgoing>Flow_T8</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_TurnoCerrado" name="Caja Conciliada y Cerrada">
+      <bpmn:incoming>Flow_T8</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_T1" sourceRef="Start_Turno" targetRef="Activity_IngresarMontoApertura" />
+    <bpmn:sequenceFlow id="Flow_T2" sourceRef="Activity_IngresarMontoApertura" targetRef="Activity_InsertTurnoAbierto" />
+    <bpmn:sequenceFlow id="Flow_T3" sourceRef="Activity_InsertTurnoAbierto" targetRef="Activity_VenderEnTurno" />
+    <bpmn:sequenceFlow id="Flow_T4" sourceRef="Activity_VenderEnTurno" targetRef="Activity_IngresarConteoFisico" />
+    <bpmn:sequenceFlow id="Flow_T5" sourceRef="Activity_IngresarConteoFisico" targetRef="Activity_CalcularTeorico" />
+    <bpmn:sequenceFlow id="Flow_T6" sourceRef="Activity_CalcularTeorico" targetRef="Gateway_HayDiferencia" />
+    <bpmn:sequenceFlow id="Flow_DiffSi" name="Sí (Sobrante/Faltante)" sourceRef="Gateway_HayDiferencia" targetRef="Activity_LogDescuadre" />
+    <bpmn:sequenceFlow id="Flow_DiffNo" name="No (Exacto)" sourceRef="Gateway_HayDiferencia" targetRef="Activity_CerrarTurnoOK" />
+    <bpmn:sequenceFlow id="Flow_T7" sourceRef="Activity_LogDescuadre" targetRef="Activity_CerrarTurnoOK" />
+    <bpmn:sequenceFlow id="Flow_T8" sourceRef="Activity_CerrarTurnoOK" targetRef="End_TurnoCerrado" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Turnos">
+    <bpmndi:BPMNPlane id="BPMNPlane_Turnos" bpmnElement="Collaboration_Turnos">
+      <bpmndi:BPMNShape id="Participant_Turnos_di" bpmnElement="Participant_Turnos" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1380" height="580" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_CajeroTurno_di" bpmnElement="Lane_CajeroTurno" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1350" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AppTurno_di" bpmnElement="Lane_AppTurno" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="1350" height="210" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AuditoriaTurno_di" bpmnElement="Lane_AuditoriaTurno" isHorizontal="true">
+        <dc:Bounds x="190" y="490" width="1350" height="170" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_Turno_di" bpmnElement="Start_Turno">
+        <dc:Bounds x="230" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_IngresarMontoApertura_di" bpmnElement="Activity_IngresarMontoApertura">
+        <dc:Bounds x="300" y="138" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_InsertTurnoAbierto_di" bpmnElement="Activity_InsertTurnoAbierto">
+        <dc:Bounds x="300" y="340" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_VenderEnTurno_di" bpmnElement="Activity_VenderEnTurno">
+        <dc:Bounds x="480" y="138" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_IngresarConteoFisico_di" bpmnElement="Activity_IngresarConteoFisico">
+        <dc:Bounds x="680" y="138" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_CalcularTeorico_di" bpmnElement="Activity_CalcularTeorico">
+        <dc:Bounds x="680" y="340" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_HayDiferencia_di" bpmnElement="Gateway_HayDiferencia" isMarkerVisible="true">
+        <dc:Bounds x="895" y="355" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_LogDescuadre_di" bpmnElement="Activity_LogDescuadre">
+        <dc:Bounds x="840" y="535" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_CerrarTurnoOK_di" bpmnElement="Activity_CerrarTurnoOK">
+        <dc:Bounds x="1060" y="340" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_TurnoCerrado_di" bpmnElement="End_TurnoCerrado">
+        <dc:Bounds x="1292" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_T1_di" bpmnElement="Flow_T1">
+        <di:waypoint x="266" y="178" />
+        <di:waypoint x="300" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T2_di" bpmnElement="Flow_T2">
+        <di:waypoint x="370" y="218" />
+        <di:waypoint x="370" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T3_di" bpmnElement="Flow_T3">
+        <di:waypoint x="440" y="380" />
+        <di:waypoint x="460" y="380" />
+        <di:waypoint x="460" y="178" />
+        <di:waypoint x="480" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T4_di" bpmnElement="Flow_T4">
+        <di:waypoint x="640" y="178" />
+        <di:waypoint x="680" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T5_di" bpmnElement="Flow_T5">
+        <di:waypoint x="760" y="218" />
+        <di:waypoint x="760" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T6_di" bpmnElement="Flow_T6">
+        <di:waypoint x="840" y="380" />
+        <di:waypoint x="895" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiffSi_di" bpmnElement="Flow_DiffSi">
+        <di:waypoint x="920" y="405" />
+        <di:waypoint x="920" y="535" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiffNo_di" bpmnElement="Flow_DiffNo">
+        <di:waypoint x="945" y="380" />
+        <di:waypoint x="1060" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T7_di" bpmnElement="Flow_T7">
+        <di:waypoint x="1000" y="575" />
+        <di:waypoint x="1030" y="575" />
+        <di:waypoint x="1030" y="380" />
+        <di:waypoint x="1060" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_T8_di" bpmnElement="Flow_T8">
+        <di:waypoint x="1220" y="380" />
+        <di:waypoint x="1256" y="380" />
+        <di:waypoint x="1256" y="178" />
+        <di:waypoint x="1292" y="178" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

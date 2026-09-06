@@ -26,12 +26,12 @@ class BusinessProfile {
 
   factory BusinessProfile.fromJson(Map<String, dynamic> json) {
     return BusinessProfile(
-      id: json['id'],
-      ruc: json['ruc'],
-      razonSocial: json['razon_social'],
-      nombreComercial: json['nombre_comercial'],
+      id: (json['id'] ?? 1).toString(),
+      ruc: (json['ruc'] ?? '').toString(),
+      razonSocial: (json['razon_social'] ?? '').toString(),
+      nombreComercial: json['nombre_comercial'] ?? json['ticket_header'],
       direccion: json['direccion'],
-      celular: json['celular'],
+      celular: json['celular'] ?? json['telefono'],
       email: json['email'],
       logoUrl: json['logo_url'],
       moneda: json['moneda'] ?? 'PEN',
@@ -39,13 +39,16 @@ class BusinessProfile {
   }
 
   Map<String, dynamic> toJson() => {
+    'id': int.tryParse(id) ?? 1,
     'ruc': ruc,
     'razon_social': razonSocial,
     'nombre_comercial': nombreComercial,
     'direccion': direccion,
+    'telefono': celular,
     'celular': celular,
     'email': email,
     'logo_url': logoUrl,
+    'ticket_header': nombreComercial ?? razonSocial,
     'moneda': moneda,
   };
 }
@@ -53,27 +56,27 @@ class BusinessProfile {
 class ServicioConfiguracion {
   static SupabaseClient get _client => Supabase.instance.client;
 
-  /// Obtiene el perfil de negocio (solo debería haber uno)
+  /// Obtiene la configuración de empresa (empresa_config)
   static Future<BusinessProfile?> obtenerPerfil() async {
     try {
-      final res = await _client.from('perfil_negocio').select().maybeSingle();
+      final res = await _client.from('empresa_config').select().maybeSingle();
       if (res == null) return null;
       return BusinessProfile.fromJson(res);
     } catch (e) {
-      RegistroApp.error('Error al obtener perfil de negocio', tag: 'CONFIG', error: e);
+      RegistroApp.error('Error al obtener empresa_config', tag: 'CONFIG', error: e);
       return null;
     }
   }
 
-  /// Actualiza el perfil de negocio (Solo Admin vía RLS)
+  /// Actualiza la configuración de empresa (Solo Admin vía RLS)
   static Future<bool> actualizarPerfil(BusinessProfile perfil) async {
     try {
       await _client
-          .from('perfil_negocio')
-          .upsert(perfil.toJson()..['id'] = perfil.id);
+          .from('empresa_config')
+          .upsert(perfil.toJson());
       return true;
     } catch (e) {
-      RegistroApp.error('Error al actualizar perfil de negocio', tag: 'CONFIG', error: e);
+      RegistroApp.error('Error al actualizar empresa_config', tag: 'CONFIG', error: e);
       return false;
     }
   }

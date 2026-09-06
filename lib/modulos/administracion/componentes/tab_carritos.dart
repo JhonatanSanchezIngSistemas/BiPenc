@@ -27,7 +27,7 @@ class TabCarritos extends StatelessWidget {
               'Envia snapshots cada 5s solo si hay cambios. Solo Admin.',
               style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
-            activeColor: Colors.tealAccent,
+            activeThumbColor: Colors.tealAccent,
           ),
         ),
         Expanded(child: _buildBody()),
@@ -153,7 +153,7 @@ class TabCarritos extends StatelessWidget {
                             ],
                           ),
                         );
-                      }).toList(),
+                      }),
                       if (itemsPreview.length > 8)
                         Text('... y ${itemsPreview.length - 8} más',
                             style: const TextStyle(

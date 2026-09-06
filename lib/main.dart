@@ -39,12 +39,6 @@ import 'ui/modales/dialogo_actualizacion.dart';
 import 'ui/layout_principal.dart';
 import 'ui/guardia_sesion.dart';
 
-bool _isPublicRoute(String path) =>
-    path == '/splash' || path == '/login';
-
-bool _isProtectedPosRoute(String path) =>
-    path == '/pos' || path.startsWith('/pos/');
-
 bool _isProfileRoute(String path) =>
     path == '/settings/profile' || path.startsWith('/settings/profile/');
 
@@ -53,14 +47,13 @@ bool _isAdminRoute(String path) =>
 
 Future<String?> _routerRedirect(BuildContext context, GoRouterState state) async {
   final path = state.matchedLocation;
-  if (_isPublicRoute(path)) return null;
-
   final user = Supabase.instance.client.auth.currentUser;
-  if (user == null && _isProtectedPosRoute(path)) return '/login';
 
-  if (user != null && path == '/login') return '/pos';
-
-  if (user == null) return null;
+  // Splash solo orquesta el arranque. El resto de rutas, salvo login, exige
+  // una sesión Supabase: el ShellRoute no es una barrera de autenticación.
+  if (path == '/splash') return null;
+  if (path == '/login') return user == null ? null : '/pos';
+  if (user == null) return '/login';
 
   final perfil = await ServicioSesion().obtenerPerfil();
   final alias = perfil?.alias.trim() ?? '';

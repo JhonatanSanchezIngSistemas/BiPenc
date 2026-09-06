@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
@@ -249,8 +248,10 @@ class ServicioImpresion extends _ImpresionBase
     );
   }
 
+  @override
   String _normalize(String input) => normalizeForEscPos(input);
 
+  @override
   List<int> _printCentered(
     Generator generator,
     String text, {
@@ -272,6 +273,7 @@ class ServicioImpresion extends _ImpresionBase
     return out;
   }
 
+  @override
   String _lineTotal(String label, num amount, {int width = 32}) {
     final left = '$label:';
     final right = 'S/. ${amount.toStringAsFixed(2)}';
@@ -280,6 +282,7 @@ class ServicioImpresion extends _ImpresionBase
     return '$left${' ' * spaces}$right';
   }
 
+  @override
   List<String> _buildItemLines({
     required ItemCarrito item,
     required int qtyCol,

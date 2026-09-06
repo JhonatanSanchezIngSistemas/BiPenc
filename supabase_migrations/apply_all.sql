@@ -73,4 +73,11 @@
 \echo 'Applying 024_add_estado_perfil.sql'
 \i 024_add_estado_perfil.sql
 
+\echo 'Applying 025_security_hardening.sql'
+\i 025_security_hardening.sql
+
+\echo 'Applying 026_missing_schema_objects.sql'
+\i 026_missing_schema_objects.sql
+
 \echo 'All migrations applied.'
+

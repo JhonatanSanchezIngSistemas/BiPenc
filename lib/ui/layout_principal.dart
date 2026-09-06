@@ -78,14 +78,98 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
     
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = screenWidth >= 900;
+
     // Títulos dinámicos según ruta
     String title = 'BiPenc';
-    if (location == '/') title = 'Inicio';
-    else if (location.startsWith('/pos')) title = 'Caja (POS)';
-    else if (location.startsWith('/pedidos')) title = 'Pedidos';
-    else if (location.startsWith('/inventario')) title = 'Inventario';
-    else if (location.startsWith('/admin')) title = 'Administración';
-    else if (location.startsWith('/boletas')) title = 'Reportes';
+    if (location == '/') {
+      title = 'Inicio';
+    } else if (location.startsWith('/pos')) {
+      title = 'Caja (POS)';
+    } else if (location.startsWith('/pedidos')) {
+      title = 'Pedidos';
+    } else if (location.startsWith('/inventario')) {
+      title = 'Inventario';
+    } else if (location.startsWith('/admin')) {
+      title = 'Administración';
+    } else if (location.startsWith('/boletas')) {
+      title = 'Reportes';
+    }
+
+    if (isDesktop) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF0D111B),
+        body: Row(
+          children: [
+            const MenuLateral(isPermanent: true),
+            Expanded(
+              child: Column(
+                children: [
+                  Container(
+                    height: 56,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF141A29),
+                      border: Border(bottom: BorderSide(color: Colors.white10)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.greenAccent.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: Colors.greenAccent.withValues(alpha: 0.3)),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.circle,
+                                      size: 8, color: Colors.greenAccent),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Online / Local DB',
+                                    style: TextStyle(
+                                      color: Colors.greenAccent,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            IconButton(
+                              icon: const Icon(Icons.notifications_none_rounded,
+                                  color: Colors.white54),
+                              onPressed: () {},
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(child: widget.child),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       key: _scaffoldKey,

@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Requerido también en release para Supabase, sincronización y actualizaciones. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Cámara y Almacenamiento -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />

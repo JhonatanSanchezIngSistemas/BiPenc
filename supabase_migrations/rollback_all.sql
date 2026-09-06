@@ -35,6 +35,10 @@ ALTER TABLE IF EXISTS public.store_config
 ALTER TABLE IF EXISTS public.perfiles
   DROP COLUMN IF EXISTS estado;
 
+-- Eliminar app_versions y config_correlativos
+DROP TABLE IF EXISTS public.app_versions;
+DROP TABLE IF EXISTS public.config_correlativos;
+
 -- Eliminar RPC de inserción atómica de ventas
 DROP FUNCTION IF EXISTS public.insert_venta_with_items(
   text, text, text, jsonb, jsonb, numeric, numeric, numeric, numeric, text,

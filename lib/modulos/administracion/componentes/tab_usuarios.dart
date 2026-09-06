@@ -172,7 +172,7 @@ class _TabUsuariosState extends State<TabUsuarios> {
             _simpleField(apellidoCtrl, 'Apellido'),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: rol,
+              initialValue: rol,
               dropdownColor: const Color(0xFF1A1A2E),
               items: const [
                 DropdownMenuItem(value: 'VENTAS', child: Text('VENTAS')),

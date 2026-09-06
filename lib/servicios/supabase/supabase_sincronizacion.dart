@@ -365,21 +365,32 @@ Future<void> _subirVentasPendientes() async {
         tag: 'SYNC');
 
     for (final raw in pendientes) {
+      final idRaw = raw['id'];
+      final idLocal = idRaw is int
+          ? idRaw
+          : int.tryParse(idRaw?.toString() ?? '');
+
       try {
-        final venta = Venta.fromMap(raw);
-        final (success, _) =
+        final venta = Venta.fromDbLocal(raw);
+        final (success, errorMsg) =
             await ServicioSupabase.insertarVentaWaterfall(venta);
         if (success) {
-          final idRaw = raw['id'];
-          final idLocal = idRaw is int
-              ? idRaw
-              : int.tryParse(idRaw?.toString() ?? '');
           if (idLocal != null) {
             await ServicioDbLocal.marcarVentaSincronizada(idLocal);
           }
+        } else {
+          if (idLocal != null) {
+            await ServicioDbLocal.registrarErrorSincronizacion(
+              idLocal,
+              errorMsg ?? 'Fallo al sincronizar venta con Supabase',
+            );
+          }
         }
       } catch (e) {
-        final id = raw['id']?.toString() ?? 'desconocido';
+        final id = idLocal?.toString() ?? 'desconocido';
+        if (idLocal != null) {
+          await ServicioDbLocal.registrarErrorSincronizacion(idLocal, e.toString());
+        }
         RegistroApp.error('Error subiendo venta pendiente $id',
             tag: 'SYNC', error: e);
       }
@@ -473,6 +484,10 @@ Future<void> _procesarSyncQueueV2() async {
         } else if (operacion == 'SALE_EVENT') {
           // Evento de telemetría local; se marca como sincronizado sin acción remota.
           RegistroApp.debug('SALE_EVENT sync omitido', tag: 'SYNC');
+        } else if (operacion == 'INSERT') {
+          if (tabla.isNotEmpty) {
+            await ServicioSupabase.client.from(tabla).insert(data);
+          }
         } else {
           if (tabla.isNotEmpty) {
             await ServicioSupabase.client.from(tabla).upsert(data);

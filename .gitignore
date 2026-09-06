@@ -42,8 +42,10 @@ app.*.map.json
 # Android Studio will place build artifacts here
 /android/app/release
 
-# Environment variables
+# Environment variables & Secrets
 .env*
+.secrets/
+secrets/
 android/key.properties
 *.jks
 *.keystore
@@ -56,6 +58,12 @@ artefactos/
 
 # Graphify outputs (generated)
 graphify-out/
+graphify-corpus/
 
 # Local test logs
 test_output.txt
+
+# Editor and task tracking
+.vscode/
+task.md
+

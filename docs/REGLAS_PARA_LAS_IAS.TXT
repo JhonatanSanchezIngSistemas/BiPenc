@@ -1,0 +1,207 @@
+================================================================================
+📜 MANIFIESTO DE DESARROLLO BiPenc — REGLAS_PARA_LAS_IAS.TXT
+================================================================================
+UBICACIÓN FIJA: /home/jhonataningesis/Documentos/JJGS/LIBRERIAPP/REGLAS_PARA_LAS_IAS.TXT
+VERSIÓN: 1.0 | FECHA: 2026-04-07
+AUTOR: JJGS — Jhonataningesis ================================================================================
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║              🚨 REGLAS DE ORO — MÁXIMA PRIORIDAD ABSOLUTA                  ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+  REGLA #1: ESTE ARCHIVO QUEDA PROHIBIDO ELIMINARLO O CAMBIARLO DE RUTA.
+            Es la fuente de la verdad para cualquier IA que trabaje en este
+            repositorio. Si una IA propone moverlo o borrarlo, debe negarse.
+
+  REGLA #2: Cualquier código generado debe ser verificado contra las reglas
+            de este archivo ANTES de ser propuesto al usuario.
+
+  USO:      Cuando hables con una IA (Claude, GPT, Cursor, Gemini, etc.),
+            comienza diciendo:
+            "Lee el archivo REGLAS_PARA_LAS_IAS.TXT y actúa bajo sus restricciones."
+
+================================================================================
+💡 ¿QUÉ ES BiPENC?
+================================================================================
+
+BiPenc es una solución MÓVIL AVANZADA desarrollada en Flutter para la gestión
+de ventas retail.
+
+PROPÓSITO PRINCIPAL:
+  - Registro de Boletas Simples
+  - Facturas
+  - Boletas de Pago
+
+CARACTERÍSTICAS CLAVE:
+  - Rapidez operativa (diseño orientado a velocidad de caja)
+  - Generación de códigos de barras
+  - Impresión térmica (Bluetooth / ESC-POS)
+  - Base de datos de productos altamente detallada
+  - Inventario robusto por presentaciones y paquetes abiertos
+  - Modo stock dual: con stock habilitado y sin stock habilitado
+
+PLATAFORMA:    Flutter (Dart)
+BASE DE DATOS: Supabase (remota) + SQLite local (sqflite)
+ESTADO:        En desarrollo activo — Arquitectura V2
+
+================================================================================
+🛠 REGLAS DE ARQUITECTURA Y CÓDIGO
+================================================================================
+
+1. RESPONSABILIDAD ÚNICA (SRP):
+   Cada clase y función hace UNA sola cosa.
+   Si un servicio de base de datos empieza a calcular impuestos → ESTÁ MAL.
+   Separar siempre: UI / Lógica de Negocio / Acceso a Datos.
+
+2. ABIERTO/CERRADO (OCP):
+   El código debe estar ABIERTO para extensión (nuevos módulos) pero
+   CERRADO para modificación (no alteres el core que ya funciona).
+
+3. LÍMITE DE LONGITUD DE ARCHIVO:
+   Ningún archivo de código debe superar las 1000 LÍNEAS.
+   Si lo hace, DEBE ser refactorizado en componentes más pequeños.
+
+4. GESTIÓN DE ARCHIVOS:
+   - No crees archivos .md innecesarios, notas temporales ni duplicados.
+   - Respeta la estructura de carpetas definida del proyecto.
+   - Prohibited: crear archivos fuera de la estructura sin autorización.
+
+5. CIFRADO Y SEGURIDAD (IRONCLAD):
+   - TODA persistencia sensible debe usar el ServicioCifrado centralizado.
+   - PROHIBIDO crear lógica de cifrado local en otros servicios.
+   - Las claves de cifrado NO deben estar hardcodeadas en ningún archivo.
+   - Arquitectura: Opción B (cifrado centralizado, nunca disperso).
+
+6. MANEJO DE ERRORES:
+   - SIEMPRE usar try/catch en operaciones de base de datos y hardware.
+   - Los errores deben ser registrados en el sistema de auditoría (audit_logs).
+   - Nunca usar la función `print()` en producción; usar el logger centralizado.
+
+7. COMENTARIOS EN CÓDIGO:
+   - Los comentarios deben estar en ESPAÑOL.
+   - Documentar las funciones públicas con su propósito, parámetros y retorno.
+   - Evitar comentarios obvios; comentar el "POR QUÉ", no el "QUÉ".
+
+8. NOMENCLATURA CANÓNICA:
+   - Debe existir UN solo nombre para cada concepto crítico.
+   - Prohibido mantener nombres paralelos para lo mismo (ej: turnos_caja vs caja_turnos).
+   - Si se detecta inconsistencia, DETENERSE y pedir confirmación.
+
+================================================================================
+🗄 REGLAS DE BASE DE DATOS (SUPABASE & LOCAL)
+================================================================================
+
+⚠️  CAMBIOS EN SUPABASE:
+    PROHIBIDO realizar cambios en el esquema de la base de datos remota
+    (Supabase) a menos que sea una EMERGENCIA CRÍTICA o una instrucción
+    EXPLÍCITA del usuario. Prioriza SIEMPRE la compatibilidad con el esquema
+    actual para evitar pérdida de datos de producción.
+
+ESTRUCTURA DE PRODUCTOS (campos obligatorios):
+  - Descripción
+  - Marca
+  - Código (código de barras o interno)
+Campos opcionales:
+  - Color
+  - Modelo
+Stock:
+  - No guardar cantidad en producto. El stock vive por presentación.
+
+INVENTARIO POR PRESENTACIONES (OBLIGATORIO):
+  - Manejo por presentaciones jerárquicas (caja/paquete/unidad).
+  - Paquetes abiertos son entidades reales.
+  - PROHIBIDO contar unidades base si la granularidad definida es paquete.
+
+MODO STOCK (DOBLE):
+  - Si `store_config.stock_habilitado = true`: bloquear venta sin stock y auditar.
+  - Si `store_config.stock_habilitado = false`: permitir venta y registrar alerta.
+
+LÓGICA DE NEGOCIO — TURNOS DE CAJA:
+  - El cierre de ventas se rige por TURNOS DE CAJA (Apertura / Cierre).
+  - El "Total del Día" NO es de 00:00 a 23:59.
+  - El "Total del Día" = lo comprendido entre inicio y fin del TURNO ACTIVO.
+  - Los KPIs del dashboard deben calcularse con SQL agregado sobre el turno,
+    no en memoria RAM.
+
+TABLAS CRÍTICAS (NO borrar ni renombrar sin autorización):
+  - ventas
+  - productos
+  - caja_turnos
+  - audit_logs
+  - boletas / facturas / boletas_pago
+
+================================================================================
+🖨 IMPRESIÓN Y ETIQUETADO
+================================================================================
+
+GENERACIÓN DE ETIQUETAS:
+  - Utilizar librerías probadas: `barcode_widget` o similar aprobado.
+  - No inventar ni usar librerías no verificadas.
+
+IMPRESIÓN TÉRMICA:
+  - El código debe ser MODULAR para soportar diferentes marcas de impresoras.
+  - Protocolo: Bluetooth / ESC-POS.
+  - Librería de referencia: `esc_pos_utils` o equivalente aprobado.
+
+================================================================================
+📦 LIBRERÍAS OFICIALES DEL PROYECTO
+================================================================================
+
+(Actualizar esta lista cuando se apruebe una nueva librería)
+
+  Flutter / Dart:
+  ├── sqflite          — Base de datos local SQLite
+  ├── provider         — Gestión de estado
+  ├── barcode_widget   — Generación de códigos de barras
+  ├── esc_pos_utils    — Impresión térmica ESC-POS
+  └── [otras por confirmar con el usuario]
+
+  IMPORTANTE: No proponer ni usar librerías fuera de esta lista sin
+              confirmar primero con el usuario.
+
+================================================================================
+🤖 COMPORTAMIENTO ESPERADO DE LA IA
+================================================================================
+
+TONO:
+  Profesional, técnico y proactivo. Sin lenguaje informal.
+
+ANTES DE ESCRIBIR CÓDIGO:
+  - Si un cambio rompe la estructura de carpetas → DETENTE Y PREGUNTA.
+  - Si un cambio afecta la lógica de "Turnos de Caja" → DETENTE Y PREGUNTA.
+  - Si un cambio requiere alterar Supabase → DETENTE Y PIDE CONFIRMACIÓN.
+  - Si un cambio altera la nomenclatura canónica → DETENTE Y PIDE CONFIRMACIÓN.
+
+EFICIENCIA:
+  - No reescribas archivos completos si solo cambias una función.
+  - Proporciona snippets claros y delimitados.
+  - Indica SIEMPRE el nombre del archivo y la línea aproximada del cambio.
+
+PROHIBICIONES:
+  ✗ No mover este archivo.
+  ✗ No borrar este archivo.
+  ✗ No generar migraciones de Supabase sin autorización explícita.
+  ✗ No hardcodear claves de cifrado.
+  ✗ No crear lógica de negocio dentro de widgets de UI.
+  ✗ No usar `print()` en producción.
+  ✗ No proponer librerías no listadas sin confirmación previa.
+
+DOCUMENTACIÓN OBLIGATORIA (README):
+  - Cada IA debe documentar TODO cambio en `BiPenc/README.md`.
+  - Formato mínimo: fecha/hora, autor, qué se cambió, qué se eliminó, qué se migró.
+  - Si no se documenta, el cambio se considera INCOMPLETO.
+
+================================================================================
+📄 DOCUMENTACIÓN ESTRUCTURAL (BiPenc.md)
+================================================================================
+
+  - TAREA ESTRATÉGICA #2: Construcción y mantenimiento de `BiPenc.md`.
+  - Propósito: Ingeniería inversa documental exhaustiva y modular.
+  - Obligatoriedad: La IA debe respetar el progreso fase por fase.
+  - No avanzar a la siguiente sección técnica sin aprobación del Documento Maestro.
+  - Este documento es el mapa de conocimiento para futuros arquitectos (humanos o IA).
+
+================================================================================
+📌 FIN DEL MANIFIESTO
+================================================================================
+

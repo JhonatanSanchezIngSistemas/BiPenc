@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_Sync"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_Sync">
+    <bpmn:participant id="Participant_Sync" name="P-08: Sincronización Offline-First (Waterfall &amp; Daemon en Background)" processRef="Process_Sync" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_Sync" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Sync">
+      <bpmn:lane id="Lane_TriggerSync" name="Disparador / POS">
+        <bpmn:flowNodeRef>Start_NuevaVentaLocal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_IntentoSincrono</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_DaemonSync" name="Daemon de Sincronización (ServicioSincronizacion)">
+        <bpmn:flowNodeRef>Gateway_WaterfallOnline</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_MarcarSyncOKDirecto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_QuedarPendiente</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_CronSync</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_EvaluarConectividad</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_HayInternet</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_LeerLotePendiente</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_LlamarRPCSupabase</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_RPCSuccess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ActualizarSQLiteOK</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_BackoffRetry</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_SyncCompletada</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_SupabaseCloudSync" name="Supabase Cloud (PostgreSQL RPC)">
+        <bpmn:flowNodeRef>Activity_EjecutarInsertVentaWithItems</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_NuevaVentaLocal" name="Venta Guardada en SQLite">
+      <bpmn:outgoing>Flow_S1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:serviceTask id="Activity_IntentoSincrono" name="Intento Waterfall Inmediato: _insertarVentaWaterfall()">
+      <bpmn:incoming>Flow_S1</bpmn:incoming>
+      <bpmn:outgoing>Flow_S2</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_WaterfallOnline" name="¿Éxito Inmediato en Nube?">
+      <bpmn:incoming>Flow_S2</bpmn:incoming>
+      <bpmn:outgoing>Flow_WaterSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_WaterNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_MarcarSyncOKDirecto" name="Marcar sincronizado = 1 en ventas_pendientes">
+      <bpmn:incoming>Flow_WaterSi</bpmn:incoming>
+      <bpmn:outgoing>Flow_FinDirecto</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_QuedarPendiente" name="Mantener sincronizado = 0 y Esperar Daemon">
+      <bpmn:incoming>Flow_WaterNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_S3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:intermediateCatchEvent id="Event_CronSync" name="Ciclo Periódico (Timer / Conexión Restaurada)">
+      <bpmn:incoming>Flow_S3</bpmn:incoming>
+      <bpmn:incoming>Flow_ReintentarCron</bpmn:incoming>
+      <bpmn:outgoing>Flow_S4</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_SyncDaemon" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:serviceTask id="Activity_EvaluarConectividad" name="Probar Conexión Activa (InternetConnectionChecker)">
+      <bpmn:incoming>Flow_S4</bpmn:incoming>
+      <bpmn:outgoing>Flow_S5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_HayInternet" name="¿Conexión Estable?">
+      <bpmn:incoming>Flow_S5</bpmn:incoming>
+      <bpmn:outgoing>Flow_NetSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NetNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_LeerLotePendiente" name="Leer Lote Ordenado de ventas_pendientes y sync_queue_v2">
+      <bpmn:incoming>Flow_NetSi</bpmn:incoming>
+      <bpmn:outgoing>Flow_S6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_LlamarRPCSupabase" name="Invocar RPC: insert_venta_with_items()">
+      <bpmn:incoming>Flow_S6</bpmn:incoming>
+      <bpmn:outgoing>Flow_S7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_EjecutarInsertVentaWithItems" name="PostgreSQL: Insertar Venta, Items y Descontar Inventario en Transacción Atómica">
+      <bpmn:incoming>Flow_S7</bpmn:incoming>
+      <bpmn:outgoing>Flow_S8</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_RPCSuccess" name="¿RPC Exitoso (200 OK)?">
+      <bpmn:incoming>Flow_S8</bpmn:incoming>
+      <bpmn:outgoing>Flow_RPCSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_RPCNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_ActualizarSQLiteOK" name="Actualizar SQLite: sincronizado = 1, estado = 'OK'">
+      <bpmn:incoming>Flow_RPCSi</bpmn:incoming>
+      <bpmn:outgoing>Flow_FinDaemon</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_BackoffRetry" name="Registrar Error, Incrementar Intentos y Aplicar Backoff Exponencial">
+      <bpmn:incoming>Flow_RPCNo</bpmn:incoming>
+      <bpmn:incoming>Flow_NetNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_ReintentarCron</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_SyncCompletada" name="Datos Conciliados en la Nube">
+      <bpmn:incoming>Flow_FinDirecto</bpmn:incoming>
+      <bpmn:incoming>Flow_FinDaemon</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_S1" sourceRef="Start_NuevaVentaLocal" targetRef="Activity_IntentoSincrono" />
+    <bpmn:sequenceFlow id="Flow_S2" sourceRef="Activity_IntentoSincrono" targetRef="Gateway_WaterfallOnline" />
+    <bpmn:sequenceFlow id="Flow_WaterSi" name="Sí" sourceRef="Gateway_WaterfallOnline" targetRef="Activity_MarcarSyncOKDirecto" />
+    <bpmn:sequenceFlow id="Flow_WaterNo" name="No (Offline/Timeout)" sourceRef="Gateway_WaterfallOnline" targetRef="Activity_QuedarPendiente" />
+    <bpmn:sequenceFlow id="Flow_FinDirecto" sourceRef="Activity_MarcarSyncOKDirecto" targetRef="End_SyncCompletada" />
+    <bpmn:sequenceFlow id="Flow_S3" sourceRef="Activity_QuedarPendiente" targetRef="Event_CronSync" />
+    <bpmn:sequenceFlow id="Flow_S4" sourceRef="Event_CronSync" targetRef="Activity_EvaluarConectividad" />
+    <bpmn:sequenceFlow id="Flow_S5" sourceRef="Activity_EvaluarConectividad" targetRef="Gateway_HayInternet" />
+    <bpmn:sequenceFlow id="Flow_NetSi" name="Sí" sourceRef="Gateway_HayInternet" targetRef="Activity_LeerLotePendiente" />
+    <bpmn:sequenceFlow id="Flow_NetNo" name="No" sourceRef="Gateway_HayInternet" targetRef="Activity_BackoffRetry" />
+    <bpmn:sequenceFlow id="Flow_S6" sourceRef="Activity_LeerLotePendiente" targetRef="Activity_LlamarRPCSupabase" />
+    <bpmn:sequenceFlow id="Flow_S7" sourceRef="Activity_LlamarRPCSupabase" targetRef="Activity_EjecutarInsertVentaWithItems" />
+    <bpmn:sequenceFlow id="Flow_S8" sourceRef="Activity_EjecutarInsertVentaWithItems" targetRef="Gateway_RPCSuccess" />
+    <bpmn:sequenceFlow id="Flow_RPCSi" name="Sí" sourceRef="Gateway_RPCSuccess" targetRef="Activity_ActualizarSQLiteOK" />
+    <bpmn:sequenceFlow id="Flow_RPCNo" name="No (Error)" sourceRef="Gateway_RPCSuccess" targetRef="Activity_BackoffRetry" />
+    <bpmn:sequenceFlow id="Flow_ReintentarCron" sourceRef="Activity_BackoffRetry" targetRef="Event_CronSync" />
+    <bpmn:sequenceFlow id="Flow_FinDaemon" sourceRef="Activity_ActualizarSQLiteOK" targetRef="End_SyncCompletada" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Sync">
+    <bpmndi:BPMNPlane id="BPMNPlane_Sync" bpmnElement="Collaboration_Sync">
+      <bpmndi:BPMNShape id="Participant_Sync_di" bpmnElement="Participant_Sync" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1580" height="660" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_TriggerSync_di" bpmnElement="Lane_TriggerSync" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1550" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_DaemonSync_di" bpmnElement="Lane_DaemonSync" isHorizontal="true">
+        <dc:Bounds x="190" y="260" width="1550" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_SupabaseCloudSync_di" bpmnElement="Lane_SupabaseCloudSync" isHorizontal="true">
+        <dc:Bounds x="190" y="540" width="1550" height="200" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_NuevaVentaLocal_di" bpmnElement="Start_NuevaVentaLocal">
+        <dc:Bounds x="230" y="150" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_IntentoSincrono_di" bpmnElement="Activity_IntentoSincrono">
+        <dc:Bounds x="300" y="128" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_WaterfallOnline_di" bpmnElement="Gateway_WaterfallOnline" isMarkerVisible="true">
+        <dc:Bounds x="505" y="325" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_MarcarSyncOKDirecto_di" bpmnElement="Activity_MarcarSyncOKDirecto">
+        <dc:Bounds x="600" y="310" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_QuedarPendiente_di" bpmnElement="Activity_QuedarPendiente">
+        <dc:Bounds x="500" y="420" width="160" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_CronSync_di" bpmnElement="Event_CronSync">
+        <dc:Bounds x="702" y="437" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_EvaluarConectividad_di" bpmnElement="Activity_EvaluarConectividad">
+        <dc:Bounds x="780" y="415" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_HayInternet_di" bpmnElement="Gateway_HayInternet" isMarkerVisible="true">
+        <dc:Bounds x="975" y="430" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_LeerLotePendiente_di" bpmnElement="Activity_LeerLotePendiente">
+        <dc:Bounds x="1070" y="415" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_LlamarRPCSupabase_di" bpmnElement="Activity_LlamarRPCSupabase">
+        <dc:Bounds x="1070" y="300" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_EjecutarInsertVentaWithItems_di" bpmnElement="Activity_EjecutarInsertVentaWithItems">
+        <dc:Bounds x="1070" y="580" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_RPCSuccess_di" bpmnElement="Gateway_RPCSuccess" isMarkerVisible="true">
+        <dc:Bounds x="1275" y="430" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ActualizarSQLiteOK_di" bpmnElement="Activity_ActualizarSQLiteOK">
+        <dc:Bounds x="1370" y="415" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_BackoffRetry_di" bpmnElement="Activity_BackoffRetry">
+        <dc:Bounds x="1170" y="500" width="140" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_SyncCompletada_di" bpmnElement="End_SyncCompletada">
+        <dc:Bounds x="1562" y="150" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_S1_di" bpmnElement="Flow_S1">
+        <di:waypoint x="266" y="168" />
+        <di:waypoint x="300" y="168" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S2_di" bpmnElement="Flow_S2">
+        <di:waypoint x="380" y="208" />
+        <di:waypoint x="380" y="350" />
+        <di:waypoint x="505" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_WaterSi_di" bpmnElement="Flow_WaterSi">
+        <di:waypoint x="555" y="350" />
+        <di:waypoint x="600" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_WaterNo_di" bpmnElement="Flow_WaterNo">
+        <di:waypoint x="530" y="375" />
+        <di:waypoint x="530" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FinDirecto_di" bpmnElement="Flow_FinDirecto">
+        <di:waypoint x="760" y="350" />
+        <di:waypoint x="1580" y="350" />
+        <di:waypoint x="1580" y="186" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S3_di" bpmnElement="Flow_S3">
+        <di:waypoint x="660" y="455" />
+        <di:waypoint x="702" y="455" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S4_di" bpmnElement="Flow_S4">
+        <di:waypoint x="738" y="455" />
+        <di:waypoint x="780" y="455" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S5_di" bpmnElement="Flow_S5">
+        <di:waypoint x="930" y="455" />
+        <di:waypoint x="975" y="455" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NetSi_di" bpmnElement="Flow_NetSi">
+        <di:waypoint x="1025" y="455" />
+        <di:waypoint x="1070" y="455" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NetNo_di" bpmnElement="Flow_NetNo">
+        <di:waypoint x="1000" y="480" />
+        <di:waypoint x="1000" y="530" />
+        <di:waypoint x="1170" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S6_di" bpmnElement="Flow_S6">
+        <di:waypoint x="1150" y="415" />
+        <di:waypoint x="1150" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S7_di" bpmnElement="Flow_S7">
+        <di:waypoint x="1150" y="380" />
+        <di:waypoint x="1150" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S8_di" bpmnElement="Flow_S8">
+        <di:waypoint x="1230" y="620" />
+        <di:waypoint x="1300" y="620" />
+        <di:waypoint x="1300" y="480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RPCSi_di" bpmnElement="Flow_RPCSi">
+        <di:waypoint x="1325" y="455" />
+        <di:waypoint x="1370" y="455" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RPCNo_di" bpmnElement="Flow_RPCNo">
+        <di:waypoint x="1300" y="480" />
+        <di:waypoint x="1300" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReintentarCron_di" bpmnElement="Flow_ReintentarCron">
+        <di:waypoint x="1170" y="530" />
+        <di:waypoint x="720" y="530" />
+        <di:waypoint x="720" y="473" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FinDaemon_di" bpmnElement="Flow_FinDaemon">
+        <di:waypoint x="1520" y="455" />
+        <di:waypoint x="1580" y="455" />
+        <di:waypoint x="1580" y="186" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

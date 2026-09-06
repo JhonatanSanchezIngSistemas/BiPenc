@@ -144,15 +144,20 @@ class RepositorioCajaLocal {
       final syncId =
           'audit_caja_${turnoId}_${DateTime.now().millisecondsSinceEpoch}';
       final datosAudit = {
-        'accion': 'DESCUADRE_CAJA',
-        'usuario': aliasUsuario,
-        'detalle': detalleDesc,
-        'created_at': DateTime.now().millisecondsSinceEpoch,
+        'schema_name': 'public',
+        'table_name': 'caja_turnos',
+        'operation': 'DESCUADRE_CAJA',
+        'record': {
+          'turno_id': turnoId,
+          'detalle': detalleDesc,
+          'usuario': aliasUsuario,
+        },
+        'changed_by': aliasUsuario,
       };
 
       await RepositorioSyncLocal.insertarEnSyncQueueV2(
         id: syncId,
-        tabla: 'audit_logs',
+        tabla: 'audit_log',
         operacion: 'INSERT',
         datosJson: jsonEncode(datosAudit),
       );

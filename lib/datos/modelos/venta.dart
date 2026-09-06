@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'producto.dart';
 import 'metodo_pago.dart';
 
@@ -74,28 +75,88 @@ class Venta {
     };
   }
 
+  /// Deserializador universal desde Map estándar (compatibilidad y UI)
   factory Venta.fromMap(Map<String, dynamic> map) {
+    return Venta.fromDbLocal(map);
+  }
+
+  /// Deserializador canónico para filas de SQLite (`ventas_pendientes`)
+  factory Venta.fromDbLocal(Map<String, dynamic> map) {
+    // 1. Fecha de creación
+    final rawFecha = map['creado_at'] ?? map['fecha'] ?? map['created_at'];
+    DateTime parsedFecha = DateTime.now();
+    if (rawFecha != null) {
+      parsedFecha = DateTime.tryParse(rawFecha.toString()) ?? DateTime.now();
+    }
+
+    // 2. Tipo de Comprobante
+    final rawTipo = map['tipo_comprobante'] ?? map['tipoComprobante'] ?? map['tipo_comprobante_cod'];
+    TipoComprobante parsedTipo = TipoComprobante.boleta;
+    if (rawTipo != null) {
+      final strTipo = rawTipo.toString().toLowerCase();
+      if (strTipo == '01' || strTipo == 'factura') {
+        parsedTipo = TipoComprobante.factura;
+      } else if (strTipo == '03' || strTipo == 'boleta') {
+        parsedTipo = TipoComprobante.boleta;
+      } else if (strTipo == 'notaventa' || strTipo == 'nota_venta') {
+        parsedTipo = TipoComprobante.notaVenta;
+      }
+    } else {
+      final corr = (map['correlativo'] ?? '').toString();
+      if (corr.startsWith('F')) parsedTipo = TipoComprobante.factura;
+    }
+
+    // 3. Método de Pago
+    final rawMetodo = map['metodo_pago'] ?? map['metodoPago'] ?? 'efectivo';
+    MetodoPago parsedMetodo = MetodoPago.efectivo;
+    final strMetodo = rawMetodo.toString().toUpperCase();
+    if (strMetodo.contains('YAPE') || strMetodo.contains('PLIN')) {
+      parsedMetodo = MetodoPago.yapePlin;
+    } else if (strMetodo.contains('TARJETA')) {
+      parsedMetodo = MetodoPago.tarjeta;
+    }
+
+    // 4. Reconstrucción de Ítems desde items_json si está disponible
+    List<ItemCarrito> parsedItems = [];
+    final rawItems = map['items'] ?? map['items_json'];
+    if (rawItems is List) {
+      parsedItems = rawItems
+          .whereType<Map>()
+          .map((i) => ItemCarrito.fromJson(Map<String, dynamic>.from(i)))
+          .toList();
+    } else if (rawItems is String && rawItems.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawItems);
+        if (decoded is List) {
+          parsedItems = decoded
+              .whereType<Map>()
+              .map((i) => ItemCarrito.fromJson(Map<String, dynamic>.from(i)))
+              .toList();
+        }
+      } catch (_) {
+        parsedItems = [];
+      }
+    }
+
     return Venta(
-      id: map['id'],
-      fecha: DateTime.parse(map['fecha']),
-      tipoComprobante: TipoComprobante.values
-          .firstWhere((e) => e.name == map['tipoComprobante']),
-      documentoCliente: map['documentoCliente'],
-      nombreCliente: map['nombreCliente'],
-      correlativo: map['correlativo'],
-      operacionGravada: (map['operacionGravada'] ?? 0.0).toDouble(),
-      igv: (map['igv'] ?? 0.0).toDouble(),
-      total: (map['total'] ?? 0.0).toDouble(),
-      serie: map['serie'] ?? 'B001',
-      metodoPago:
-          MetodoPago.values.firstWhere((e) => e.name == map['metodoPago']),
-      montoRecibido: (map['montoRecibido'] ?? 0.0).toDouble(),
-      vuelto: (map['vuelto'] ?? 0.0).toDouble(),
-      items: [], // Items se cargarán por separado
-      dbId: map['dbId'] ?? map['id_local'],
-      despachado: (map['despachado'] ?? 0) == 1,
-      synced: (map['synced'] ?? 0) == 1,
-      hashCpb: map['hashCpb'] ?? map['hash_cpb'],
+      id: (map['correlativo'] ?? map['id'] ?? '').toString(),
+      fecha: parsedFecha,
+      tipoComprobante: parsedTipo,
+      documentoCliente: (map['documento_cliente'] ?? map['documentoCliente'] ?? map['dni_cliente'] ?? '00000000').toString(),
+      nombreCliente: map['nombre_cliente']?.toString() ?? map['nombreCliente']?.toString(),
+      correlativo: map['correlativo']?.toString(),
+      operacionGravada: ((map['subtotal'] ?? map['operacionGravada'] ?? map['operacion_gravada'] ?? 0.0) as num).toDouble(),
+      igv: ((map['igv'] ?? 0.0) as num).toDouble(),
+      total: ((map['total'] ?? 0.0) as num).toDouble(),
+      serie: map['serie']?.toString() ?? (parsedTipo == TipoComprobante.factura ? 'F001' : 'B001'),
+      metodoPago: parsedMetodo,
+      montoRecibido: ((map['monto_recibido'] ?? map['montoRecibido'] ?? map['total'] ?? 0.0) as num).toDouble(),
+      vuelto: ((map['vuelto'] ?? 0.0) as num).toDouble(),
+      items: parsedItems,
+      dbId: (map['id'] is int) ? map['id'] as int : (map['dbId'] ?? map['id_local'] as int?),
+      despachado: (map['despachado'] == 1 || map['despachado'] == true),
+      synced: (map['sincronizado'] == 1 || map['synced'] == 1 || map['synced'] == true),
+      hashCpb: map['hashCpb']?.toString() ?? map['hash_cpb']?.toString(),
       orderListId: map['order_list_id']?.toString(),
     );
   }

@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_Comprobantes"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_Comprobantes">
+    <bpmn:participant id="Participant_Comprobantes" name="P-10: Historial de Comprobantes, Reimpresión y Anulación de Ventas" processRef="Process_Comprobantes" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_Comprobantes" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Comprobantes">
+      <bpmn:lane id="Lane_OperadorBoletas" name="Cajero / Administrador">
+        <bpmn:flowNodeRef>Start_VerBoletas</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_BuscarComprobante</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AccionBoleta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ConfirmarAnulacion</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ReimpresionLista</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_AnulacionLista</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AppBoletas" name="BiPenc App (PantallaBoletas)">
+        <bpmn:flowNodeRef>Activity_FormatearReimpresion</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ReversarStock</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_SQLiteBoletas" name="SQLite Local &amp; Hardware">
+        <bpmn:flowNodeRef>Activity_EjecutarReimpresionESC</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_UpdateAnulacionSQLite</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_VerBoletas" name="Abrir PantallaBoletas">
+      <bpmn:outgoing>Flow_B1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_BuscarComprobante" name="Buscar por Correlativo, Fecha o DNI/RUC">
+      <bpmn:incoming>Flow_B1</bpmn:incoming>
+      <bpmn:outgoing>Flow_B2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_AccionBoleta" name="¿Acción Requerida?">
+      <bpmn:incoming>Flow_B2</bpmn:incoming>
+      <bpmn:outgoing>Flow_AccionReimprimir</bpmn:outgoing>
+      <bpmn:outgoing>Flow_AccionAnular</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_FormatearReimpresion" name="Generar Copia de Comprobante con Leyenda 'COPIA / REIMPRESIÓN'">
+      <bpmn:incoming>Flow_AccionReimprimir</bpmn:incoming>
+      <bpmn:outgoing>Flow_B3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_EjecutarReimpresionESC" name="Enviar a Impresora Térmica (ESC/POS)">
+      <bpmn:incoming>Flow_B3</bpmn:incoming>
+      <bpmn:outgoing>Flow_B4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_ReimpresionLista" name="Ticket Duplicado Emitido">
+      <bpmn:incoming>Flow_B4</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:task id="Activity_ConfirmarAnulacion" name="Ingresar Motivo de Anulación y Confirmar con Clave de Supervisor">
+      <bpmn:incoming>Flow_AccionAnular</bpmn:incoming>
+      <bpmn:outgoing>Flow_B5</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_ReversarStock" name="Restaurar Stock en stock_depositos y Registrar Reverso en paquetes_abiertos">
+      <bpmn:incoming>Flow_B5</bpmn:incoming>
+      <bpmn:outgoing>Flow_B6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_UpdateAnulacionSQLite" name="Transacción SQLite: ventas_pendientes.anulado = 1, registrar en audit_logs">
+      <bpmn:incoming>Flow_B6</bpmn:incoming>
+      <bpmn:outgoing>Flow_B7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_AnulacionLista" name="Venta Anulada e Inventario Restablecido">
+      <bpmn:incoming>Flow_B7</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_B1" sourceRef="Start_VerBoletas" targetRef="Activity_BuscarComprobante" />
+    <bpmn:sequenceFlow id="Flow_B2" sourceRef="Activity_BuscarComprobante" targetRef="Gateway_AccionBoleta" />
+    <bpmn:sequenceFlow id="Flow_AccionReimprimir" name="Reimprimir" sourceRef="Gateway_AccionBoleta" targetRef="Activity_FormatearReimpresion" />
+    <bpmn:sequenceFlow id="Flow_AccionAnular" name="Anular Venta" sourceRef="Gateway_AccionBoleta" targetRef="Activity_ConfirmarAnulacion" />
+    <bpmn:sequenceFlow id="Flow_B3" sourceRef="Activity_FormatearReimpresion" targetRef="Activity_EjecutarReimpresionESC" />
+    <bpmn:sequenceFlow id="Flow_B4" sourceRef="Activity_EjecutarReimpresionESC" targetRef="End_ReimpresionLista" />
+    <bpmn:sequenceFlow id="Flow_B5" sourceRef="Activity_ConfirmarAnulacion" targetRef="Activity_ReversarStock" />
+    <bpmn:sequenceFlow id="Flow_B6" sourceRef="Activity_ReversarStock" targetRef="Activity_UpdateAnulacionSQLite" />
+    <bpmn:sequenceFlow id="Flow_B7" sourceRef="Activity_UpdateAnulacionSQLite" targetRef="End_AnulacionLista" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Comprobantes">
+    <bpmndi:BPMNPlane id="BPMNPlane_Comprobantes" bpmnElement="Collaboration_Comprobantes">
+      <bpmndi:BPMNShape id="Participant_Comprobantes_di" bpmnElement="Participant_Comprobantes" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1380" height="580" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_OperadorBoletas_di" bpmnElement="Lane_OperadorBoletas" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1350" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AppBoletas_di" bpmnElement="Lane_AppBoletas" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="1350" height="190" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_SQLiteBoletas_di" bpmnElement="Lane_SQLiteBoletas" isHorizontal="true">
+        <dc:Bounds x="190" y="470" width="1350" height="190" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_VerBoletas_di" bpmnElement="Start_VerBoletas">
+        <dc:Bounds x="230" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_BuscarComprobante_di" bpmnElement="Activity_BuscarComprobante">
+        <dc:Bounds x="300" y="138" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AccionBoleta_di" bpmnElement="Gateway_AccionBoleta" isMarkerVisible="true">
+        <dc:Bounds x="495" y="153" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_FormatearReimpresion_di" bpmnElement="Activity_FormatearReimpresion">
+        <dc:Bounds x="590" y="330" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_EjecutarReimpresionESC_di" bpmnElement="Activity_EjecutarReimpresionESC">
+        <dc:Bounds x="590" y="520" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_ReimpresionLista_di" bpmnElement="End_ReimpresionLista">
+        <dc:Bounds x="802" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ConfirmarAnulacion_di" bpmnElement="Activity_ConfirmarAnulacion">
+        <dc:Bounds x="870" y="138" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ReversarStock_di" bpmnElement="Activity_ReversarStock">
+        <dc:Bounds x="870" y="330" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_UpdateAnulacionSQLite_di" bpmnElement="Activity_UpdateAnulacionSQLite">
+        <dc:Bounds x="870" y="520" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_AnulacionLista_di" bpmnElement="End_AnulacionLista">
+        <dc:Bounds x="1112" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_B1_di" bpmnElement="Flow_B1">
+        <di:waypoint x="266" y="178" />
+        <di:waypoint x="300" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_B2_di" bpmnElement="Flow_B2">
+        <di:waypoint x="450" y="178" />
+        <di:waypoint x="495" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AccionReimprimir_di" bpmnElement="Flow_AccionReimprimir">
+        <di:waypoint x="520" y="203" />
+        <di:waypoint x="520" y="370" />
+        <di:waypoint x="590" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AccionAnular_di" bpmnElement="Flow_AccionAnular">
+        <di:waypoint x="545" y="178" />
+        <di:waypoint x="870" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_B3_di" bpmnElement="Flow_B3">
+        <di:waypoint x="670" y="410" />
+        <di:waypoint x="670" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_B4_di" bpmnElement="Flow_B4">
+        <di:waypoint x="750" y="560" />
+        <di:waypoint x="820" y="560" />
+        <di:waypoint x="820" y="196" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_B5_di" bpmnElement="Flow_B5">
+        <di:waypoint x="950" y="218" />
+        <di:waypoint x="950" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_B6_di" bpmnElement="Flow_B6">
+        <di:waypoint x="950" y="410" />
+        <di:waypoint x="950" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_B7_di" bpmnElement="Flow_B7">
+        <di:waypoint x="1030" y="560" />
+        <di:waypoint x="1130" y="560" />
+        <di:waypoint x="1130" y="196" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

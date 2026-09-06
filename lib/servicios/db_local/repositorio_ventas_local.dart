@@ -29,6 +29,8 @@ class RepositorioVentasLocal {
     return await db.transaction((txn) async {
       final itemsData = items
           .map((i) => {
+                'producto_id': i.producto.id,
+                'id': i.producto.id,
                 'sku': i.producto.skuCode.isNotEmpty
                     ? i.producto.skuCode
                     : i.producto.id,
@@ -110,6 +112,24 @@ class RepositorioVentasLocal {
           'subtotal': item.subtotal,
           'creado_at': ahoraTs,
         });
+
+        // Descontar inventario físico local con fraccionamiento automático
+        if (item.producto.id.isNotEmpty && item.presentacion.id.isNotEmpty) {
+          try {
+            await RepositorioProductosLocal.descontarStockConFraccionamientoTxn(
+              txn,
+              depositoId: 'principal',
+              productoId: item.producto.id,
+              presentacionId: item.presentacion.id,
+              cantidad: item.cantidad,
+            );
+          } catch (e) {
+            RegistroApp.warning(
+              'Aviso al descontar stock de ${item.producto.nombre}: $e',
+              tag: 'STOCK',
+            );
+          }
+        }
       }
 
       RegistroApp.info(

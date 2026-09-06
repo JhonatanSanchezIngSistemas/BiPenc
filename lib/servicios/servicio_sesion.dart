@@ -77,7 +77,7 @@ class ServicioSesion extends ChangeNotifier {
           detalle: 'Rol ${_perfil?.rol}',
         ));
       } else {
-        _perfil = Perfil(
+        _perfil = const Perfil(
           id: 'guest',
           nombre: 'Usuario',
           apellido: 'BiPenc',

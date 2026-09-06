@@ -142,6 +142,7 @@ class _TabProductosState extends State<TabProductos> {
                               color: const Color(0xFF1A1A2E),
                               onSelected: (val) async {
                                 final id = p['id'].toString();
+                                final messenger = ScaffoldMessenger.of(context);
                                 if (val == 'PRECIO') {
                                   _mostrarDialogoPrecio(context, p);
                                   return;
@@ -149,33 +150,29 @@ class _TabProductosState extends State<TabProductos> {
                                 if (val == 'APROBAR') {
                                   try {
                                     await ServicioCatalogoSupabase.actualizarEstadoProducto(id, 'ACTIVO');
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Producto aprobado exitosamente')),
-                                      );
-                                    }
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      const SnackBar(content: Text('Producto aprobado exitosamente')),
+                                    );
                                   } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
-                                      );
-                                    }
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
+                                    );
                                   }
                                   return;
                                 }
                                 try {
                                   await ServicioCatalogoSupabase.actualizarEstadoStock(id, val);
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Estado actualizado a $val')),
-                                    );
-                                  }
+                                  if (!mounted) return;
+                                  messenger.showSnackBar(
+                                    SnackBar(content: Text('Estado actualizado a $val')),
+                                  );
                                 } catch (e) {
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
-                                    );
-                                  }
+                                  if (!mounted) return;
+                                  messenger.showSnackBar(
+                                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
+                                  );
                                 }
                               },
                               itemBuilder: (context) => [

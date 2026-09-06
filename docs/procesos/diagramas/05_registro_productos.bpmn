@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_Productos"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_Productos">
+    <bpmn:participant id="Participant_Productos" name="P-05: Alta y Gestión de Productos e Inventario Jerárquico" processRef="Process_Productos" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_Productos" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Productos">
+      <bpmn:lane id="Lane_Inventariador" name="Encargado de Inventario / Admin">
+        <bpmn:flowNodeRef>Start_NuevoProducto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_DatosMaestros</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_Presentaciones</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_TomarFoto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_StockInicial</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ProductoGuardado</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AppInventario" name="BiPenc App (UI &amp; MLKit)">
+        <bpmn:flowNodeRef>Activity_SegmentarMLKit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ValidarReglas</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_SQLiteLocal" name="Persistencia Local SQLite">
+        <bpmn:flowNodeRef>Activity_InsertarTablasLocales</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_EncolarSyncQueue</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_CloudSync" name="Supabase Cloud">
+        <bpmn:flowNodeRef>Activity_UpsertCloud</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_NuevoProducto" name="Iniciar Alta de Producto">
+      <bpmn:outgoing>Flow_P1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_DatosMaestros" name="Ingresar Nombre, Marca, Categoría y SKU Maestro">
+      <bpmn:incoming>Flow_P1</bpmn:incoming>
+      <bpmn:outgoing>Flow_P2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Activity_Presentaciones" name="Definir Presentaciones (Unidad, Paquete, Caja), Factores y Precios">
+      <bpmn:incoming>Flow_P2</bpmn:incoming>
+      <bpmn:outgoing>Flow_P3</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Activity_TomarFoto" name="Capturar Foto de Producto con Cámara">
+      <bpmn:incoming>Flow_P3</bpmn:incoming>
+      <bpmn:outgoing>Flow_P4</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_SegmentarMLKit" name="Eliminar Fondo y Normalizar con MLKit">
+      <bpmn:incoming>Flow_P4</bpmn:incoming>
+      <bpmn:outgoing>Flow_P5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:task id="Activity_StockInicial" name="Asignar Stock Inicial por Depósito (Almacén Central)">
+      <bpmn:incoming>Flow_P5</bpmn:incoming>
+      <bpmn:outgoing>Flow_P6</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_ValidarReglas" name="Validar Reglas del Manifiesto (Stock por Presentación, Sin Duplicados)">
+      <bpmn:incoming>Flow_P6</bpmn:incoming>
+      <bpmn:outgoing>Flow_P7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_InsertarTablasLocales" name="Transacción SQLite: productos_cache, presentaciones, producto_codigos, stock_depositos">
+      <bpmn:incoming>Flow_P7</bpmn:incoming>
+      <bpmn:outgoing>Flow_P8</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_EncolarSyncQueue" name="Insertar Registro de Sincronización en sync_queue_v2">
+      <bpmn:incoming>Flow_P8</bpmn:incoming>
+      <bpmn:outgoing>Flow_P9</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_UpsertCloud" name="Procesamiento en Segundo Plano: Upsert en Supabase (public.productos / stocks)">
+      <bpmn:incoming>Flow_P9</bpmn:incoming>
+      <bpmn:outgoing>Flow_P10</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_ProductoGuardado" name="Producto Disponible para Venta">
+      <bpmn:incoming>Flow_P10</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_P1" sourceRef="Start_NuevoProducto" targetRef="Activity_DatosMaestros" />
+    <bpmn:sequenceFlow id="Flow_P2" sourceRef="Activity_DatosMaestros" targetRef="Activity_Presentaciones" />
+    <bpmn:sequenceFlow id="Flow_P3" sourceRef="Activity_Presentaciones" targetRef="Activity_TomarFoto" />
+    <bpmn:sequenceFlow id="Flow_P4" sourceRef="Activity_TomarFoto" targetRef="Activity_SegmentarMLKit" />
+    <bpmn:sequenceFlow id="Flow_P5" sourceRef="Activity_SegmentarMLKit" targetRef="Activity_StockInicial" />
+    <bpmn:sequenceFlow id="Flow_P6" sourceRef="Activity_StockInicial" targetRef="Activity_ValidarReglas" />
+    <bpmn:sequenceFlow id="Flow_P7" sourceRef="Activity_ValidarReglas" targetRef="Activity_InsertarTablasLocales" />
+    <bpmn:sequenceFlow id="Flow_P8" sourceRef="Activity_InsertarTablasLocales" targetRef="Activity_EncolarSyncQueue" />
+    <bpmn:sequenceFlow id="Flow_P9" sourceRef="Activity_EncolarSyncQueue" targetRef="Activity_UpsertCloud" />
+    <bpmn:sequenceFlow id="Flow_P10" sourceRef="Activity_UpsertCloud" targetRef="End_ProductoGuardado" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Productos">
+    <bpmndi:BPMNPlane id="BPMNPlane_Productos" bpmnElement="Collaboration_Productos">
+      <bpmndi:BPMNShape id="Participant_Productos_di" bpmnElement="Participant_Productos" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1480" height="680" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Inventariador_di" bpmnElement="Lane_Inventariador" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1450" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AppInventario_di" bpmnElement="Lane_AppInventario" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="1450" height="170" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_SQLiteLocal_di" bpmnElement="Lane_SQLiteLocal" isHorizontal="true">
+        <dc:Bounds x="190" y="450" width="1450" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_CloudSync_di" bpmnElement="Lane_CloudSync" isHorizontal="true">
+        <dc:Bounds x="190" y="610" width="1450" height="150" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_NuevoProducto_di" bpmnElement="Start_NuevoProducto">
+        <dc:Bounds x="230" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_DatosMaestros_di" bpmnElement="Activity_DatosMaestros">
+        <dc:Bounds x="300" y="138" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Presentaciones_di" bpmnElement="Activity_Presentaciones">
+        <dc:Bounds x="480" y="138" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_TomarFoto_di" bpmnElement="Activity_TomarFoto">
+        <dc:Bounds x="660" y="138" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_SegmentarMLKit_di" bpmnElement="Activity_SegmentarMLKit">
+        <dc:Bounds x="660" y="325" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_StockInicial_di" bpmnElement="Activity_StockInicial">
+        <dc:Bounds x="830" y="138" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ValidarReglas_di" bpmnElement="Activity_ValidarReglas">
+        <dc:Bounds x="830" y="325" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_InsertarTablasLocales_di" bpmnElement="Activity_InsertarTablasLocales">
+        <dc:Bounds x="1010" y="490" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_EncolarSyncQueue_di" bpmnElement="Activity_EncolarSyncQueue">
+        <dc:Bounds x="1210" y="490" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_UpsertCloud_di" bpmnElement="Activity_UpsertCloud">
+        <dc:Bounds x="1210" y="650" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_ProductoGuardado_di" bpmnElement="End_ProductoGuardado">
+        <dc:Bounds x="1512" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_P1_di" bpmnElement="Flow_P1">
+        <di:waypoint x="266" y="178" />
+        <di:waypoint x="300" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P2_di" bpmnElement="Flow_P2">
+        <di:waypoint x="440" y="178" />
+        <di:waypoint x="480" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P3_di" bpmnElement="Flow_P3">
+        <di:waypoint x="630" y="178" />
+        <di:waypoint x="660" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P4_di" bpmnElement="Flow_P4">
+        <di:waypoint x="725" y="218" />
+        <di:waypoint x="725" y="325" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P5_di" bpmnElement="Flow_P5">
+        <di:waypoint x="790" y="365" />
+        <di:waypoint x="810" y="365" />
+        <di:waypoint x="810" y="178" />
+        <di:waypoint x="830" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P6_di" bpmnElement="Flow_P6">
+        <di:waypoint x="900" y="218" />
+        <di:waypoint x="900" y="325" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P7_di" bpmnElement="Flow_P7">
+        <di:waypoint x="970" y="365" />
+        <di:waypoint x="990" y="365" />
+        <di:waypoint x="990" y="530" />
+        <di:waypoint x="1010" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P8_di" bpmnElement="Flow_P8">
+        <di:waypoint x="1170" y="530" />
+        <di:waypoint x="1210" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P9_di" bpmnElement="Flow_P9">
+        <di:waypoint x="1285" y="570" />
+        <di:waypoint x="1285" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P10_di" bpmnElement="Flow_P10">
+        <di:waypoint x="1360" y="690" />
+        <di:waypoint x="1440" y="690" />
+        <di:waypoint x="1440" y="178" />
+        <di:waypoint x="1512" y="178" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,11 +1,5 @@
 part of '../servicio_supabase.dart';
 
-num _asNum(dynamic value) {
-  if (value is num) return value;
-  if (value is String) return num.tryParse(value) ?? 0;
-  return 0;
-}
-
 List<Map<String, dynamic>> _itemsForVentaItemsFromVenta(Venta venta) {
   return venta.items
       .map((i) => {
@@ -17,39 +11,6 @@ List<Map<String, dynamic>> _itemsForVentaItemsFromVenta(Venta venta) {
             'precio_override': i.manualPriceOverride,
           })
       .toList(growable: false);
-}
-
-List<Map<String, dynamic>> _itemsForVentaItemsFromJson(List<dynamic> items) {
-  final out = <Map<String, dynamic>>[];
-  for (final raw in items) {
-    if (raw is! Map) continue;
-    final map = Map<String, dynamic>.from(raw);
-    final productoId =
-        (map['producto_id'] ?? map['sku'] ?? map['sku_code'] ?? map['id'])
-            ?.toString();
-    final presentacionId = map['presentacion_id']?.toString();
-    final cantidad = _asNum(map['cantidad']);
-    final precioUnit = _asNum(map['precio_unitario'] ?? map['precio']);
-    final subtotal = _asNum(map['subtotal']);
-    final precioOverride =
-        map.containsKey('precio_override') ? _asNum(map['precio_override']) : null;
-
-    if (productoId == null || productoId.isEmpty) {
-      RegistroApp.warning('Item sin producto_id/sku en items_json, omitido',
-          tag: 'SYNC');
-      continue;
-    }
-
-    out.add({
-      'producto_id': productoId,
-      'presentacion_id': presentacionId ?? '',
-      'cantidad': cantidad,
-      'precio_unitario': precioUnit,
-      'subtotal': subtotal,
-      'precio_override': precioOverride,
-    });
-  }
-  return out;
 }
 
 Future<String?> _tryInsertVentaWithItemsRpc({

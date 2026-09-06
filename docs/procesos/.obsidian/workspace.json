@@ -1,0 +1,254 @@
+{
+  "main": {
+    "id": "d8706271fe964e8c",
+    "type": "split",
+    "children": [
+      {
+        "id": "61877d25176f3161",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "7d058af41deac1f7",
+            "type": "leaf",
+            "state": {
+              "type": "bpmn-view",
+              "state": {
+                "file": "diagramas/02_autenticacion_sesion.bpmn"
+              },
+              "icon": "lucide-file",
+              "title": "02_autenticacion_sesion"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "2e9fbe3577c8ea84",
+    "type": "split",
+    "children": [
+      {
+        "id": "021450c96a89c637",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "4f2b89c62e38aeeb",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Explorador de archivos"
+            }
+          },
+          {
+            "id": "1a6a9827200914b8",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Buscar"
+            }
+          },
+          {
+            "id": "93e37fd0c4fb5147",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Marcadores"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "e47d9fc91302ae84",
+    "type": "split",
+    "children": [
+      {
+        "id": "0319b1e23979cd0b",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "e62de79f4ce14d45",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "00_macroproceso_global.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Enlaces entrantes"
+            }
+          },
+          {
+            "id": "9215488779eefa20",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "00_macroproceso_global.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Enlaces salientes"
+            }
+          },
+          {
+            "id": "5b5540967c21e439",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Etiquetas"
+            }
+          },
+          {
+            "id": "925c50c85ed8bf4e",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "Todas las propiedades"
+            }
+          },
+          {
+            "id": "b54642ae77207961",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "00_macroproceso_global.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Esquema"
+            }
+          },
+          {
+            "id": "3ed6e105e579afc6",
+            "type": "leaf",
+            "state": {
+              "type": "claudian-view",
+              "state": {
+                "tabWorkspace": {
+                  "version": 1,
+                  "openTabs": [
+                    {
+                      "tabId": "tab-1788455222612-sz04sq9",
+                      "conversationId": null,
+                      "draftModel": "opus"
+                    }
+                  ],
+                  "activeTabId": "tab-1788455222612-sz04sq9"
+                }
+              },
+              "icon": "bot",
+              "title": "Claudian"
+            }
+          }
+        ],
+        "currentTab": 5
+      }
+    ],
+    "direction": "horizontal",
+    "width": 200,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Abrir selector rápido": false,
+      "graph:Abrir vista gráfica": false,
+      "canvas:Crear nuevo lienzo": false,
+      "daily-notes:Abrir la nota de hoy": false,
+      "templates:Insertar plantilla": false,
+      "command-palette:Abrir paleta de comandos": false,
+      "bases:Crear nueva base": false,
+      "bpmn-plugin:New BPMN": false,
+      "obsidian-excalidraw-plugin:Nuevo Bosquejo": false,
+      "templater-obsidian:Templater": false,
+      "realclaudian:Open Claudian": false,
+      "obsidian-kanban:Create new board": false,
+      "omnisearch:Omnisearch": false
+    }
+  },
+  "active": "7d058af41deac1f7",
+  "lastOpenFiles": [
+    "diagramas/01_arranque_sistema.bpmn",
+    "diagramas/00_macroproceso_global.bpmn",
+    "diagramas/02_autenticacion_sesion.bpmn",
+    "diagramas/04_turnos_caja.bpmn",
+    "diagramas/08_sincronizacion_offline.bpmn",
+    "diagramas/12_configuracion_empresa.bpmn",
+    "diagramas/11_configuracion_hardware.bpmn",
+    "diagramas/10_comprobantes_anulacion.bpmn",
+    "diagramas/07_cobro_facturacion.bpmn",
+    "diagramas/06_venta_mostrador.bpmn",
+    "dashboard_arquitectura.md",
+    "BiPenc_Arquitectura.canvas",
+    "conceptos/entidad_sincronizacion_offline.md",
+    "conceptos/entidad_comprobante_fiscal.md",
+    "conceptos/entidad_producto_presentacion.md",
+    "conceptos/entidad_venta.md",
+    "conceptos/entidad_caja_turno.md",
+    "conceptos",
+    "logica_negocio_y_roadmap.md",
+    "00_macroproceso_global.md",
+    "12_configuracion_empresa.md",
+    "11_configuracion_hardware.md",
+    "10_comprobantes_anulacion.md",
+    "01_arranque_sistema.md",
+    "09_pedidos_mayoristas.md",
+    "08_sincronizacion_offline.md",
+    "07_cobro_facturacion.md",
+    "06_venta_mostrador.md",
+    "04_turnos_caja.md",
+    "05_registro_productos.md",
+    "02_autenticacion_sesion.md",
+    "README.md",
+    "03_gestion_usuarios.md"
+  ]
+}

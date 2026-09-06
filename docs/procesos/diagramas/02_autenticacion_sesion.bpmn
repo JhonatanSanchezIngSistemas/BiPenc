@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_Auth"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_Auth">
+    <bpmn:participant id="Participant_Auth" name="P-02: Autenticación, Control de Sesión y Bloqueo por Inactividad" processRef="Process_Auth" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_Auth" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Auth">
+      <bpmn:lane id="Lane_UsuarioAuth" name="Usuario (Cajero / Admin)">
+        <bpmn:flowNodeRef>Start_Login</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_InputCreds</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_Inactividad</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_Desbloquear</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_SesionActiva</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AppAuth" name="BiPenc App / GestorSesion">
+        <bpmn:flowNodeRef>Gateway_Conectividad</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_AuthOffline</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_TimerInactividad</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_BloquearPantalla</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_MetodoDesbloqueo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ValidaBiometria</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ValidaBCrypt</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AuthSuccess</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_SupabaseAuth" name="Supabase Cloud (Auth &amp; Perfiles)">
+        <bpmn:flowNodeRef>Activity_AuthSupabase</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_FetchPerfil</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_Login" name="Abrir BiPenc">
+      <bpmn:outgoing>Flow_A1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_InputCreds" name="Ingresar Email y Password">
+      <bpmn:incoming>Flow_A1</bpmn:incoming>
+      <bpmn:outgoing>Flow_A2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_Conectividad" name="¿Hay Conexión a Internet?">
+      <bpmn:incoming>Flow_A2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Online</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Offline</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_AuthSupabase" name="Validar Credenciales en Supabase Auth">
+      <bpmn:incoming>Flow_Online</bpmn:incoming>
+      <bpmn:outgoing>Flow_A3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_FetchPerfil" name="Consultar Rol en public.perfiles (ADMIN / CAJERO)">
+      <bpmn:incoming>Flow_A3</bpmn:incoming>
+      <bpmn:outgoing>Flow_A4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_AuthOffline" name="Validar PIN Maestro / Credencial en Caché Local">
+      <bpmn:incoming>Flow_Offline</bpmn:incoming>
+      <bpmn:outgoing>Flow_A4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_TimerInactividad" name="Iniciar Temporizador Inactividad (15 Minutos)">
+      <bpmn:incoming>Flow_A4</bpmn:incoming>
+      <bpmn:incoming>Flow_DesbloqueadoOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_A5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:intermediateCatchEvent id="Event_Inactividad" name="15 Minutos sin Interacción">
+      <bpmn:incoming>Flow_A5</bpmn:incoming>
+      <bpmn:outgoing>Flow_A6</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_15m" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:serviceTask id="Activity_BloquearPantalla" name="Activar Modal de Bloqueo (GuardiaSesion)">
+      <bpmn:incoming>Flow_A6</bpmn:incoming>
+      <bpmn:outgoing>Flow_A7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:task id="Activity_Desbloquear" name="Seleccionar Método de Desbloqueo">
+      <bpmn:incoming>Flow_A7</bpmn:incoming>
+      <bpmn:outgoing>Flow_A8</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_MetodoDesbloqueo" name="¿Método?">
+      <bpmn:incoming>Flow_A8</bpmn:incoming>
+      <bpmn:outgoing>Flow_Biometria</bpmn:outgoing>
+      <bpmn:outgoing>Flow_PinBCrypt</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_ValidaBiometria" name="Autenticar con Huella (local_auth)">
+      <bpmn:incoming>Flow_Biometria</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckAuth</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_ValidaBCrypt" name="Validar PIN contra Hash BCrypt en SQLite">
+      <bpmn:incoming>Flow_PinBCrypt</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckAuth</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_AuthSuccess" name="¿Desbloqueo Válido?">
+      <bpmn:incoming>Flow_CheckAuth</bpmn:incoming>
+      <bpmn:outgoing>Flow_DesbloqueadoOK</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DesbloqueadoFail</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:endEvent id="End_SesionActiva" name="Sesión Restaurada y Activa">
+      <bpmn:incoming>Flow_DesbloqueadoOK</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_A1" sourceRef="Start_Login" targetRef="Activity_InputCreds" />
+    <bpmn:sequenceFlow id="Flow_A2" sourceRef="Activity_InputCreds" targetRef="Gateway_Conectividad" />
+    <bpmn:sequenceFlow id="Flow_Online" name="Online" sourceRef="Gateway_Conectividad" targetRef="Activity_AuthSupabase" />
+    <bpmn:sequenceFlow id="Flow_Offline" name="Offline" sourceRef="Gateway_Conectividad" targetRef="Activity_AuthOffline" />
+    <bpmn:sequenceFlow id="Flow_A3" sourceRef="Activity_AuthSupabase" targetRef="Activity_FetchPerfil" />
+    <bpmn:sequenceFlow id="Flow_A4" sourceRef="Activity_FetchPerfil" targetRef="Activity_TimerInactividad" />
+    <bpmn:sequenceFlow id="Flow_A5" sourceRef="Activity_TimerInactividad" targetRef="Event_Inactividad" />
+    <bpmn:sequenceFlow id="Flow_A6" sourceRef="Event_Inactividad" targetRef="Activity_BloquearPantalla" />
+    <bpmn:sequenceFlow id="Flow_A7" sourceRef="Activity_BloquearPantalla" targetRef="Activity_Desbloquear" />
+    <bpmn:sequenceFlow id="Flow_A8" sourceRef="Activity_Desbloquear" targetRef="Gateway_MetodoDesbloqueo" />
+    <bpmn:sequenceFlow id="Flow_Biometria" name="Huella" sourceRef="Gateway_MetodoDesbloqueo" targetRef="Activity_ValidaBiometria" />
+    <bpmn:sequenceFlow id="Flow_PinBCrypt" name="PIN Admin" sourceRef="Gateway_MetodoDesbloqueo" targetRef="Activity_ValidaBCrypt" />
+    <bpmn:sequenceFlow id="Flow_CheckAuth" sourceRef="Activity_ValidaBiometria" targetRef="Gateway_AuthSuccess" />
+    <bpmn:sequenceFlow id="Flow_DesbloqueadoOK" name="Sí" sourceRef="Gateway_AuthSuccess" targetRef="End_SesionActiva" />
+    <bpmn:sequenceFlow id="Flow_DesbloqueadoFail" name="No" sourceRef="Gateway_AuthSuccess" targetRef="Activity_BloquearPantalla" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Auth">
+    <bpmndi:BPMNPlane id="BPMNPlane_Auth" bpmnElement="Collaboration_Auth">
+      <bpmndi:BPMNShape id="Participant_Auth_di" bpmnElement="Participant_Auth" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1380" height="600" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_UsuarioAuth_di" bpmnElement="Lane_UsuarioAuth" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1350" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AppAuth_di" bpmnElement="Lane_AppAuth" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="1350" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_SupabaseAuth_di" bpmnElement="Lane_SupabaseAuth" isHorizontal="true">
+        <dc:Bounds x="190" y="510" width="1350" height="170" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_Login_di" bpmnElement="Start_Login">
+        <dc:Bounds x="230" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_InputCreds_di" bpmnElement="Activity_InputCreds">
+        <dc:Bounds x="310" y="138" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Conectividad_di" bpmnElement="Gateway_Conectividad" isMarkerVisible="true">
+        <dc:Bounds x="475" y="365" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_AuthSupabase_di" bpmnElement="Activity_AuthSupabase">
+        <dc:Bounds x="440" y="555" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_FetchPerfil_di" bpmnElement="Activity_FetchPerfil">
+        <dc:Bounds x="600" y="555" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_AuthOffline_di" bpmnElement="Activity_AuthOffline">
+        <dc:Bounds x="560" y="350" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_TimerInactividad_di" bpmnElement="Activity_TimerInactividad">
+        <dc:Bounds x="720" y="350" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_Inactividad_di" bpmnElement="Event_Inactividad">
+        <dc:Bounds x="892" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_BloquearPantalla_di" bpmnElement="Activity_BloquearPantalla">
+        <dc:Bounds x="850" y="350" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Desbloquear_di" bpmnElement="Activity_Desbloquear">
+        <dc:Bounds x="1010" y="138" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_MetodoDesbloqueo_di" bpmnElement="Gateway_MetodoDesbloqueo" isMarkerVisible="true">
+        <dc:Bounds x="1050" y="365" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ValidaBiometria_di" bpmnElement="Activity_ValidaBiometria">
+        <dc:Bounds x="1140" y="310" width="120" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ValidaBCrypt_di" bpmnElement="Activity_ValidaBCrypt">
+        <dc:Bounds x="1140" y="410" width="120" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AuthSuccess_di" bpmnElement="Gateway_AuthSuccess" isMarkerVisible="true">
+        <dc:Bounds x="1305" y="365" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_SesionActiva_di" bpmnElement="End_SesionActiva">
+        <dc:Bounds x="1422" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_A1_di" bpmnElement="Flow_A1">
+        <di:waypoint x="266" y="178" />
+        <di:waypoint x="310" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A2_di" bpmnElement="Flow_A2">
+        <di:waypoint x="370" y="218" />
+        <di:waypoint x="370" y="390" />
+        <di:waypoint x="475" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Online_di" bpmnElement="Flow_Online">
+        <di:waypoint x="500" y="415" />
+        <di:waypoint x="500" y="555" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Offline_di" bpmnElement="Flow_Offline">
+        <di:waypoint x="525" y="390" />
+        <di:waypoint x="560" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A3_di" bpmnElement="Flow_A3">
+        <di:waypoint x="560" y="595" />
+        <di:waypoint x="600" y="595" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A4_di" bpmnElement="Flow_A4">
+        <di:waypoint x="730" y="595" />
+        <di:waypoint x="750" y="595" />
+        <di:waypoint x="750" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A5_di" bpmnElement="Flow_A5">
+        <di:waypoint x="850" y="390" />
+        <di:waypoint x="910" y="390" />
+        <di:waypoint x="910" y="196" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A6_di" bpmnElement="Flow_A6">
+        <di:waypoint x="910" y="196" />
+        <di:waypoint x="910" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A7_di" bpmnElement="Flow_A7">
+        <di:waypoint x="970" y="390" />
+        <di:waypoint x="990" y="390" />
+        <di:waypoint x="990" y="178" />
+        <di:waypoint x="1010" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A8_di" bpmnElement="Flow_A8">
+        <di:waypoint x="1075" y="218" />
+        <di:waypoint x="1075" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Biometria_di" bpmnElement="Flow_Biometria">
+        <di:waypoint x="1100" y="390" />
+        <di:waypoint x="1120" y="390" />
+        <di:waypoint x="1120" y="345" />
+        <di:waypoint x="1140" y="345" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PinBCrypt_di" bpmnElement="Flow_PinBCrypt">
+        <di:waypoint x="1100" y="390" />
+        <di:waypoint x="1120" y="390" />
+        <di:waypoint x="1120" y="445" />
+        <di:waypoint x="1140" y="445" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_CheckAuth_di" bpmnElement="Flow_CheckAuth">
+        <di:waypoint x="1260" y="345" />
+        <di:waypoint x="1280" y="345" />
+        <di:waypoint x="1280" y="390" />
+        <di:waypoint x="1305" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DesbloqueadoOK_di" bpmnElement="Flow_DesbloqueadoOK">
+        <di:waypoint x="1355" y="390" />
+        <di:waypoint x="1390" y="390" />
+        <di:waypoint x="1390" y="178" />
+        <di:waypoint x="1422" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DesbloqueadoFail_di" bpmnElement="Flow_DesbloqueadoFail">
+        <di:waypoint x="1330" y="415" />
+        <di:waypoint x="1330" y="490" />
+        <di:waypoint x="910" y="490" />
+        <di:waypoint x="910" y="430" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

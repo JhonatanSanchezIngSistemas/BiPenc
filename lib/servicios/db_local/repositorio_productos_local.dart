@@ -419,21 +419,38 @@ class RepositorioProductosLocal {
   }) async {
     final db = await ServicioDbLocal.database;
     await db.transaction((txn) async {
-      await _asegurarStockParaVentaTxn(
+      await descontarStockConFraccionamientoTxn(
         txn,
         depositoId: depositoId,
         productoId: productoId,
         presentacionId: presentacionId,
         cantidad: cantidad,
       );
-      await _aplicarDeltaStockTxn(
-        txn,
-        depositoId: depositoId,
-        productoId: productoId,
-        presentacionId: presentacionId,
-        delta: -cantidad,
-      );
     });
+  }
+
+  /// Versión transaccional para ejecutar dentro de la transacción de guardado de venta
+  static Future<void> descontarStockConFraccionamientoTxn(
+    DatabaseExecutor txn, {
+    required String depositoId,
+    required String productoId,
+    required String presentacionId,
+    int cantidad = 1,
+  }) async {
+    await _asegurarStockParaVentaTxn(
+      txn,
+      depositoId: depositoId,
+      productoId: productoId,
+      presentacionId: presentacionId,
+      cantidad: cantidad,
+    );
+    await _aplicarDeltaStockTxn(
+      txn,
+      depositoId: depositoId,
+      productoId: productoId,
+      presentacionId: presentacionId,
+      delta: -cantidad,
+    );
   }
 
   static Future<void> _asegurarStockParaVentaTxn(DatabaseExecutor txn,

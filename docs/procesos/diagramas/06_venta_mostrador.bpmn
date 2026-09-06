@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_VentasPOS"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_VentasPOS">
+    <bpmn:participant id="Participant_VentasPOS" name="P-06: Venta en Mostrador (POS), Carritos y Fraccionamiento Automático" processRef="Process_VentasPOS" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_VentasPOS" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_VentasPOS">
+      <bpmn:lane id="Lane_CajeroPOS" name="Cajero / Operador">
+        <bpmn:flowNodeRef>Start_ItemVenta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_EscanearOSeleccionar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ElegirPresentacion</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_CarritoListo</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AppPOS" name="BiPenc POS (ProveedorCaja / Carrito)">
+        <bpmn:flowNodeRef>Activity_VerificarStockFisico</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_StockDirecto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_AgregarDirecto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_TieneMayor</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_FraccionarPaquete</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_AlertaStockNegativo</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_DespieceDB" name="SQLite Local (paquetes_abiertos &amp; stock_depositos)">
+        <bpmn:flowNodeRef>Activity_TxnFraccionamiento</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_ItemVenta" name="Atender Cliente">
+      <bpmn:outgoing>Flow_V1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_EscanearOSeleccionar" name="Escanear Código de Barras o Buscar por Nombre">
+      <bpmn:incoming>Flow_V1</bpmn:incoming>
+      <bpmn:outgoing>Flow_V2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Activity_ElegirPresentacion" name="Seleccionar Presentación Solicitada (Unidad / Blíster / Caja)">
+      <bpmn:incoming>Flow_V2</bpmn:incoming>
+      <bpmn:outgoing>Flow_V3</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_VerificarStockFisico" name="Consultar stock_depositos para la Presentación y Cantidad">
+      <bpmn:incoming>Flow_V3</bpmn:incoming>
+      <bpmn:outgoing>Flow_V4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_StockDirecto" name="¿Hay Stock Directo?">
+      <bpmn:incoming>Flow_V4</bpmn:incoming>
+      <bpmn:outgoing>Flow_StockSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_StockNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_AgregarDirecto" name="Agregar al Carrito con Precio Vigente (Normal/Mayorista)">
+      <bpmn:incoming>Flow_StockSi</bpmn:incoming>
+      <bpmn:incoming>Flow_FraccionOK</bpmn:incoming>
+      <bpmn:incoming>Flow_StockNegativoOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_V5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_TieneMayor" name="¿Existe Presentación Mayor para Auto-Apertura?">
+      <bpmn:incoming>Flow_StockNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_MayorSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_MayorNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_FraccionarPaquete" name="Despiece Automático: Abrir Paquete / Caja Mayor">
+      <bpmn:incoming>Flow_MayorSi</bpmn:incoming>
+      <bpmn:outgoing>Flow_V6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_TxnFraccionamiento" name="SQLite: Restar 1 Mayor, Sumar Unidades a paquetes_abiertos">
+      <bpmn:incoming>Flow_V6</bpmn:incoming>
+      <bpmn:outgoing>Flow_FraccionOK</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_AlertaStockNegativo" name="Alerta Stock Insuficiente (Permitir en Negativo si Modo Dual Activo)">
+      <bpmn:incoming>Flow_MayorNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_StockNegativoOK</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_CarritoListo" name="Ítem en Carrito Listo para Cobro">
+      <bpmn:incoming>Flow_V5</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_V1" sourceRef="Start_ItemVenta" targetRef="Activity_EscanearOSeleccionar" />
+    <bpmn:sequenceFlow id="Flow_V2" sourceRef="Activity_EscanearOSeleccionar" targetRef="Activity_ElegirPresentacion" />
+    <bpmn:sequenceFlow id="Flow_V3" sourceRef="Activity_ElegirPresentacion" targetRef="Activity_VerificarStockFisico" />
+    <bpmn:sequenceFlow id="Flow_V4" sourceRef="Activity_VerificarStockFisico" targetRef="Gateway_StockDirecto" />
+    <bpmn:sequenceFlow id="Flow_StockSi" name="Sí" sourceRef="Gateway_StockDirecto" targetRef="Activity_AgregarDirecto" />
+    <bpmn:sequenceFlow id="Flow_StockNo" name="No" sourceRef="Gateway_StockDirecto" targetRef="Gateway_TieneMayor" />
+    <bpmn:sequenceFlow id="Flow_MayorSi" name="Sí" sourceRef="Gateway_TieneMayor" targetRef="Activity_FraccionarPaquete" />
+    <bpmn:sequenceFlow id="Flow_MayorNo" name="No" sourceRef="Gateway_TieneMayor" targetRef="Activity_AlertaStockNegativo" />
+    <bpmn:sequenceFlow id="Flow_V6" sourceRef="Activity_FraccionarPaquete" targetRef="Activity_TxnFraccionamiento" />
+    <bpmn:sequenceFlow id="Flow_FraccionOK" sourceRef="Activity_TxnFraccionamiento" targetRef="Activity_AgregarDirecto" />
+    <bpmn:sequenceFlow id="Flow_StockNegativoOK" sourceRef="Activity_AlertaStockNegativo" targetRef="Activity_AgregarDirecto" />
+    <bpmn:sequenceFlow id="Flow_V5" sourceRef="Activity_AgregarDirecto" targetRef="End_CarritoListo" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_VentasPOS">
+    <bpmndi:BPMNPlane id="BPMNPlane_VentasPOS" bpmnElement="Collaboration_VentasPOS">
+      <bpmndi:BPMNShape id="Participant_VentasPOS_di" bpmnElement="Participant_VentasPOS" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1480" height="660" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_CajeroPOS_di" bpmnElement="Lane_CajeroPOS" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1450" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AppPOS_di" bpmnElement="Lane_AppPOS" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="1450" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_DespieceDB_di" bpmnElement="Lane_DespieceDB" isHorizontal="true">
+        <dc:Bounds x="190" y="540" width="1450" height="200" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_ItemVenta_di" bpmnElement="Start_ItemVenta">
+        <dc:Bounds x="230" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_EscanearOSeleccionar_di" bpmnElement="Activity_EscanearOSeleccionar">
+        <dc:Bounds x="300" y="138" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ElegirPresentacion_di" bpmnElement="Activity_ElegirPresentacion">
+        <dc:Bounds x="490" y="138" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_VerificarStockFisico_di" bpmnElement="Activity_VerificarStockFisico">
+        <dc:Bounds x="490" y="340" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_StockDirecto_di" bpmnElement="Gateway_StockDirecto" isMarkerVisible="true">
+        <dc:Bounds x="705" y="355" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_TieneMayor_di" bpmnElement="Gateway_TieneMayor" isMarkerVisible="true">
+        <dc:Bounds x="825" y="445" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_FraccionarPaquete_di" bpmnElement="Activity_FraccionarPaquete">
+        <dc:Bounds x="930" y="430" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_TxnFraccionamiento_di" bpmnElement="Activity_TxnFraccionamiento">
+        <dc:Bounds x="930" y="580" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_AlertaStockNegativo_di" bpmnElement="Activity_AlertaStockNegativo">
+        <dc:Bounds x="930" y="330" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_AgregarDirecto_di" bpmnElement="Activity_AgregarDirecto">
+        <dc:Bounds x="1160" y="340" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_CarritoListo_di" bpmnElement="End_CarritoListo">
+        <dc:Bounds x="1422" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_V1_di" bpmnElement="Flow_V1">
+        <di:waypoint x="266" y="178" />
+        <di:waypoint x="300" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_V2_di" bpmnElement="Flow_V2">
+        <di:waypoint x="450" y="178" />
+        <di:waypoint x="490" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_V3_di" bpmnElement="Flow_V3">
+        <di:waypoint x="570" y="218" />
+        <di:waypoint x="570" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_V4_di" bpmnElement="Flow_V4">
+        <di:waypoint x="650" y="380" />
+        <di:waypoint x="705" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_StockSi_di" bpmnElement="Flow_StockSi">
+        <di:waypoint x="755" y="380" />
+        <di:waypoint x="1160" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_StockNo_di" bpmnElement="Flow_StockNo">
+        <di:waypoint x="730" y="405" />
+        <di:waypoint x="730" y="470" />
+        <di:waypoint x="825" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MayorSi_di" bpmnElement="Flow_MayorSi">
+        <di:waypoint x="875" y="470" />
+        <di:waypoint x="930" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MayorNo_di" bpmnElement="Flow_MayorNo">
+        <di:waypoint x="850" y="445" />
+        <di:waypoint x="850" y="370" />
+        <di:waypoint x="930" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_V6_di" bpmnElement="Flow_V6">
+        <di:waypoint x="1005" y="510" />
+        <di:waypoint x="1005" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FraccionOK_di" bpmnElement="Flow_FraccionOK">
+        <di:waypoint x="1090" y="620" />
+        <di:waypoint x="1240" y="620" />
+        <di:waypoint x="1240" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_StockNegativoOK_di" bpmnElement="Flow_StockNegativoOK">
+        <di:waypoint x="1080" y="370" />
+        <di:waypoint x="1160" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_V5_di" bpmnElement="Flow_V5">
+        <di:waypoint x="1320" y="380" />
+        <di:waypoint x="1370" y="380" />
+        <di:waypoint x="1370" y="178" />
+        <di:waypoint x="1422" y="178" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

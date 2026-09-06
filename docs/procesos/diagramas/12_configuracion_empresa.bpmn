@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_Empresa"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_Empresa">
+    <bpmn:participant id="Participant_Empresa" name="P-12: Configuración Empresarial, Series SUNAT y Reseteo Administrativo" processRef="Process_Empresa" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_Empresa" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Empresa">
+      <bpmn:lane id="Lane_AdminEmpresa" name="Administrador General">
+        <bpmn:flowNodeRef>Start_ConfigEmpresa</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_IngresarDatosFiscales</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ConfigurarSeriesSUNAT</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_EmpresaConfigurada</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AppEmpresa" name="BiPenc Tablero Admin / Config">
+        <bpmn:flowNodeRef>Activity_SubirLogoStorage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ActualizarSQLiteEmpresa</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_SupabaseEmpresa" name="Supabase Cloud (empresa_config &amp; Storage)">
+        <bpmn:flowNodeRef>Activity_UpsertEmpresaConfig</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_UpdateCorrelativosCloud</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_ConfigEmpresa" name="Abrir Configuración Empresarial">
+      <bpmn:outgoing>Flow_E1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_IngresarDatosFiscales" name="Ingresar RUC, Razón Social, Dirección, Teléfono y Logo">
+      <bpmn:incoming>Flow_E1</bpmn:incoming>
+      <bpmn:outgoing>Flow_E2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_SubirLogoStorage" name="Subir Logo a Bucket 'logos' en Supabase Storage">
+      <bpmn:incoming>Flow_E2</bpmn:incoming>
+      <bpmn:outgoing>Flow_E3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_UpsertEmpresaConfig" name="Upsert en public.empresa_config (id = 1, ruc, razon_social, logo_url)">
+      <bpmn:incoming>Flow_E3</bpmn:incoming>
+      <bpmn:outgoing>Flow_E4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:task id="Activity_ConfigurarSeriesSUNAT" name="Configurar Series SUNAT (Facturas: F001, Boletas: B001)">
+      <bpmn:incoming>Flow_E4</bpmn:incoming>
+      <bpmn:outgoing>Flow_E5</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_ActualizarSQLiteEmpresa" name="Actualizar Caché Local SQLite (empresa_config &amp; config_correlativos)">
+      <bpmn:incoming>Flow_E5</bpmn:incoming>
+      <bpmn:outgoing>Flow_E6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_UpdateCorrelativosCloud" name="Actualizar public.correlativos en Supabase">
+      <bpmn:incoming>Flow_E6</bpmn:incoming>
+      <bpmn:outgoing>Flow_E7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_EmpresaConfigurada" name="Parámetros Fiscales Aplicados">
+      <bpmn:incoming>Flow_E7</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_E1" sourceRef="Start_ConfigEmpresa" targetRef="Activity_IngresarDatosFiscales" />
+    <bpmn:sequenceFlow id="Flow_E2" sourceRef="Activity_IngresarDatosFiscales" targetRef="Activity_SubirLogoStorage" />
+    <bpmn:sequenceFlow id="Flow_E3" sourceRef="Activity_SubirLogoStorage" targetRef="Activity_UpsertEmpresaConfig" />
+    <bpmn:sequenceFlow id="Flow_E4" sourceRef="Activity_UpsertEmpresaConfig" targetRef="Activity_ConfigurarSeriesSUNAT" />
+    <bpmn:sequenceFlow id="Flow_E5" sourceRef="Activity_ConfigurarSeriesSUNAT" targetRef="Activity_ActualizarSQLiteEmpresa" />
+    <bpmn:sequenceFlow id="Flow_E6" sourceRef="Activity_ActualizarSQLiteEmpresa" targetRef="Activity_UpdateCorrelativosCloud" />
+    <bpmn:sequenceFlow id="Flow_E7" sourceRef="Activity_UpdateCorrelativosCloud" targetRef="End_EmpresaConfigurada" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Empresa">
+    <bpmndi:BPMNPlane id="BPMNPlane_Empresa" bpmnElement="Collaboration_Empresa">
+      <bpmndi:BPMNShape id="Participant_Empresa_di" bpmnElement="Participant_Empresa" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1380" height="580" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AdminEmpresa_di" bpmnElement="Lane_AdminEmpresa" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1350" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AppEmpresa_di" bpmnElement="Lane_AppEmpresa" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="1350" height="190" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_SupabaseEmpresa_di" bpmnElement="Lane_SupabaseEmpresa" isHorizontal="true">
+        <dc:Bounds x="190" y="470" width="1350" height="190" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_ConfigEmpresa_di" bpmnElement="Start_ConfigEmpresa">
+        <dc:Bounds x="230" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_IngresarDatosFiscales_di" bpmnElement="Activity_IngresarDatosFiscales">
+        <dc:Bounds x="300" y="138" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_SubirLogoStorage_di" bpmnElement="Activity_SubirLogoStorage">
+        <dc:Bounds x="300" y="330" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_UpsertEmpresaConfig_di" bpmnElement="Activity_UpsertEmpresaConfig">
+        <dc:Bounds x="300" y="520" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ConfigurarSeriesSUNAT_di" bpmnElement="Activity_ConfigurarSeriesSUNAT">
+        <dc:Bounds x="520" y="138" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ActualizarSQLiteEmpresa_di" bpmnElement="Activity_ActualizarSQLiteEmpresa">
+        <dc:Bounds x="520" y="330" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_UpdateCorrelativosCloud_di" bpmnElement="Activity_UpdateCorrelativosCloud">
+        <dc:Bounds x="520" y="520" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_EmpresaConfigurada_di" bpmnElement="End_EmpresaConfigurada">
+        <dc:Bounds x="762" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_E1_di" bpmnElement="Flow_E1">
+        <di:waypoint x="266" y="178" />
+        <di:waypoint x="300" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_E2_di" bpmnElement="Flow_E2">
+        <di:waypoint x="375" y="218" />
+        <di:waypoint x="375" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_E3_di" bpmnElement="Flow_E3">
+        <di:waypoint x="375" y="410" />
+        <di:waypoint x="375" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_E4_di" bpmnElement="Flow_E4">
+        <di:waypoint x="450" y="560" />
+        <di:waypoint x="480" y="560" />
+        <di:waypoint x="480" y="178" />
+        <di:waypoint x="520" y="178" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_E5_di" bpmnElement="Flow_E5">
+        <di:waypoint x="600" y="218" />
+        <di:waypoint x="600" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_E6_di" bpmnElement="Flow_E6">
+        <di:waypoint x="600" y="410" />
+        <di:waypoint x="600" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_E7_di" bpmnElement="Flow_E7">
+        <di:waypoint x="680" y="560" />
+        <di:waypoint x="780" y="560" />
+        <di:waypoint x="780" y="196" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

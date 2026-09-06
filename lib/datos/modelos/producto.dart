@@ -291,7 +291,12 @@ class ItemCarrito {
             '')
         .toString()
         .trim();
-    final productoId = (json['producto_id'] ?? json['id'] ?? '').toString();
+    final productoId = (json['producto_id'] ??
+            json['id'] ??
+            json['sku_code'] ??
+            json['sku'] ??
+            '')
+        .toString();
     final presentacionNombre = (json['presentacion_nombre'] ??
             json['presentacion'] ??
             json['presentation_name'] ??
