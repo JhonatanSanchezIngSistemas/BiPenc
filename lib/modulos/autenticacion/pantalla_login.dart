@@ -7,12 +7,13 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+import '../../ui/comun/adaptabilidad.dart';
 import '../../ui/boton_biometrico.dart';
 import '../../servicios/servicio_backend.dart';
+import '../../servicios/servicio_supabase.dart';
 import '../../servicios/gestor_sesion.dart';
 import '../../servicios/servicio_sesion.dart';
 import '../../utilidades/registro_app.dart';
-import '../../servicios/servicio_seguridad.dart';
 
 class PantallaLogin extends StatefulWidget {
   const PantallaLogin({super.key});
@@ -28,14 +29,13 @@ class _PantallaLoginState extends State<PantallaLogin> {
   bool _hasSession = false;
   bool _isLoading = true;
   bool _biometriaEjecutada = false;
+  bool _huellaHabilitada = false;
   final FocusNode _pinFocusNode = FocusNode();
 
-  bool _isRegistering = false;
+  final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
-  final _confirmPassCtrl = TextEditingController();
-  final _nombreCtrl = TextEditingController();
-  final _apellidoCtrl = TextEditingController();
+  final _pinUnlockCtrl = TextEditingController();
   bool _isProcessingForm = false;
   bool _showPass = false;
 
@@ -53,15 +53,22 @@ class _PantallaLoginState extends State<PantallaLogin> {
 
   Future<void> _checkSession() async {
     final session = await ServicioBackend.obtenerSesionActual();
+    final prefs = await SharedPreferences.getInstance();
+    final huellaOk = prefs.getBool('huella_habilitada') ?? false;
+    if (session != null && ServicioSesion().perfil == null) {
+      await ServicioSesion().obtenerPerfil();
+    }
+    if (!mounted) return;
     setState(() {
       _hasSession = session != null;
+      _huellaHabilitada = huellaOk;
       _isLoading = false;
     });
 
     if (_hasSession) {
       RegistroApp.info(
           'Sesión activa: ${session!.email ?? session.id}', tag: 'LOGIN');
-      if (!_biometriaEjecutada) {
+      if (_huellaHabilitada && !_biometriaEjecutada) {
         _authenticateBiometric();
         _biometriaEjecutada = true;
       }
@@ -72,18 +79,68 @@ class _PantallaLoginState extends State<PantallaLogin> {
     }
   }
 
+  Future<void> _toggleHuellaOpcional(bool activar) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!activar) {
+      await prefs.setBool('huella_habilitada', false);
+      if (mounted) setState(() => _huellaHabilitada = false);
+      return;
+    }
+    if (foundation.kIsWeb ||
+        !(foundation.defaultTargetPlatform == foundation.TargetPlatform.android ||
+            foundation.defaultTargetPlatform == foundation.TargetPlatform.iOS)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Biometría solo disponible en móvil')),
+        );
+      }
+      return;
+    }
+    try {
+      final canCheck = await _auth.canCheckBiometrics;
+      if (!canCheck) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Este dispositivo no tiene huella configurada')),
+          );
+        }
+        return;
+      }
+      final ok = await _auth.authenticate(
+        localizedReason: 'Registra tu huella para acceso rápido opcional',
+        options: const AuthenticationOptions(biometricOnly: true, stickyAuth: true),
+      );
+      if (ok) {
+        await prefs.setBool('huella_habilitada', true);
+        if (mounted) {
+          setState(() => _huellaHabilitada = true);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Huella activada. Tu PIN de 6 dígitos sigue siendo obligatorio como respaldo.'),
+              backgroundColor: Colors.teal,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo activar huella: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _authenticateBiometric() async {
     if (_isAuthenticating) return;
     if (foundation.kIsWeb ||
         !(foundation.defaultTargetPlatform == foundation.TargetPlatform.android ||
             foundation.defaultTargetPlatform == foundation.TargetPlatform.iOS)) {
-      await _ingresarApp();
       return;
     }
     try {
       final bool canCheck = await _auth.canCheckBiometrics;
       if (!canCheck) {
-        await _ingresarApp();
         return;
       }
       if (mounted) setState(() => _isAuthenticating = true);
@@ -102,7 +159,6 @@ class _PantallaLoginState extends State<PantallaLogin> {
         'no_fragment_activity',
         'MissingPluginException'
       ].any((c) => e.code.contains(c))) {
-        await _ingresarApp();
         return;
       }
       if (mounted) {
@@ -112,74 +168,35 @@ class _PantallaLoginState extends State<PantallaLogin> {
       }
     } catch (_) {
       if (mounted) setState(() => _isAuthenticating = false);
-      await _ingresarApp();
     }
   }
 
   Future<void> _submitForm() async {
-    if (_emailCtrl.text.isEmpty || _passCtrl.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, completa email y contraseña')),
-      );
-      return;
-    }
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    if (_isRegistering) {
-      if (_nombreCtrl.text.isEmpty || _apellidoCtrl.text.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Completa tu nombre y apellido')),
-        );
-        return;
-      }
-      if (_passCtrl.text != _confirmPassCtrl.text) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Las contraseñas no coinciden'),
-              backgroundColor: Colors.orange),
-        );
-        return;
-      }
-      if (_passCtrl.text.length < 6) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('La contraseña debe tener al menos 6 caracteres')),
-        );
-        return;
-      }
-    }
+    final dni = _emailCtrl.text.trim();
+    final pass = _passCtrl.text.trim();
 
     setState(() => _isProcessingForm = true);
 
     String? error;
     try {
-      if (_isRegistering) {
-        error = await ServicioBackend.crearCuenta(
-          _emailCtrl.text.trim(),
-          _passCtrl.text.trim(),
-          _nombreCtrl.text.trim(),
-          _apellidoCtrl.text.trim(),
-        );
+      final res = await ServicioBackend.iniciarSesion(dni, pass);
+      if (res == null) {
+        error = 'Error inesperado en el inicio de sesión.';
       } else {
-        final res = await ServicioBackend.iniciarSesion(
-          _emailCtrl.text.trim(),
-          _passCtrl.text.trim(),
-        );
-        if (res == null) {
-          error = 'Error inesperado en el inicio de sesión.';
+        final perfil = await ServicioSesion().obtenerPerfil(forceRefresh: true);
+        if (perfil == null) {
+          error = 'Cuenta desactivada. Contacta al administrador.';
         } else {
-          final perfil = await ServicioSesion().obtenerPerfil(forceRefresh: true);
-          if (perfil == null) {
-            error = 'Cuenta desactivada. Contacta al administrador.';
-          } else {
-            _checkSession();
-          }
+          _checkSession();
         }
       }
     } on AuthException catch (e) {
       error = e.message;
       RegistroApp.error('Error Auth: ${e.message}', tag: 'LOGIN');
     } catch (e) {
-      error = 'Error inesperado: $e';
+      error = 'No se pudo conectar al servidor. Verifica tu conexión.';
       RegistroApp.error('Error general', tag: 'LOGIN', error: e);
     }
 
@@ -190,75 +207,109 @@ class _PantallaLoginState extends State<PantallaLogin> {
           SnackBar(content: Text(error), backgroundColor: Colors.redAccent),
         );
       } else {
-        if (!_isRegistering) {
-          await _ingresarApp();
-        } else {
-          await _postRegistroExitoso();
-        }
+        await _ingresarApp();
       }
     }
   }
 
-  Future<void> _postRegistroExitoso() async {
-    final session = await ServicioBackend.obtenerSesionActual();
-    if (session == null) {
-      if (!mounted) return;
+  Future<void> _ingresarApp() async {
+    if (!mounted) return;
+    if (ServicioSesion().perfil == null) {
+      await ServicioSesion().obtenerPerfil(forceRefresh: true);
+    }
+    if (!mounted) return;
+    if (ServicioSesion().perfil == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Cuenta creada. Inicia sesión para continuar.',
-          ),
-          backgroundColor: Colors.teal,
+          content: Text('No se pudo cargar tu perfil. Inicia sesión nuevamente.'),
+          backgroundColor: Colors.redAccent,
         ),
       );
-      setState(() => _isRegistering = false);
-      _checkSession();
       return;
     }
-
-    try {
-      await ServicioSesion().obtenerPerfil(forceRefresh: true);
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('welcome_pending_${session.id}', true);
-    } catch (e) {
-      RegistroApp.warning(
-        'Registro OK, pero no se pudo precargar perfil en primer intento: $e',
-        tag: 'LOGIN',
-      );
+    if (ServicioSesion().perfil?.requiereCambioPassword == true) {
+      final cambioOk = await _solicitarCambioPasswordObligatorio();
+      if (!mounted || !cambioOk) return;
     }
-
-    await _ingresarApp();
+    context.read<GestorSesion>().marcarSesionAutenticada();
+    context.go('/');
   }
 
-  Future<void> _ingresarOffline() async {
-    final pin = _passCtrl.text;
-    if (pin.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ingresa tu PIN/Contraseña')));
-      return;
-    }
+  Future<bool> _solicitarCambioPasswordObligatorio() async {
+    final nuevaCtrl = TextEditingController();
+    final confCtrl = TextEditingController();
+    String? errorMsg;
+    bool guardando = false;
 
-    setState(() => _isProcessingForm = true);
-    final ok = await ServicioSeguridad().validarAccesoAdministrador(pin);
-    setState(() => _isProcessingForm = false);
-
-    if (ok && mounted) {
-      context.go('/pos');
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text(
-                'PIN incorrecto. Modo offline solo permite Administrador.'),
-            backgroundColor: Colors.redAccent),
-      );
-    }
-  }
-
-  Future<void> _ingresarApp() async {
-    if (mounted) {
-      context.read<GestorSesion>().marcarSesionAutenticada();
-      context.go('/pos');
-    }
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Cambio de contraseña obligatorio'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Tu cuenta usa la contraseña inicial (123456). Debes definir una nueva contraseña para continuar.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nuevaCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Nueva contraseña (mín. 8 caracteres)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: confCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Confirmar contraseña'),
+              ),
+              if (errorMsg != null) ...[
+                const SizedBox(height: 8),
+                Text(errorMsg!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+              ],
+            ],
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: guardando
+                  ? null
+                  : () async {
+                      final p1 = nuevaCtrl.text.trim();
+                      final p2 = confCtrl.text.trim();
+                      if (p1.length < 8 || p1 == '123456') {
+                        setDlgState(() => errorMsg = 'Usa al menos 8 caracteres distintos de 123456.');
+                        return;
+                      }
+                      if (p1 != p2) {
+                        setDlgState(() => errorMsg = 'Las contraseñas no coinciden.');
+                        return;
+                      }
+                      setDlgState(() {
+                        guardando = true;
+                        errorMsg = null;
+                      });
+                      try {
+                        await ServicioSupabase.actualizarPasswordObligatoria(p1);
+                        await ServicioSesion().obtenerPerfil(forceRefresh: true);
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } catch (e) {
+                        setDlgState(() {
+                          guardando = false;
+                          errorMsg = 'No se pudo actualizar: $e';
+                        });
+                      }
+                    },
+              child: Text(guardando ? 'Guardando...' : 'Actualizar contraseña'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nuevaCtrl.dispose();
+    confCtrl.dispose();
+    return ok == true;
   }
 
   @override
@@ -279,6 +330,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
 
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final keyboardVisible = bottomInset > 0;
+    final esEscritorio = context.esEscritorio;
+    final esTablet = context.esTablet;
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
@@ -298,250 +351,21 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   return SingleChildScrollView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 32, vertical: 20),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: esEscritorio ? 48 : 24,
+                      vertical: keyboardVisible ? 12 : 24,
+                    ),
                     child: ConstrainedBox(
                       constraints:
                           BoxConstraints(minHeight: constraints.maxHeight),
                       child: IntrinsicHeight(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Colors.white10,
-                        shape: BoxShape.circle,
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/logo/logo.png',
-                          height: 120,
-                          width: 120,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'BiPenc',
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 4,
-                            color: Colors.tealAccent,
-                          ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Sistema de Ventas',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.grey.shade600,
-                            letterSpacing: 2,
-                          ),
-                    ),
-                    const SizedBox(height: 48),
-                    if (_hasSession) ...[
-                      BotonBiometrico(
-                        onTap: _authenticateBiometric,
-                        isLoading: _isAuthenticating,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Toca para ingresar',
-                        style: TextStyle(
-                            color: Colors.tealAccent.withValues(alpha: 0.8)),
-                      ),
-                      const SizedBox(height: 24),
-                      // Caja de texto de PIN alternativo para ingresar cuando falla la huella
-                      Container(
-                        constraints: const BoxConstraints(maxWidth: 250),
-                        child: Column(
-                          children: [
-                            TextField(
-                              controller: _passCtrl,
-                              obscureText: true,
-                              keyboardType: TextInputType.number,
-                              maxLength: 6,
-                              style: const TextStyle(color: Colors.white),
-                              textAlign: TextAlign.center,
-                              decoration: InputDecoration(
-                                hintText: 'PIN / Contraseña Alternativo',
-                                hintStyle: const TextStyle(color: Colors.grey),
-                                counterText: '',
-                                enabledBorder: UnderlineInputBorder(
-                                  borderSide: BorderSide(color: Colors.grey.shade700),
+                        child: Center(
+                          child: esEscritorio
+                              ? _buildLayoutEscritorio(keyboardVisible)
+                              : _buildLayoutMovilTablet(
+                                  keyboardVisible,
+                                  esTablet: esTablet,
                                 ),
-                                focusedBorder: const UnderlineInputBorder(
-                                  borderSide: BorderSide(color: Colors.tealAccent),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: _isAuthenticating ? null : () async {
-                                final pin = _passCtrl.text;
-                                if (pin.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Ingresa tu PIN/Contraseña')),
-                                  );
-                                  return;
-                                }
-                                 final messenger = ScaffoldMessenger.of(context);
-                                 setState(() => _isAuthenticating = true);
-                                 final ok = await context.read<GestorSesion>().desbloquearConPin(pin);
-                                 if (!mounted) return;
-                                 setState(() => _isAuthenticating = false);
-                                 if (ok) {
-                                   await _ingresarApp();
-                                 } else {
-                                   messenger.showSnackBar(
-                                     const SnackBar(
-                                       content: Text('PIN/Contraseña incorrecto'),
-                                       backgroundColor: Colors.redAccent,
-                                     ),
-                                   );
-                                 }
-                              },
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.tealAccent,
-                                foregroundColor: Colors.black,
-                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                              ),
-                              child: const Text('Ingresar con PIN'),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      TextButton(
-                        onPressed: () async {
-                          await context.read<GestorSesion>().cerrarSesion();
-                          ServicioSesion().limpiarSesion();
-                          try {
-                             await ServicioBackend.cerrarSesion();
-                          } catch (_) {
-                             // Ignorar fallos de red al cerrar sesión.
-                          }
-                          _checkSession();
-                        },
-                        child: const Text('Cerrar Sesión',
-                            style: TextStyle(color: Colors.grey)),
-                      )
-                    ] else ...[
-                      Container(
-                        constraints: const BoxConstraints(maxWidth: 400),
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF121B2B),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey.shade800),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x22000000),
-                              blurRadius: 14,
-                              offset: Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              _isRegistering
-                                  ? 'Crear Cuenta'
-                                  : 'Iniciar Sesión',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 24),
-                            if (_isRegistering) ...[
-                              _buildInput(_nombreCtrl, 'Nombre', Icons.person),
-                              const SizedBox(height: 12),
-                              _buildInput(_apellidoCtrl, 'Apellido',
-                                  Icons.person_outline),
-                              const SizedBox(height: 12),
-                            ],
-                            _buildInput(_emailCtrl, 'Email', Icons.email,
-                                type: TextInputType.emailAddress),
-                            const SizedBox(height: 12),
-                            _buildInput(
-                              _passCtrl,
-                              'Contraseña / PIN',
-                              Icons.lock,
-                              obscure: !_showPass,
-                              type: TextInputType.visiblePassword,
-                              focusNode: _pinFocusNode,
-                              suffix: IconButton(
-                                icon: Icon(
-                                    _showPass
-                                        ? Icons.visibility
-                                        : Icons.visibility_off,
-                                    color: Colors.grey),
-                                onPressed: () =>
-                                    setState(() => _showPass = !_showPass),
-                              ),
-                            ),
-                            if (_isRegistering) ...[
-                              const SizedBox(height: 12),
-                              _buildInput(
-                                _confirmPassCtrl,
-                                'Confirmar Contraseña',
-                                Icons.lock_outline,
-                                obscure: !_showPass,
-                                type: TextInputType.visiblePassword,
-                              ),
-                            ],
-                            const SizedBox(height: 24),
-                            FilledButton(
-                              onPressed: _isProcessingForm ? null : _submitForm,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.tealAccent,
-                                foregroundColor: Colors.black,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 16),
-                              ),
-                              child: _isProcessingForm
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2))
-                                  : Text(_isRegistering
-                                      ? 'Registrarse'
-                                      : 'Ingresar'),
-                            ),
-                            const SizedBox(height: 16),
-                            TextButton(
-                              onPressed: () => setState(
-                                  () => _isRegistering = !_isRegistering),
-                              child: Text(
-                                _isRegistering
-                                    ? '¿Ya tienes cuenta? Inicia Sesión'
-                                    : '¿Eres nuevo? Regístrate aquí',
-                                style:
-                                    const TextStyle(color: Colors.tealAccent),
-                              ),
-                            ),
-                            if (!_isRegistering) ...[
-                              const Divider(color: Colors.white10),
-                              TextButton.icon(
-                                onPressed:
-                                    _isProcessingForm ? null : _ingresarOffline,
-                                icon: const Icon(Icons.wifi_off, size: 16),
-                                label:
-                                    const Text('Ingresar sin Internet (Local)'),
-                                style: TextButton.styleFrom(
-                                    foregroundColor: Colors.grey),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
                         ),
                       ),
                     ),
@@ -557,15 +381,445 @@ class _PantallaLoginState extends State<PantallaLogin> {
                     child: Text(
                       'v${_packageInfo!.version}+${_packageInfo!.buildNumber} | BiPenc Official',
                       style: TextStyle(
-                          color: Colors.grey.shade700,
-                          fontSize: 11,
-                          letterSpacing: 0.5),
+                        color: Colors.grey.shade700,
+                        fontSize: 11,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildLayoutEscritorio(bool keyboardVisible) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1000),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Expanded(child: _buildHeroDesktop()),
+          const SizedBox(width: 48),
+          _buildFormCard(keyboardVisible, maxWidth: 420),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLayoutMovilTablet(
+    bool keyboardVisible, {
+    required bool esTablet,
+  }) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (keyboardVisible)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _buildLogoCircular(42),
+              const SizedBox(width: 12),
+              _buildBrandingTitle(true),
+            ],
+          )
+        else ...[
+          _buildBrandingLogo(
+            false,
+            size: esTablet ? 110 : 96,
+          ),
+          _buildBrandingTitle(false),
+        ],
+        SizedBox(height: keyboardVisible ? 12 : (esTablet ? 32 : 24)),
+        if (_hasSession)
+          _buildSesionBiometrica()
+        else
+          _buildFormCard(
+            keyboardVisible,
+            maxWidth: esTablet ? 450 : 390,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildBrandingLogo(bool keyboardVisible, {double size = 96}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: _buildLogoCircular(size),
+    );
+  }
+
+  Widget _buildLogoCircular(double size) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: const BoxDecoration(
+        color: Colors.white10,
+        shape: BoxShape.circle,
+      ),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/logo/logo.png',
+          height: size,
+          width: size,
+          fit: BoxFit.contain,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBrandingTitle(bool keyboardVisible) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'BiPenc',
+          style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: 4,
+                fontSize: keyboardVisible ? 24 : 32,
+                color: Colors.tealAccent,
+              ),
+        ),
+        if (!keyboardVisible) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Sistema de Ventas',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.grey.shade600,
+                  letterSpacing: 2,
+                ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildHeroDesktop() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.tealAccent.withValues(alpha: 0.1),
+            shape: BoxShape.circle,
+          ),
+          child: ClipOval(
+            child: Image.asset(
+              'assets/logo/logo.png',
+              height: 110,
+              width: 110,
+              fit: BoxFit.contain,
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'BiPenc Diamond Edition',
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w900,
+                color: Colors.tealAccent,
+                letterSpacing: 1.5,
+              ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Ecosistema POS & Facturación Offline-First',
+          style: TextStyle(
+            color: Colors.grey.shade400,
+            fontSize: 16,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 28),
+        _buildFeatureBadge(Icons.wifi_off, 'Operación 100% Offline con SQLite'),
+        const SizedBox(height: 12),
+        _buildFeatureBadge(Icons.layers, 'Control de Stock Fraccionado'),
+        const SizedBox(height: 12),
+        _buildFeatureBadge(Icons.receipt_long, 'Emisión Fiscal Integrada SUNAT'),
+      ],
+    );
+  }
+
+  Widget _buildFeatureBadge(IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18, color: Colors.tealAccent),
+        const SizedBox(width: 10),
+        Text(text, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+      ],
+    );
+  }
+
+  Widget _buildSesionBiometrica() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        BotonBiometrico(
+          onTap: _authenticateBiometric,
+          isLoading: _isAuthenticating,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Toca para ingresar',
+          style: TextStyle(color: Colors.tealAccent.withValues(alpha: 0.8)),
+        ),
+        const SizedBox(height: 24),
+        Container(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: Column(
+            children: [
+              const Text(
+                'Ingresa tu PIN de 6 dígitos',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildIndicadoresPin6(),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _pinUnlockCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
+                style: const TextStyle(
+                  color: Colors.white,
+                  letterSpacing: 8,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+                onChanged: (val) {
+                  setState(() {});
+                  if (val.length == 6 && !_isAuthenticating) {
+                    _validarPinDesbloqueo(val);
+                  }
+                },
+                decoration: InputDecoration(
+                  hintText: '• • • • • •',
+                  hintStyle: const TextStyle(color: Colors.grey, letterSpacing: 4),
+                  counterText: '',
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: Colors.grey.shade700),
+                  ),
+                  focusedBorder: const UnderlineInputBorder(
+                    borderSide: BorderSide(color: Colors.tealAccent),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: _isAuthenticating
+                    ? null
+                    : () => _validarPinDesbloqueo(_pinUnlockCtrl.text.trim()),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.tealAccent,
+                  foregroundColor: Colors.black,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                ),
+                child: const Text('Desbloquear'),
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile.adaptive(
+                value: _huellaHabilitada,
+                onChanged: _isAuthenticating ? null : _toggleHuellaOpcional,
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: Colors.tealAccent,
+                title: const Text(
+                  'Usar huella (opcional)',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        TextButton(
+          onPressed: () async {
+            await context.read<GestorSesion>().cerrarSesion();
+            ServicioSesion().limpiarSesion();
+            try {
+              await ServicioBackend.cerrarSesion();
+            } catch (_) {}
+            _checkSession();
+          },
+          child: const Text(
+            'Cerrar Sesión',
+            style: TextStyle(color: Colors.grey),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIndicadoresPin6() {
+    final len = _pinUnlockCtrl.text.length;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(6, (i) {
+        final filled = i < len;
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 5),
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: filled ? Colors.tealAccent : Colors.transparent,
+            border: Border.all(
+              color: filled ? Colors.tealAccent : Colors.grey.shade600,
+              width: 1.5,
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Future<void> _validarPinDesbloqueo(String pin) async {
+    if (pin.length != 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ingresa tu PIN de 6 dígitos')),
+      );
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isAuthenticating = true);
+    final ok = await context.read<GestorSesion>().desbloquearConPin(pin);
+    if (!mounted) return;
+    setState(() => _isAuthenticating = false);
+    if (ok) {
+      _pinUnlockCtrl.clear();
+      await _ingresarApp();
+    } else {
+      _pinUnlockCtrl.clear();
+      setState(() {});
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('PIN incorrecto'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  Widget _buildFormCard(bool keyboardVisible, {double maxWidth = 400}) {
+    return Container(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      padding: EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: keyboardVisible ? 16 : 24,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFF121B2B),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade800),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 14,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!keyboardVisible) ...[
+              const Text(
+                'Iniciar Sesión',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+            ],
+            _buildInput(
+              _emailCtrl,
+              'DNI (8 dígitos) o Usuario',
+              Icons.badge_outlined,
+              type: TextInputType.text,
+              validator: (v) {
+                final val = (v ?? '').trim();
+                if (val.isEmpty) {
+                  return 'Ingresa tu DNI o usuario';
+                }
+                if (RegExp(r'^\d+$').hasMatch(val) && val.length != 8) {
+                  return 'El DNI debe tener exactamente 8 dígitos';
+                }
+                if (val.length < 4 || val.contains(' ')) {
+                  return 'Usuario inválido (sin espacios, mín. 4 caracteres)';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildInput(
+              _passCtrl,
+              'Contraseña',
+              Icons.lock,
+              obscure: !_showPass,
+              type: TextInputType.visiblePassword,
+              focusNode: _pinFocusNode,
+              validator: (v) {
+                if ((v ?? '').trim().isEmpty) {
+                  return 'Ingresa tu contraseña';
+                }
+                return null;
+              },
+              suffix: IconButton(
+                icon: Icon(
+                  _showPass ? Icons.visibility : Icons.visibility_off,
+                  color: Colors.grey,
+                ),
+                onPressed: () => setState(() => _showPass = !_showPass),
+              ),
+            ),
+          SizedBox(height: keyboardVisible ? 16 : 24),
+          FilledButton(
+            onPressed: _isProcessingForm ? null : _submitForm,
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.tealAccent,
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: _isProcessingForm
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'Ingresar',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+          ),
+        ],
+      ),
       ),
     );
   }
@@ -578,15 +832,22 @@ class _PantallaLoginState extends State<PantallaLogin> {
     TextInputType? type,
     Widget? suffix,
     FocusNode? focusNode,
+    int? maxLength,
+    List<TextInputFormatter>? formatters,
+    String? Function(String?)? validator,
   }) {
-    return TextField(
+    return TextFormField(
       controller: ctrl,
       obscureText: obscure,
       keyboardType: type,
       focusNode: focusNode,
+      maxLength: maxLength,
+      inputFormatters: formatters,
+      validator: validator,
       style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
         labelText: label,
+        counterText: '',
         prefixIcon: Icon(icon, color: Colors.grey),
         suffixIcon: suffix,
         labelStyle: const TextStyle(color: Colors.grey),
@@ -597,6 +858,14 @@ class _PantallaLoginState extends State<PantallaLogin> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.tealAccent),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Colors.redAccent),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Colors.redAccent),
         ),
         filled: true,
         fillColor: Colors.black12,

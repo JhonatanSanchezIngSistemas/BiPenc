@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
+import '../../../servicios/supabase/servicio_usuarios.dart';
 
 class TabUsuarios extends StatefulWidget {
   final List<Map<String, dynamic>> usuarios;
   final Future<void> Function(String id, String field, String value) onUpdate;
   final Future<void> Function(String id, Map<String, dynamic> data) onEdit;
-  final Future<void> Function(String email, String nombre, String apellido, String rol) onInvite;
+  final Future<void> Function(
+    String email,
+    String nombre,
+    String apellido,
+    String rol, {
+    String? dni,
+    String? password,
+  }) onInvite;
   final Future<void> Function(String id, String estado) onEstado;
+  final Future<void> Function(String id)? onDelete;
+  final Future<void> Function(String id, String nuevaClave)? onResetPassword;
 
   const TabUsuarios({
     super.key,
@@ -14,6 +24,8 @@ class TabUsuarios extends StatefulWidget {
     required this.onEdit,
     required this.onInvite,
     required this.onEstado,
+    this.onDelete,
+    this.onResetPassword,
   });
 
   @override
@@ -109,11 +121,14 @@ class _TabUsuariosState extends State<TabUsuarios> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             DropdownButton<String>(
-                              value: rol,
+                              value: const {'ADMIN', 'ALMACEN', 'VENTAS'}.contains(rol)
+                                  ? rol
+                                  : 'VENTAS',
                               dropdownColor: Colors.grey.shade900,
                               underline: const SizedBox.shrink(),
                               items: const [
                                 DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
+                                DropdownMenuItem(value: 'ALMACEN', child: Text('ALMACEN')),
                                 DropdownMenuItem(value: 'VENTAS', child: Text('VENTAS')),
                               ],
                               onChanged: (value) async {
@@ -126,6 +141,14 @@ class _TabUsuariosState extends State<TabUsuarios> {
                               icon: const Icon(Icons.more_vert, color: Colors.white54),
                               color: const Color(0xFF1A1A2E),
                               onSelected: (value) async {
+                                if (value == 'RESET_PASS') {
+                                  await _resetPasswordDialog(context, id, '$nombre $apellido');
+                                  return;
+                                }
+                                if (value == 'ELIMINAR') {
+                                  await _confirmarEliminarDialog(context, id, '$nombre $apellido');
+                                  return;
+                                }
                                 await widget.onEstado(id, value);
                               },
                               itemBuilder: (context) => [
@@ -135,7 +158,15 @@ class _TabUsuariosState extends State<TabUsuarios> {
                                 ),
                                 const PopupMenuItem(
                                   value: 'INACTIVO',
-                                  child: Text('DESACTIVAR', style: TextStyle(color: Colors.redAccent)),
+                                  child: Text('DESACTIVAR', style: TextStyle(color: Colors.amberAccent)),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'RESET_PASS',
+                                  child: Text('CAMBIAR CLAVE', style: TextStyle(color: Colors.lightBlueAccent)),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'ELIMINAR',
+                                  child: Text('ELIMINAR', style: TextStyle(color: Colors.redAccent)),
                                 ),
                               ],
                             ),
@@ -152,52 +183,104 @@ class _TabUsuariosState extends State<TabUsuarios> {
   }
 
   Future<void> _invitarUsuarioDialog(BuildContext context) async {
+    final dniCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final nombreCtrl = TextEditingController();
     final apellidoCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
     String rol = 'VENTAS';
+    bool buscandoDni = false;
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        title: const Text('Invitar usuario', style: TextStyle(color: Colors.white)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _simpleField(emailCtrl, 'Email'),
-            const SizedBox(height: 8),
-            _simpleField(nombreCtrl, 'Nombre'),
-            const SizedBox(height: 8),
-            _simpleField(apellidoCtrl, 'Apellido'),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: rol,
-              dropdownColor: const Color(0xFF1A1A2E),
-              items: const [
-                DropdownMenuItem(value: 'VENTAS', child: Text('VENTAS')),
-                DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
-              ],
-              onChanged: (value) => rol = value ?? 'VENTAS',
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFF141C2B),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF1A1A2E),
+          title: const Text('Crear usuario', style: TextStyle(color: Colors.white)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _simpleField(dniCtrl, 'DNI (8 dígitos)'),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: buscandoDni
+                          ? null
+                          : () async {
+                              final dni = dniCtrl.text.trim();
+                              if (dni.length != 8) return;
+                              setDialogState(() => buscandoDni = true);
+                              final res = await ServicioUsuariosSupabase.consultarDni(dni);
+                              if (!ctx.mounted) return;
+                              setDialogState(() => buscandoDni = false);
+                              final full = (res?['nombre_razon_social'] ?? '').toString().trim();
+                              if (full.isNotEmpty) {
+                                final parts = full.split(RegExp(r'\s+'));
+                                if (parts.length >= 3) {
+                                  apellidoCtrl.text = '${parts[0]} ${parts[1]}';
+                                  nombreCtrl.text = parts.sublist(2).join(' ');
+                                  final correo =
+                                      '${nombreCtrl.text[0]}${parts[0]}${parts[1][0]}@exclusividadesjeanclaudio.online'
+                                          .toLowerCase();
+                                  emailCtrl.text = correo;
+                                } else {
+                                  nombreCtrl.text = full;
+                                }
+                              }
+                            },
+                      icon: buscandoDni
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.search),
+                    ),
+                  ],
                 ),
-              ),
+                const SizedBox(height: 8),
+                _simpleField(nombreCtrl, 'Nombre(s)'),
+                const SizedBox(height: 8),
+                _simpleField(apellidoCtrl, 'Apellidos'),
+                const SizedBox(height: 8),
+                _simpleField(emailCtrl, 'Email corporativo'),
+                const SizedBox(height: 8),
+                _simpleField(passCtrl, 'Clave inicial (si vacío = DNI)'),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: rol,
+                  dropdownColor: const Color(0xFF1A1A2E),
+                  items: const [
+                    DropdownMenuItem(value: 'VENTAS', child: Text('VENTAS')),
+                    DropdownMenuItem(value: 'ALMACEN', child: Text('ALMACEN')),
+                    DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
+                  ],
+                  onChanged: (value) => rol = value ?? 'VENTAS',
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFF141C2B),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ],
             ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Crear')),
           ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Enviar')),
-        ],
       ),
     );
 
@@ -207,7 +290,59 @@ class _TabUsuariosState extends State<TabUsuarios> {
         nombreCtrl.text.trim(),
         apellidoCtrl.text.trim(),
         rol,
+        dni: dniCtrl.text.trim(),
+        password: passCtrl.text.trim(),
       );
+    }
+  }
+
+  Future<void> _resetPasswordDialog(
+      BuildContext context, String id, String nombreCompleto) async {
+    final passCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A2E),
+        title: Text('Nueva clave: $nombreCompleto',
+            style: const TextStyle(color: Colors.white, fontSize: 15)),
+        content: _simpleField(passCtrl, 'Nueva contraseña (mín. 6 caracteres)'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Guardar')),
+        ],
+      ),
+    );
+    if (ok == true && passCtrl.text.trim().length >= 6) {
+      await widget.onResetPassword?.call(id, passCtrl.text.trim());
+    }
+  }
+
+  Future<void> _confirmarEliminarDialog(
+      BuildContext context, String id, String nombreCompleto) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A2E),
+        title: const Text('Eliminar usuario', style: TextStyle(color: Colors.white)),
+        content: Text('¿Eliminar permanentemente a $nombreCompleto?',
+            style: const TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await widget.onDelete?.call(id);
     }
   }
 

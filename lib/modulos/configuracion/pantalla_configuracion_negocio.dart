@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/servicios/servicio_busqueda_documento.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/supabase/servicio_configuracion.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class PantallaConfiguracionNegocio extends StatefulWidget {
   const PantallaConfiguracionNegocio({super.key});
@@ -15,12 +17,14 @@ class _PantallaConfiguracionNegocioState
   final _formKey = GlobalKey<FormState>();
   final _rucCtrl = TextEditingController();
   final _razonCtrl = TextEditingController();
+  final _dirCtrl = TextEditingController();
   final _telCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _logoUrlCtrl = TextEditingController();
 
   BusinessProfile? _perfil;
   bool _loading = true;
+  bool _buscandoRuc = false;
 
   @override
   void initState() {
@@ -30,10 +34,11 @@ class _PantallaConfiguracionNegocioState
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final perfil = await ServicioConfiguracion.obtenerPerfil();
+    final perfil = await ServicioEmpresaSupabase.obtenerPerfil();
     if (perfil != null) {
       _rucCtrl.text = perfil.ruc;
       _razonCtrl.text = perfil.razonSocial;
+      _dirCtrl.text = perfil.direccion ?? '';
       _telCtrl.text = perfil.celular ?? '';
       _emailCtrl.text = perfil.email ?? '';
       _logoUrlCtrl.text = perfil.logoUrl ?? '';
@@ -43,6 +48,36 @@ class _PantallaConfiguracionNegocioState
         _perfil = perfil;
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _consultarRucSunat() async {
+    final ruc = _rucCtrl.text.trim();
+    if (ruc.length != 11 || _buscandoRuc) return;
+    setState(() => _buscandoRuc = true);
+    try {
+      final res = await ServicioBusquedaDocumento().lookup(ruc);
+      if (!mounted) return;
+      if (res.nombre.isNotEmpty) {
+        _razonCtrl.text = res.nombre;
+        if (res.direccion != null && res.direccion!.trim().isNotEmpty) {
+          _dirCtrl.text = res.direccion!.trim();
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Datos SUNAT cargados automáticamente'),
+            backgroundColor: TokensColor.primario,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo consultar RUC: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _buscandoRuc = false);
     }
   }
 
@@ -59,10 +94,10 @@ class _PantallaConfiguracionNegocioState
           _logoUrlCtrl.text.trim().isEmpty ? null : _logoUrlCtrl.text.trim(),
       moneda: _perfil?.moneda ?? 'PEN',
       nombreComercial: _perfil?.nombreComercial,
-      direccion: _perfil?.direccion,
+      direccion: _dirCtrl.text.trim().isEmpty ? null : _dirCtrl.text.trim(),
     );
 
-    final ok = await ServicioConfiguracion.actualizarPerfil(perfil);
+    final ok = await ServicioEmpresaSupabase.actualizarPerfil(perfil);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -79,6 +114,7 @@ class _PantallaConfiguracionNegocioState
   void dispose() {
     _rucCtrl.dispose();
     _razonCtrl.dispose();
+    _dirCtrl.dispose();
     _telCtrl.dispose();
     _emailCtrl.dispose();
     _logoUrlCtrl.dispose();
@@ -184,6 +220,23 @@ class _PantallaConfiguracionNegocioState
                   controller: _rucCtrl,
                   icon: Icons.badge_outlined,
                   keyboardType: TextInputType.number,
+                  onChanged: (v) {
+                    if (v.trim().length == 11) _consultarRucSunat();
+                  },
+                  suffixIcon: _buscandoRuc
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : IconButton(
+                          tooltip: 'Buscar en SUNAT',
+                          icon: const Icon(Icons.search, color: TokensColor.primario),
+                          onPressed: _consultarRucSunat,
+                        ),
                   validator: (v) {
                     final value = (v ?? '').trim();
                     if (value.isEmpty) return 'RUC requerido';
@@ -198,6 +251,11 @@ class _PantallaConfiguracionNegocioState
                   validator: (v) => (v ?? '').trim().isEmpty
                       ? 'Razón Social requerida'
                       : null,
+                ),
+                _field(
+                  label: 'Dirección Fiscal',
+                  controller: _dirCtrl,
+                  icon: Icons.location_on_outlined,
                 ),
                 Row(
                   children: [
@@ -273,6 +331,8 @@ class _PantallaConfiguracionNegocioState
     TextInputType? keyboardType,
     String? Function(String?)? validator,
     String? helper,
+    Widget? suffixIcon,
+    void Function(String)? onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
@@ -288,9 +348,11 @@ class _PantallaConfiguracionNegocioState
             controller: controller,
             keyboardType: keyboardType,
             validator: validator,
+            onChanged: onChanged,
             style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
-              prefixIcon: Icon(icon, color: Colors.tealAccent.withValues(alpha: 0.5), size: 20),
+              prefixIcon: Icon(icon, color: TokensColor.primario.withValues(alpha: 0.7), size: 20),
+              suffixIcon: suffixIcon,
               helperText: helper,
               helperStyle: const TextStyle(color: Colors.white24, fontSize: 10),
               filled: true,

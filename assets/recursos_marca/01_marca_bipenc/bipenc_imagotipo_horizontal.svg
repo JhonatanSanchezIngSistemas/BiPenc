@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 250" width="800px" height="250px">
+  <defs>
+    <linearGradient id="bipenc-cyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#0077FF"/>
+    </linearGradient>
+  </defs>
+  <!-- Background Container -->
+  <rect width="800" height="250" rx="20" fill="#0F0F1A"/>
+  <!-- Isotipo Monograma -->
+  <g transform="translate(40, 45) scale(1.6)">
+    <path d="M 20,20 L 48,20 C 65,20 75,28 75,40 C 75,48 68,52 60,54 C 72,56 80,62 80,74 C 80,88 65,95 48,95 L 20,95 Z M 35,32 L 35,50 L 46,50 C 56,50 60,46 60,41 C 60,36 56,32 46,32 Z M 35,62 L 35,83 L 48,83 C 60,83 64,78 64,72 C 64,66 60,62 48,62 Z" fill="url(#bipenc-cyan)"/>
+    <path d="M 52,20 C 72,20 85,32 85,48 C 85,64 70,72 52,72 L 52,58 C 65,58 71,53 71,48 C 71,43 65,34 52,34 Z" fill="#00FFC3"/>
+  </g>
+  <!-- Logotipo Textual -->
+  <text x="230" y="130" font-family="'Plus Jakarta Sans', sans-serif" font-size="72" font-weight="800" fill="#FFFFFF" letter-spacing="4">BiPenc</text>
+  <text x="235" y="170" font-family="'Plus Jakarta Sans', sans-serif" font-size="20" font-weight="600" fill="#00E5FF" letter-spacing="6">BUSINESS PLATFORM</text>
+</svg>

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:camera/camera.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:bipenc/servicios/servicio_camara.dart';
@@ -16,8 +16,11 @@ import 'package:bipenc/ui/modales/modal_escaner.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 
 import 'package:bipenc/servicios/servicio_backend.dart';
+import 'package:intl/intl.dart';
+import 'package:bipenc/base/constantes/estados_producto.dart';
 import 'package:bipenc/base/constantes/categorias_producto.dart';
 import 'componentes/borrador_presentacion.dart';
+import 'componentes/campos_formulario_producto.dart';
 import 'componentes/modal_camara_producto.dart';
 import 'componentes/seccion_foto_producto.dart';
 import 'componentes/seccion_datos_producto.dart';
@@ -44,6 +47,10 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
   final _precioEspecialCtrl = TextEditingController();
   final List<BorradorPresentacion> _presentacionesExtra = [];
   final _descripcionCtrl = TextEditingController();
+  final _stockCtrl = TextEditingController();
+  final _pisoCtrl = TextEditingController(text: 'Piso 3');
+  final _cajaCtrl = TextEditingController();
+  final _campanaCtrl = TextEditingController();
   String _categoriaSeleccionada = CategoriasProducto.lista.first;
   List<String> _categoriasDinamicas =
       List<String>.from(CategoriasProducto.lista);
@@ -68,13 +75,17 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
 
     if (_isEditing) {
       final p = widget.producto!;
-      _skuCtrl.text = p.id;
+      _skuCtrl.text = p.skuCode.trim().isNotEmpty ? p.skuCode.trim() : p.id;
       _nombreCtrl.text = p.nombre;
       _marcaCtrl.text = p.marca;
       _precioBaseCtrl.text = p.precioBase.toStringAsFixed(2);
       _precioMayoristaCtrl.text = p.precioMayorista.toStringAsFixed(2);
       _precioEspecialCtrl.text = p.precioEspecial.toStringAsFixed(2);
       _descripcionCtrl.text = p.descripcion ?? '';
+      _stockCtrl.text = p.stockActual > 0 ? p.stockActual.toString() : '';
+      _pisoCtrl.text = p.pisoAlmacen ?? 'Piso 3';
+      _cajaCtrl.text = p.cajaContenedor ?? '';
+      _campanaCtrl.text = p.campanaTemporada ?? '';
       _categoriaSeleccionada = p.categoria;
       _cargarPresentacionesExtra(p);
       if (p.imagenPath != null) {
@@ -156,93 +167,130 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
       p.dispose();
     }
     _descripcionCtrl.dispose();
+    _stockCtrl.dispose();
+    _pisoCtrl.dispose();
+    _cajaCtrl.dispose();
+    _campanaCtrl.dispose();
     _cameraService.dispose();
     super.dispose();
   }
 
   // ── Captura + Recorte Real ─────────────────────────────────────────────
 
-  Future<void> _tomarYProcesarFoto() async {
+  Future<void> _seleccionarFuenteFoto() async {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => _buildModalFuente(ctx),
+    );
+  }
+
+  Widget _buildModalFuente(BuildContext ctx) {
+    return SafeArea(
+      child: Wrap(
+        children: [
+          _buildOpcionFuente(ctx, Icons.camera_alt, 'Tomar foto con cámara', _tomarFotoCamara),
+          _buildOpcionFuente(ctx, Icons.photo_library, 'Seleccionar de galería / archivos', _seleccionarFotoGaleria),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOpcionFuente(BuildContext ctx, IconData icon, String title, VoidCallback action) {
+    return ListTile(
+      leading: Icon(icon, color: Colors.teal),
+      title: Text(title),
+      onTap: () {
+        Navigator.pop(ctx);
+        action();
+      },
+    );
+  }
+
+  Future<void> _tomarFotoCamara() async {
     if (!_isCameraReady) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Cámara no disponible'),
-            backgroundColor: Colors.orange),
-      );
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.camera);
+      if (picked != null) {
+        _ultimoCapturado = picked;
+        await _procesarImagen(picked);
+      }
       return;
     }
-
     final XFile? captured = await showModalBottomSheet<XFile>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.black,
       builder: (ctx) => ModalCamaraProducto(cameraService: _cameraService),
     );
-
     if (captured == null) return;
     _ultimoCapturado = captured;
     await _procesarImagen(captured);
   }
 
+  Future<void> _seleccionarFotoGaleria() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.gallery);
+      if (picked == null) return;
+      _ultimoCapturado = picked;
+      await _procesarImagen(picked);
+    } catch (e) {
+      _mostrarErrorProcesamiento('Error al abrir galería: $e');
+    }
+  }
+
   Future<void> _procesarImagen(XFile captured, {Point<int>? touchPoint}) async {
     setState(() => _isProcesandoImagen = true);
-
     try {
-      // OPTIMIZACIÓN RAM PARA DISPOSITIVOS GAMA MEDIA/BAJA
       final compressed = await _imageService.comprimirImagen(captured);
       final inputPath = (compressed ?? captured).path;
-
-      // Paso 2: Aplicar recorte con el algoritmo mejorado
-      // Primero intenta con ML Kit; luego fallback manual con dos tolerancias
-      File? recortado = await _imageService.recorteFondo(
-        inputPath,
-        tolerance: 60,
-        fondoBlanco: false,
-        touchPoint: touchPoint,
-        useMLKit: true,
+      final recortado = await _ejecutarSegmentacion(inputPath, touchPoint);
+      final optimizado = await _imageService.optimizarProductoWebP(
+        recortado ?? File(inputPath),
+        maxDimension: 800,
+        maxKiloBytes: 100,
       );
-
-      // Fallback manual agresivo
-      recortado ??= await _imageService.recorteFondo(
-        inputPath,
-        tolerance: 70,
-        fondoBlanco: false,
-        touchPoint: touchPoint,
-        useMLKit: false,
-      );
-
-      final docDir = await getApplicationDocumentsDirectory();
-      final finalPath =
-          '${docDir.path}/prod_${DateTime.now().millisecondsSinceEpoch}.png';
-      final finalFile = recortado != null
-          ? await recortado.copy(finalPath)
-          : await File(inputPath).copy(finalPath);
-
+      final finalFile = await _persistirImagenLocal(optimizado);
       _limpiarTemp([if (compressed != null) compressed.path]);
-
-      setState(() {
-        _imagenFinal = finalFile;
-        _isProcesandoImagen = false;
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(recortado != null
-              ? '✅ Fondo eliminado correctamente'
-              : '⚠️ No se pudo procesar. Se guardó original.'),
-          backgroundColor: recortado != null ? Colors.teal : Colors.orange,
-        ));
-      }
+      _actualizarEstadoImagen(finalFile, recortado != null);
     } catch (e) {
       setState(() => _isProcesandoImagen = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Error al procesar imagen: $e'),
-              backgroundColor: Colors.red),
-        );
-      }
+      _mostrarErrorProcesamiento('Error al procesar imagen: $e');
     }
+  }
+
+  Future<File?> _ejecutarSegmentacion(String path, Point<int>? pt) async {
+    final ml = await _imageService.recorteFondo(path, tolerance: 60, touchPoint: pt, useMLKit: true);
+    if (ml != null) return ml;
+    return _imageService.recorteFondo(path, tolerance: 70, touchPoint: pt, useMLKit: false);
+  }
+
+  Future<File> _persistirImagenLocal(File temp) async {
+    final docDir = await getApplicationDocumentsDirectory();
+    final target = '${docDir.path}/prod_${DateTime.now().millisecondsSinceEpoch}.webp';
+    return temp.copy(target);
+  }
+
+  void _actualizarEstadoImagen(File file, bool exitoRecorte) {
+    setState(() {
+      _imagenFinal = file;
+      _isProcesandoImagen = false;
+    });
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(exitoRecorte
+          ? '✅ Fondo eliminado y optimizado a WebP (< 100 KB)'
+          : '⚠️ Optimizado a WebP (< 100 KB) sin recorte.'),
+      backgroundColor: exitoRecorte ? Colors.teal : Colors.orange,
+    ));
+  }
+
+  void _mostrarErrorProcesamiento(String mensaje) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(mensaje),
+      backgroundColor: Colors.red,
+    ));
   }
 
   void _limpiarTemp(List<String> paths) {
@@ -250,6 +298,106 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
       try {
         File(p).deleteSync();
       } catch (_) {}
+    }
+  }
+
+  // ── Guardar Borrador Rápido (Solo Foto) ────────────────────────────────
+
+  Producto _construirProductoBorrador(String sku, String? imagenPath) {
+    final horaMin = DateFormat('HH:mm dd/MM').format(DateTime.now());
+    final nom = _nombreCtrl.text.trim().isEmpty
+        ? 'Prenda Borrador ($horaMin)'
+        : _nombreCtrl.text.trim();
+    final marca = _marcaCtrl.text.trim().isEmpty ? 'Jean Claudio' : _marcaCtrl.text.trim();
+    final precio = double.tryParse(_precioBaseCtrl.text.replaceAll(',', '.')) ?? 0.0;
+    final stock = int.tryParse(_stockCtrl.text.trim()) ?? 0;
+    final currentId = widget.producto?.id ?? '';
+    final pId = _isEditing && !currentId.startsWith('LOCAL-') ? currentId : sku;
+
+    return Producto(
+      id: pId,
+      skuCode: sku,
+      nombre: nom,
+      marca: marca,
+      categoria: _categoriaSeleccionada,
+      presentaciones: [
+        Presentacion(
+          id: 'unid',
+          skuCode: sku,
+          name: 'Unidad',
+          conversionFactor: 1,
+          prices: [PuntoPrecio(type: 'NORMAL', amount: precio)],
+        ),
+      ],
+      imagenPath: imagenPath,
+      descripcion: _descripcionCtrl.text.trim(),
+      estado: EstadoProducto.borrador,
+      pisoAlmacen: _pisoCtrl.text.trim().isEmpty ? null : _pisoCtrl.text.trim(),
+      cajaContenedor: _cajaCtrl.text.trim().isEmpty ? null : _cajaCtrl.text.trim(),
+      campanaTemporada: _campanaCtrl.text.trim().isEmpty ? null : _campanaCtrl.text.trim(),
+      stockActual: stock,
+    );
+  }
+
+  void _limpiarParaSiguienteFoto() {
+    setState(() {
+      _nombreCtrl.clear();
+      _skuCtrl.clear();
+      _precioBaseCtrl.clear();
+      _imagenFinal = null;
+      _ultimoCapturado = null;
+    });
+    _tomarFotoCamara();
+  }
+
+  Future<void> _guardarBorradorRapido({bool siguienteFoto = false}) async {
+    if (_imagenFinal == null && (widget.producto?.imagenPath == null || widget.producto!.imagenPath!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Captura o selecciona una foto primero para el borrador'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final randSku = 'JC-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final sku = _skuCtrl.text.trim().isEmpty ? randSku : _skuCtrl.text.trim().toUpperCase();
+
+    String? imgPath = _imagenFinal?.path ?? widget.producto?.imagenPath;
+    if (_imagenFinal != null) {
+      try {
+        final uploaded = await ServicioBackend.subirImagen(_imagenFinal!);
+        if (uploaded != null && uploaded.isNotEmpty) imgPath = uploaded;
+      } catch (e) {
+        RegistroApp.warning('Guardando imagen localmente: $e', tag: 'INVENTORY');
+      }
+    }
+
+    final product = _construirProductoBorrador(sku, imgPath);
+    await ServicioDbLocal.upsertProducto(product);
+    unawaited(ServicioDbLocal.logAudit(
+      accion: 'CREAR_BORRADOR',
+      usuario: ServicioSesion().perfil?.alias,
+      detalle: 'SKU $sku stock ${product.stockActual} ubicacion ${product.ubicacionDisplay}',
+    ));
+    try {
+      await ServicioInventario().saveFullProduct(product);
+    } catch (_) {}
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Borrador guardado: ${product.nombre}'),
+        backgroundColor: Colors.teal,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    if (siguienteFoto) {
+      _limpiarParaSiguienteFoto();
+    } else {
+      context.pop(true);
     }
   }
 
@@ -261,9 +409,9 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
     // Validar que haya imagen antes de guardar (opcional pero recomendado)
     // Si no hay imagen, continuamos con imagenUrl vacío
 
-    // Construir SKU: si el usuario lo dejó vacío, auto-generamos uno
+    // Construir SKU: si el usuario lo dejó vacío, auto-generamos uno con prefijo JC
     final sku = _skuCtrl.text.trim().isEmpty
-        ? 'BP-${DateTime.now().millisecondsSinceEpoch % 100000}'
+        ? 'JC-${DateTime.now().millisecondsSinceEpoch % 100000}'
         : _skuCtrl.text.trim();
     final normalizedSku = sku.toUpperCase();
 
@@ -439,6 +587,7 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
       }
     }
 
+    final stock = int.tryParse(_stockCtrl.text.trim()) ?? 0;
     final product = Producto(
       id: productId,
       skuCode: normalizedSku,
@@ -449,16 +598,27 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
       imagenPath: imagenPath,
       descripcion: _descripcionCtrl.text.trim(),
       estado: 'VERIFICADO',
+      pisoAlmacen: _pisoCtrl.text.trim().isEmpty ? null : _pisoCtrl.text.trim(),
+      cajaContenedor: _cajaCtrl.text.trim().isEmpty ? null : _cajaCtrl.text.trim(),
+      campanaTemporada: _campanaCtrl.text.trim().isEmpty ? null : _campanaCtrl.text.trim(),
+      stockActual: stock,
     );
 
     try {
       await ServicioDbLocal.upsertProducto(product);
+      final stockAnterior = widget.producto?.stockActual ?? 0;
       if (_isEditing) {
         unawaited(ServicioDbLocal.logAudit(
           accion: 'EDITAR_PRODUCTO',
           usuario: ServicioSesion().perfil?.alias,
           detalle:
-              'SKU $normalizedSku nombre ${_nombreCtrl.text.trim()} precioBase ${_precioBaseCtrl.text}',
+              'SKU $normalizedSku nombre ${_nombreCtrl.text.trim()} precioBase ${_precioBaseCtrl.text} stock $stockAnterior->$stock',
+        ));
+      } else if (stock > 0) {
+        unawaited(ServicioDbLocal.logAudit(
+          accion: 'CREAR_PRODUCTO',
+          usuario: ServicioSesion().perfil?.alias,
+          detalle: 'SKU $normalizedSku stockInicial $stock',
         ));
       }
 
@@ -503,6 +663,18 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
         title: Text(_isEditing ? 'Editar Producto' : 'Registrar Producto'),
         backgroundColor: Colors.grey.shade900,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bookmark_add_outlined),
+            tooltip: 'Guardar Borrador (solo foto)',
+            onPressed: _isProcesandoImagen ? null : () => _guardarBorradorRapido(siguienteFoto: false),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_a_photo_outlined),
+            tooltip: 'Guardar y Tomar Siguiente Foto',
+            onPressed: _isProcesandoImagen ? null : () => _guardarBorradorRapido(siguienteFoto: true),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _isProcesandoImagen ? null : _guardar,
@@ -521,7 +693,7 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
               imagenLocal: _imagenFinal,
               imagenUrl: widget.producto?.imagenPath,
               isProcesando: _isProcesandoImagen,
-              onTomarFoto: _isProcesandoImagen ? null : _tomarYProcesarFoto,
+              onTomarFoto: _isProcesandoImagen ? null : _seleccionarFuenteFoto,
               onReintentarRecorte: _ultimoCapturado == null
                   ? null
                   : () => _procesarImagen(_ultimoCapturado!),
@@ -530,6 +702,39 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
                 setState(() {});
               },
             ),
+            if (_imagenFinal != null || (widget.producto?.imagenPath != null && widget.producto!.imagenPath!.isNotEmpty)) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade900.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.amber.shade700, width: 0.8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.flash_on, color: Colors.amberAccent, size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Foto lista. Puedes guardar borrador y nombrar o poner precios después.',
+                        style: TextStyle(color: Colors.white70, fontSize: 11),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.amber.shade700,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      onPressed: () => _guardarBorradorRapido(siguienteFoto: true),
+                      child: const Text('Guardar y Siguiente', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             SeccionDatosProducto(
               skuCtrl: _skuCtrl,
@@ -555,6 +760,7 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
               onSeleccionarMarca: (m) =>
                   setState(() => _marcaCtrl.text = m),
             ),
+            _buildSeccionAlmacenYStock(),
             const SizedBox(height: 14),
             SeccionPreciosPresentaciones(
               precioBaseCtrl: _precioBaseCtrl,
@@ -574,6 +780,71 @@ class _PantallaFormularioProductoState extends State<PantallaFormularioProducto>
             const SizedBox(height: 90),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSeccionAlmacenYStock() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade900,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.inventory_2_outlined, color: Colors.tealAccent, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Almacén, Caja y Conteo Físico',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: CamposFormularioProducto.campoNumero(
+                  _stockCtrl,
+                  'Stock Inicial (Unids)',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CamposFormularioProducto.campo(
+                  _pisoCtrl,
+                  'Piso / Almacén',
+                  Icons.layers_outlined,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: CamposFormularioProducto.campo(
+                  _cajaCtrl,
+                  'Caja / Contenedor',
+                  Icons.all_inbox_outlined,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CamposFormularioProducto.campo(
+                  _campanaCtrl,
+                  'Campaña / Temporada',
+                  Icons.event_note_outlined,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

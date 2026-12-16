@@ -53,24 +53,17 @@ class _ConectividadIndicadorState extends State<ConectividadIndicador> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: _isSupabaseReachable 
-          ? 'Conectado a la Nube (Supabase) ✅' 
-          : 'Modo Offline — Sin conexión a la Nube 🔴',
-      child: Container(
-        width: 12,
-        height: 12,
-        margin: const EdgeInsets.only(right: 16),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
+      message: _isSupabaseReachable
+          ? 'Conectado a la Nube (Supabase)'
+          : 'Modo Offline — Sin conexión a la Nube',
+      child: Padding(
+        padding: const EdgeInsets.only(right: 14),
+        child: Icon(
+          _isSupabaseReachable
+              ? Icons.cloud_done_rounded
+              : Icons.cloud_off_rounded,
+          size: 18,
           color: _isSupabaseReachable ? Colors.greenAccent : Colors.redAccent,
-          boxShadow: [
-            BoxShadow(
-              color: (_isSupabaseReachable ? Colors.greenAccent : Colors.redAccent)
-                  .withValues(alpha: 0.6),
-              blurRadius: 8,
-              spreadRadius: 2,
-            ),
-          ],
         ),
       ),
     );

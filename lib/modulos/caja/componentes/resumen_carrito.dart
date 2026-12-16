@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
+import 'package:bipenc/ui/comun/imagen_robusta.dart';
 import 'package:bipenc/ui/modales/modal_detalle_producto.dart';
 import 'hoja_vincular_codigo.dart';
 
@@ -13,38 +14,53 @@ class ResumenCarrito extends StatelessWidget {
   Widget build(BuildContext context) {
     if (pos.items.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.shopping_cart_outlined,
-                size: 64, color: Colors.white12),
-            const SizedBox(height: 12),
-            const Text('Carrito vacío',
-                style: TextStyle(color: Colors.white24, fontSize: 16)),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: onScanProduct,
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('ESCANEAR PRODUCTO'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.05),
-                foregroundColor: Colors.tealAccent,
-                side: const BorderSide(color: Colors.teal),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.shopping_cart_outlined,
+                  size: 56, color: Colors.white12),
+              const SizedBox(height: 10),
+              const Text('Carrito vacío',
+                  style: TextStyle(color: Colors.white24, fontSize: 15)),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: onScanProduct,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('ESCANEAR PRODUCTO'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.05),
+                  foregroundColor: Colors.tealAccent,
+                  side: const BorderSide(color: Colors.teal),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      itemCount: pos.items.length,
-      itemBuilder: (ctx, i) => FilaItemCarrito(
-        index: i,
-        item: pos.items[i],
-        pos: pos,
-      ),
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final w = constraints.maxWidth;
+        final cols = w < 540 ? 2 : (w < 840 ? 3 : 4);
+        return GridView.builder(
+          padding: const EdgeInsets.all(10),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 0.72,
+          ),
+          itemCount: pos.items.length,
+          itemBuilder: (ctx, i) => FilaItemCarrito(
+            index: i,
+            item: pos.items[i],
+            pos: pos,
+          ),
+        );
+      },
     );
   }
 }
@@ -57,88 +73,119 @@ class FilaItemCarrito extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dismissible(
-      key: Key('item_${index}_${item.producto.id}'),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        color: Colors.red.shade800,
-        padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete, color: Colors.white),
+    return Card(
+      color: const Color(0xFF171A21),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
       ),
-      onDismissed: (_) => pos.eliminarItem(index),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: ListTile(
-          dense: true,
-          onLongPress: () => _editarItemCompleto(context),
-          title: Text(item.producto.nombre,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
-          subtitle: Row(
-            children: [
-              IconButton(
-                iconSize: 30,
-                color: Colors.white70,
-                onPressed: () => pos.actualizarCantidad(index, -1),
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text('${item.cantidad}',
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold)),
-              ),
-              IconButton(
-                iconSize: 30,
-                color: Colors.tealAccent,
-                onPressed: () => pos.actualizarCantidad(index, 1),
-                icon: const Icon(Icons.add_circle_outline),
-              ),
-              const SizedBox(width: 8),
-              if (item.producto.precioMayorista < item.producto.precioBase)
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
                 GestureDetector(
-                  onTap: () => pos.toggleMayorista(index),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text(
-                      item.etiquetaPrecio,
-                      style: TextStyle(
-                        color: item.presentacion.id == 'mayo'
-                            ? Colors.tealAccent
-                            : Colors.white60,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => ModalDetalleProducto(producto: item.producto),
+                  ),
+                  onLongPress: () => _editarItemCompleto(context),
+                  child: Container(
+                    color: const Color(0xFF1E232D),
+                    child: ImagenRobusta(
+                      imagePath: item.producto.imagenPath,
+                      width: 240,
+                      fit: BoxFit.cover,
                     ),
                   ),
                 ),
-            ],
-          ),
-          trailing: GestureDetector(
-            onLongPress: () => _editarPrecio(context),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text('S/.${item.subtotal.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                        color: Colors.teal,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14)),
-                Text('@${item.precioActual.toStringAsFixed(2)}',
-                    style:
-                        const TextStyle(color: Colors.white38, fontSize: 10)),
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: InkWell(
+                    onTap: () => pos.eliminarItem(index),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.close,
+                          size: 14, color: Colors.white70),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.producto.nombre,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                GestureDetector(
+                  onLongPress: () => _editarPrecio(context),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('S/.${item.subtotal.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                              color: Colors.tealAccent,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13.5)),
+                      Text('@${item.precioActual.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                              color: Colors.white54, fontSize: 10.5)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      iconSize: 24,
+                      color: Colors.white70,
+                      onPressed: () => pos.actualizarCantidad(index, -1),
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    Text('${item.cantidad}',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14)),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      iconSize: 24,
+                      color: Colors.tealAccent,
+                      onPressed: () => pos.actualizarCantidad(index, 1),
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

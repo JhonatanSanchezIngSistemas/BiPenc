@@ -252,7 +252,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     try {
       final res = await client
           .from('order_lists')
-          .select()
+          .select('id, cliente_nombre, estado, alias_vendedor, created_at')
           .order('created_at', ascending: false)
           .limit(50);
       _pedidosGlobales = (res as List).cast<Map<String, dynamic>>();
@@ -335,14 +335,20 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
               messenger.showSnackBar(
                   const SnackBar(content: Text('Usuario actualizado')));
             },
-            onInvite: (email, nombre, apellido, rol) async {
+            onInvite: (email, nombre, apellido, rol, {dni, password}) async {
               final messenger = ScaffoldMessenger.of(context);
               try {
                 await ServicioUsuariosSupabase.invitarUsuario(
-                    email: email, nombre: nombre, apellido: apellido, rol: rol);
+                  email: email,
+                  nombre: nombre,
+                  apellido: apellido,
+                  rol: rol,
+                  dni: dni,
+                  password: password,
+                );
                 if (!mounted) return;
                 messenger.showSnackBar(
-                    const SnackBar(content: Text('Invitación enviada')));
+                    const SnackBar(content: Text('Usuario creado correctamente')));
               } catch (e) {
                 if (!mounted) return;
                 messenger.showSnackBar(
@@ -356,6 +362,32 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
                 if (!mounted) return;
                 messenger.showSnackBar(
                     SnackBar(content: Text('Estado actualizado a $estado')));
+              } catch (e) {
+                if (!mounted) return;
+                messenger.showSnackBar(
+                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
+              }
+            },
+            onDelete: (id) async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await ServicioUsuariosSupabase.eliminarUsuario(id);
+                if (!mounted) return;
+                messenger.showSnackBar(
+                    const SnackBar(content: Text('Usuario eliminado')));
+              } catch (e) {
+                if (!mounted) return;
+                messenger.showSnackBar(
+                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
+              }
+            },
+            onResetPassword: (id, nuevaClave) async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await ServicioUsuariosSupabase.restablecerPassword(id, nuevaClave);
+                if (!mounted) return;
+                messenger.showSnackBar(
+                    const SnackBar(content: Text('Contraseña actualizada')));
               } catch (e) {
                 if (!mounted) return;
                 messenger.showSnackBar(

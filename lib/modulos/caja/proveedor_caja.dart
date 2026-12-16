@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../base/llaves.dart';
@@ -15,7 +16,9 @@ import '../../datos/modelos/venta.dart';
 import '../../utilidades/registro_app.dart';
 import '../../datos/modelos/cliente.dart';
 import '../../datos/modelos/metodo_pago.dart';
+import '../../datos/modelos/pedido.dart';
 import '../../servicios/servicio_busqueda_documento.dart';
+import '../../servicios/sunat/servicio_sunat.dart';
 
 export 'package:bipenc/datos/modelos/producto.dart';
 export 'package:bipenc/datos/modelos/metodo_pago.dart';
@@ -76,6 +79,10 @@ class ProveedorCaja extends ChangeNotifier {
   // tasa de IGV obtenida dinámicamente
   double _ivaRate = 0.18;
   double get ivaRate => _ivaRate;
+
+  bool _cajaEnabled = false;
+  /// Indica si el control de sesiones de caja (`caja_sesiones`) está activo.
+  bool get cajaEnabled => _cajaEnabled;
 
   bool get isOnline => _isOnline;
 
@@ -171,6 +178,7 @@ class ProveedorCaja extends ChangeNotifier {
 
   Future<void> _loadConfiguracion() async {
     _ivaRate = await ServicioConfiguracion.obtenerIGVActual();
+    _cajaEnabled = await ServicioConfiguracion.getCajaEnabled();
     notifyListeners();
   }
 
@@ -222,8 +230,9 @@ class ProveedorCaja extends ChangeNotifier {
       _liveCartInFlight = true;
       try {
         await ServicioBackend.upsertCarritoEnVivo(_buildCartPayload(perfil));
-      } catch (_) {
-        // Ignorar errores de red para no afectar POS
+      } catch (e, st) {
+        RegistroApp.warn('Fallo en sincronización de carrito en vivo',
+            tag: 'LIVE_CART', error: e, stackTrace: st);
       } finally {
         _liveCartInFlight = false;
       }
@@ -238,7 +247,10 @@ class ProveedorCaja extends ChangeNotifier {
     _lastLiveCartsCheck = now;
     try {
       _liveCartsEnabled = await ServicioConfiguracion.getLiveCartsEnabled();
-    } catch (_) {}
+    } catch (e) {
+      RegistroApp.warn('No se pudo refrescar configuración de carritos en vivo',
+          tag: 'CONFIG', error: e);
+    }
   }
 
   String _buildCartSignature() {
@@ -494,6 +506,69 @@ class ProveedorCaja extends ChangeNotifier {
     _scheduleLiveCartSync();
   }
 
+  ItemCarrito _crearItemParaPedido(Map map, int idx) {
+    final cant = ((map['cantidad'] as num?)?.toInt()) ?? 1;
+    final precio = ((map['precio_unitario'] as num?)?.toDouble()) ??
+        (((map['subtotal'] as num?)?.toDouble() ?? 0.0) / (cant > 0 ? cant : 1));
+    final nom = (map['nombre'] ?? map['name'] ?? 'Producto').toString();
+    final rawId = (map['producto_id'] ?? map['id'])?.toString().trim();
+    final rawSku = map['sku']?.toString().trim();
+    final idFinal = (rawId != null && rawId.isNotEmpty)
+        ? rawId
+        : 'WEB-${DateTime.now().millisecondsSinceEpoch % 10000}-$idx';
+    final sku = (rawSku != null && rawSku.isNotEmpty) ? rawSku : idFinal;
+    final prod = Producto(
+      id: idFinal,
+      skuCode: sku,
+      nombre: nom,
+      marca: '',
+      categoria: 'Pedido Web',
+      presentaciones: [
+        Presentacion(
+          id: 'unid',
+          skuCode: sku,
+          name: 'Unitario',
+          conversionFactor: 1,
+          prices: [PuntoPrecio(type: 'NORMAL', amount: precio)],
+        ),
+      ],
+    );
+    return ItemCarrito(
+      producto: prod,
+      presentacion: prod.presentaciones.first,
+      cantidad: cant,
+      manualPriceOverride: precio,
+      manualPriceLocked: true,
+    );
+  }
+
+  /// Carga los items de un pedido web o físico directamente en el carrito activo
+  void cargarDesdePedido(Pedido pedido) {
+    _carritos[_carritoActivoIndex].clear();
+    setCliente(Cliente(
+      nombre: pedido.clienteNombre,
+      documento: '',
+    ));
+
+    for (var i = 0; i < pedido.items.length; i++) {
+      _carritos[_carritoActivoIndex].add(_crearItemParaPedido(pedido.items[i], i));
+    }
+    attachOrderLink(
+      orderId: pedido.id,
+      fotoUrl: pedido.fotosUrls.isNotEmpty ? pedido.fotosUrls.first : null,
+    );
+
+    if (_carritos[_carritoActivoIndex].isEmpty && (pedido.totalEstimado ?? 0) > 0) {
+      agregarProductoGenerico(
+        nombre: 'Pedido ${pedido.codigoDisplay} - ${pedido.clienteNombre}',
+        precio: pedido.totalEstimado ?? 0.0,
+      );
+    }
+
+    notifyListeners();
+    _scheduleLiveCartSync();
+  }
+
   Future<void> actualizarCantidad(int index, int delta) async {
     if (index < 0 || index >= items.length) return;
 
@@ -651,6 +726,8 @@ class ProveedorCaja extends ChangeNotifier {
   void vaciarCarrito() {
     _carritos[_carritoActivoIndex].clear();
     _clientes[_carritoActivoIndex] = null;
+    _orderListId = null;
+    _orderFotoUrl = null;
     notifyListeners();
     _scheduleLiveCartSync();
   }
@@ -713,7 +790,30 @@ class ProveedorCaja extends ChangeNotifier {
     notifyListeners();
   }
 
+  String _generarUuidV4() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+    final h = bytes.map(hex).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
+        '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
+  String _resolverSerie(TipoComprobante tipo, String correlativo) {
+    final upper = correlativo.toUpperCase();
+    if (upper.startsWith('F') || tipo == TipoComprobante.factura) {
+      return 'F001';
+    }
+    if (upper.startsWith('NV') || tipo == TipoComprobante.notaVenta) {
+      return 'NV01';
+    }
+    return 'B001';
+  }
+
   // ── PROCESAR VENTA ────────────────────────────────────────────────────────
+  /// Registra la venta localmente de forma atómica e intenta sincronizarla.
   Future<Venta?> procesarVenta({
     TipoComprobante tipo = TipoComprobante.boleta,
     String? docCliente,
@@ -722,8 +822,8 @@ class ProveedorCaja extends ChangeNotifier {
     if (!canCheckout) return null;
 
     final aliasVendedor = await ServicioBackend.obtenerAliasVendedorActual();
+    final idempotencyKey = _generarUuidV4();
 
-    // 1. Guardar venta local con correlativo atómico (rollback si falla)
     // 1. Guardar venta local con correlativo atómico (rollback si falla)
     final ({int ventaId, String correlativo}) localResult =
         await ServicioDbLocal.guardarVentaPendienteAtomica(
@@ -738,6 +838,7 @@ class ProveedorCaja extends ChangeNotifier {
       metodoPago: _metodoPago.name,
       estaSincronizado: false,
       orderListId: _orderListId,
+      idempotencyKey: idempotencyKey,
     );
 
     final correlativo = localResult.correlativo;
@@ -745,6 +846,7 @@ class ProveedorCaja extends ChangeNotifier {
     final ventaBase = Venta(
       id: correlativo,
       correlativo: correlativo,
+      serie: _resolverSerie(tipo, correlativo),
       fecha: DateTime.now(),
       tipoComprobante: tipo,
       documentoCliente: docCliente ?? '00000000',
@@ -757,14 +859,25 @@ class ProveedorCaja extends ChangeNotifier {
       vuelto: vuelto,
       items: List.from(items), // Copia defensiva
       orderListId: _orderListId,
+      idempotencyKey: idempotencyKey,
+      aliasVendedor: aliasVendedor,
     );
 
     // 2. PATRÓN WATERFALL: Intenta Supabase; si falla queda pendiente
     bool syncSuccess = false;
-    final (success, _) = await ServicioBackend.insertarVentaWaterfall(ventaBase);
+    final (success, docId) = await ServicioBackend.insertarVentaWaterfall(ventaBase);
     syncSuccess = success;
+    String? sunatHash;
     if (syncSuccess) {
       await ServicioDbLocal.marcarVentaSincronizada(localResult.ventaId);
+      if (tipo != TipoComprobante.notaVenta) {
+        final emision = await ServicioSunat().emitirComprobanteRemoto(
+          venta: ventaBase,
+          ventaIdSupabase: docId,
+          direccionCliente: clienteActivo?.direccion,
+        );
+        sunatHash = emision?.sunatHash;
+      }
     }
 
     // 3. Retornar venta completa con su ID de base de datos local y estado
@@ -773,6 +886,7 @@ class ProveedorCaja extends ChangeNotifier {
       dbId: localResult.ventaId,
       synced: syncSuccess,
       orderListId: _orderListId,
+      hashCpb: sunatHash,
     );
   }
 
@@ -816,7 +930,10 @@ class ProveedorCaja extends ChangeNotifier {
               } else if (raw is Map) {
                 items.add(ItemCarrito.fromJson(Map<String, dynamic>.from(raw)));
               }
-            } catch (_) {}
+            } catch (e) {
+              RegistroApp.warn('Item de carrito corrupto en ticket',
+                  tag: 'TICKETS', error: e);
+            }
           }
         }
 
@@ -864,8 +981,9 @@ class ProveedorCaja extends ChangeNotifier {
             synced: (row['sincronizado'] ?? 0) == 1,
           ),
         );
-      } catch (_) {
-        // Ignorar fila malformada para no romper toda la lista de tickets.
+      } catch (e, st) {
+        RegistroApp.warn('Fila de ticket malformada en almacenamiento local',
+            tag: 'TICKETS', error: e, stackTrace: st);
       }
     }
     return tickets;

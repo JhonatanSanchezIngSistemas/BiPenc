@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../servicios/servicio_db_local.dart';
 import '../../servicios/servicio_backend.dart';
+import '../../servicios/servicio_yape.dart';
 
 class PantallaCierreCaja extends StatefulWidget {
   const PantallaCierreCaja({super.key});
@@ -23,6 +25,11 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
   double _totalTarjeta = 0;
   int _conteoVentas = 0;
 
+  DateTime _fechaSeleccionada = DateTime.now();
+  List<Map<String, dynamic>> _resumenCloud = [];
+  List<Map<String, dynamic>> _yapesDia = [];
+  bool _yapeAutorizado = false;
+
   double get _granTotal => _totalEfectivo + _totalYapePlin + _totalTarjeta;
   double get _teoricoEfectivoCaja => _montoApertura + _totalEfectivo;
 
@@ -36,6 +43,13 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
     setState(() => _isLoading = true);
     final resumen = await ServicioDbLocal.obtenerResumenTurnoActual();
     final turno = resumen['turno'] as Map<String, dynamic>?;
+    final yapeOk = await ServicioYape().estaAutorizado();
+    List<Map<String, dynamic>> cloud = [];
+    List<Map<String, dynamic>> yapes = [];
+    try {
+      cloud = await ServicioYape.obtenerResumenVentasDelDia(_fechaSeleccionada);
+      yapes = await ServicioYape.obtenerYapesDelDia(_fechaSeleccionada);
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _turnoId = turno == null ? null : (turno['id'] as num).toInt();
@@ -45,8 +59,23 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
       _totalEfectivo = ((resumen['total_efectivo'] ?? 0) as num).toDouble();
       _totalYapePlin = ((resumen['total_yapeplin'] ?? 0) as num).toDouble();
       _totalTarjeta = ((resumen['total_tarjeta'] ?? 0) as num).toDouble();
+      _yapeAutorizado = yapeOk;
+      _resumenCloud = cloud;
+      _yapesDia = yapes;
       _isLoading = false;
     });
+  }
+
+  Future<void> _seleccionarFecha() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _fechaSeleccionada,
+      firstDate: DateTime(2025, 1, 1),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (picked == null) return;
+    setState(() => _fechaSeleccionada = picked);
+    await _refresh();
   }
 
   Future<void> _abrirTurno() async {
@@ -250,7 +279,9 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
             const Divider(height: 30),
             _buildRow('Total ventas', _granTotal, Icons.payments_outlined, Colors.teal),
             _buildRow('Teórico en caja', _teoricoEfectivoCaja, Icons.account_balance_wallet_outlined, Colors.indigo),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            _buildSeccionDiaYape(),
+            const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: hayTurnoAbierto ? _enviarReporteWhatsApp : null,
               icon: const Icon(Icons.share),
@@ -307,6 +338,117 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSeccionDiaYape() {
+    final fechaLabel = DateFormat('dd/MM/yyyy').format(_fechaSeleccionada);
+    final totalYapesCloud = _yapesDia.fold<double>(
+      0,
+      (acc, r) => acc + ((r['monto'] ?? 0) as num).toDouble(),
+    );
+    final totalCloud = _resumenCloud.fold<double>(
+      0,
+      (acc, r) => acc + ((r['total_soles'] ?? 0) as num).toDouble(),
+    );
+
+    return Card(
+      color: const Color(0xFF152033),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Reporte del Día y Yapes',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _seleccionarFecha,
+                  icon: const Icon(Icons.calendar_today, size: 15),
+                  label: Text(fechaLabel),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Ventas nube ($fechaLabel): S/. ${totalCloud.toStringAsFixed(2)}  •  Yapes recibidos (${_yapesDia.length}): S/. ${totalYapesCloud.toStringAsFixed(2)}',
+              style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(
+                  _yapeAutorizado ? Icons.verified : Icons.notifications_active_outlined,
+                  size: 16,
+                  color: _yapeAutorizado ? Colors.greenAccent : Colors.amberAccent,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _yapeAutorizado
+                        ? 'Receptor Yape / Yape Audio activo en este celular'
+                        : 'Receptor Yape inactivo en este celular',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                if (!_yapeAutorizado)
+                  TextButton(
+                    onPressed: () async {
+                      await ServicioYape().abrirAjustesNotificaciones();
+                    },
+                    child: const Text('Activar'),
+                  ),
+              ],
+            ),
+            if (_yapesDia.isNotEmpty) ...[
+              const Divider(height: 18),
+              ..._yapesDia.take(8).map((y) {
+                final monto = ((y['monto'] ?? 0) as num).toDouble();
+                final pagador = (y['pagador'] ?? 'Cliente Yape').toString();
+                final estado = (y['estado'] ?? 'DISPONIBLE').toString();
+                final origen = (y['origen_app'] ?? 'YAPE').toString();
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$pagador ($origen)',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                      Text(
+                        'S/. ${monto.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.greenAccent,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        estado == 'CONCILIADO' ? 'OK' : 'DISP',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: estado == 'CONCILIADO'
+                              ? Colors.lightBlueAccent
+                              : Colors.amberAccent,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
       ),
     );
   }

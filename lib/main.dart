@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -26,16 +29,17 @@ import 'package:bipenc/modulos/configuracion/pantalla_configuracion_negocio.dart
 import 'modulos/ajustes/pantalla_correlativos.dart';
 import 'modulos/ajustes/pantalla_perfil.dart';
 import 'modulos/ajustes/pantalla_ajustes.dart';
+import 'modulos/ajustes/pantalla_logs_debug.dart';
 import 'modulos/administracion/pantalla_tablero_admin.dart';
-import 'servicios/servicio_db_local.dart';
+import 'modulos/administracion/pantalla_logs_admin.dart';
 import 'servicios/servicio_cifrado.dart';
 import 'servicios/cola_impresion.dart';
 import 'servicios/servicio_seguridad.dart';
 import 'servicios/gestor_sesion.dart';
 import 'servicios/servicio_sincronizacion.dart';
 import 'servicios/servicio_sesion.dart';
-import 'servicios/servicio_actualizacion.dart';
-import 'ui/modales/dialogo_actualizacion.dart';
+import 'servicios/servicio_dispositivos.dart';
+import 'servicios/servicio_yape.dart';
 import 'ui/layout_principal.dart';
 import 'ui/guardia_sesion.dart';
 
@@ -43,22 +47,39 @@ bool _isProfileRoute(String path) =>
     path == '/settings/profile' || path.startsWith('/settings/profile/');
 
 bool _isAdminRoute(String path) =>
-    path == '/admin/dashboard' || path.startsWith('/admin/dashboard');
+    path == '/admin/dashboard' ||
+    path.startsWith('/admin/dashboard') ||
+    path == '/admin/logs' ||
+    path.startsWith('/admin/logs') ||
+    path == '/settings/empresa' ||
+    path == '/settings/correlativos' ||
+    path == '/config_dashboard' ||
+    path == '/config/negocio';
 
 Future<String?> _routerRedirect(BuildContext context, GoRouterState state) async {
   final path = state.matchedLocation;
-  final user = Supabase.instance.client.auth.currentUser;
-
-  // Splash solo orquesta el arranque. El resto de rutas, salvo login, exige
-  // una sesión Supabase: el ShellRoute no es una barrera de autenticación.
   if (path == '/splash') return null;
-  if (path == '/login') return user == null ? null : '/pos';
-  if (user == null) return '/login';
 
-  final perfil = await ServicioSesion().obtenerPerfil();
+  final user = Supabase.instance.client.auth.currentUser;
+  final perfil = ServicioSesion().perfil;
+  final estaAutenticado = user != null ||
+      (perfil != null && perfil.estado.toUpperCase() == 'ACTIVO');
+
+  final gestor = context.read<GestorSesion>();
+  if (path == '/login') {
+    return (estaAutenticado && !gestor.bloqueado && perfil != null)
+        ? '/pos'
+        : null;
+  }
+  if (!estaAutenticado) return '/login';
+
   final alias = perfil?.alias.trim() ?? '';
-  final needsOnboarding = alias.isEmpty || alias.toUpperCase() == 'INVITADO';
-  if (needsOnboarding && !_isProfileRoute(path)) return '/settings/profile';
+  final needsOnboarding = alias.isEmpty ||
+      alias.toUpperCase() == 'INVITADO' ||
+      !(perfil?.perfilCompletado ?? false);
+  if (needsOnboarding && !_isProfileRoute(path) && user != null) {
+    return '/settings/profile';
+  }
 
   final isAdmin = ServicioSesion().rol == RolesApp.admin;
   if (_isAdminRoute(path) && !isAdmin) return '/pos';
@@ -115,6 +136,7 @@ void _setupErrorHandlers() {
 Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _setupErrorHandlers();
 
     final init = await _bootstrapApp();
@@ -177,6 +199,13 @@ Future<_ResultadoInicio> _bootstrapApp() async {
   try {
     debugPrint('🚀 [BOOT] Iniciando bootstrap...');
 
+    // 0. Soporte SQLite FFI para plataformas de escritorio (Linux, Windows, macOS)
+    if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
+      debugPrint('🚀 [BOOT] Inicializando sqflite_common_ffi para escritorio...');
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+
     // 1. Variables de entorno
     debugPrint('🚀 [BOOT] Cargando dotenv...');
     await _safeLoadDotenv();
@@ -198,10 +227,7 @@ Future<_ResultadoInicio> _bootstrapApp() async {
     debugPrint('🚀 [BOOT] Inicializando ServicioCifrado...');
     await ServicioCifrado().init();
 
-    // 4. Base local (rápido). Tareas pesadas se difieren post-boot.
-    debugPrint('🚀 [BOOT] Sembrando DB local si está vacía...');
-    await ServicioDbLocal.seedIfEmpty();
-    
+    // 4. Catálogo real viene de Supabase (no sembrar datos mock de librería)
     debugPrint('✅ [BOOT] Bootstrap completado con éxito');
     return const _ResultadoInicio(true, 'OK');
   } catch (e, st) {
@@ -218,6 +244,7 @@ Future<_ResultadoInicio> _bootstrapApp() async {
 
 final GoRouter _router = GoRouter(
   redirect: _routerRedirect,
+  refreshListenable: ServicioSesion(),
   initialLocation: '/splash', // Mostramos logo mientras cargamos
   routes: [
     GoRoute(
@@ -281,6 +308,10 @@ final GoRouter _router = GoRouter(
           builder: (context, state) => const PantallaListaPedidos(),
         ),
         GoRoute(
+          path: '/debug/logs',
+          builder: (context, state) => const PantallaLogsDebug(),
+        ),
+        GoRoute(
           path: '/settings',
           builder: (context, state) => const PantallaAjustes(),
           routes: [
@@ -321,6 +352,10 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: '/admin/dashboard',
           builder: (context, state) => const PantallaTableroAdmin(),
+        ),
+        GoRoute(
+          path: '/admin/logs',
+          builder: (context, state) => const PantallaLogsAdmin(),
         ),
       ],
     ),
@@ -378,19 +413,9 @@ class _AplicacionBiPencState extends State<AplicacionBiPenc> {
             tag: 'BOOT', error: e, stackTrace: st);
       }
 
-      // Check for updates
-      try {
-        final updateData = await ServicioActualizacion().checkForUpdate();
-        if (updateData != null && mounted) {
-          showDialog(
-            context: context,
-            barrierDismissible: !(updateData['es_obligatoria'] ?? false),
-            builder: (context) => DialogoActualizacion(versionData: updateData),
-          );
-        }
-      } catch (e) {
-        RegistroApp.error('Error checking for OTA update', tag: 'BOOT', error: e);
-      }
+      // Registrar dispositivo en Supabase e iniciar listener Yape (si autorizado)
+      unawaited(ServicioDispositivos.registrarDispositivoActual());
+      unawaited(ServicioYape().start());
     });
   }
 
@@ -400,6 +425,7 @@ class _AplicacionBiPencState extends State<AplicacionBiPenc> {
       providers: [
         ChangeNotifierProvider(create: (_) => ProveedorCaja()),
         ChangeNotifierProvider(create: (_) => GestorSesion()),
+        ChangeNotifierProvider.value(value: ServicioSesion()),
       ],
       child: MaterialApp.router(
         scaffoldMessengerKey: scaffoldMessengerKey,

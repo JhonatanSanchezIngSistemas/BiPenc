@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/ui/indicador_estado_impresora.dart';
+import '../../../ui/diseno/tokens.dart';
 
 class EncabezadoCaja extends StatelessWidget {
   final ProveedorCaja pos;
@@ -24,21 +25,14 @@ class EncabezadoCaja extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool online = pos.isOnline;
-    final Color barColor = online
-        ? (isAdmin ? const Color(0xFF332A00) : const Color(0xFF0E2C26))
-        : Colors.grey.shade900;
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      decoration: BoxDecoration(
-        color: barColor,
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.5),
-              blurRadius: 4,
-              offset: const Offset(0, 2)),
-        ],
+      padding: const EdgeInsets.symmetric(
+        horizontal: TokensEspacio.sm,
+        vertical: TokensEspacio.xxs,
+      ),
+      decoration: const BoxDecoration(
+        color: TokensColor.superficie,
+        border: Border(bottom: BorderSide(color: TokensColor.borde)),
       ),
       child: Row(
         children: [
@@ -287,27 +281,29 @@ class _AccionIcono extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color accentColor = isAdmin ? Colors.amberAccent : Colors.tealAccent;
+    final Color accentColor = isAdmin ? TokensColor.advertencia : TokensColor.primario;
 
     final content = Icon(
       icon,
-      color: active ? accentColor : Colors.white70,
-      size: 20,
+      color: active ? accentColor : TokensColor.textoSecundario,
+      size: TokensIcono.md,
     );
     return Tooltip(
       message: tooltip ?? '',
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: TokensRadio.sm,
         child: Container(
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(12),
+            color: active
+                ? accentColor.withValues(alpha: 0.15)
+                : TokensColor.superficieElevada,
+            borderRadius: TokensRadio.sm,
             border: Border.all(
-              color: active ? accentColor : Colors.white12,
-              width: active ? 1.4 : 1,
+              color: active ? accentColor : TokensColor.borde,
+              width: 1.0,
             ),
           ),
           alignment: Alignment.center,
@@ -328,9 +324,9 @@ class _InsigniaIcono extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
+        color: TokensColor.superficieElevada,
+        borderRadius: TokensRadio.sm,
+        border: Border.all(color: TokensColor.borde),
       ),
       alignment: Alignment.center,
       child: child,

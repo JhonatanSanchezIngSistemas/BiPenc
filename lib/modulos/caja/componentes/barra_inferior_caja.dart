@@ -1,67 +1,93 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
+import '../../../ui/diseno/tokens.dart';
+import '../../../ui/diseno/componentes_base.dart';
 
+/// Barra inferior de acción rápida para el punto de venta móvil.
 class BarraInferiorCaja extends StatelessWidget {
+  /// Proveedor de estado de caja.
   final ProveedorCaja pos;
+
+  /// Callback para disparar el flujo de cobro.
   final VoidCallback onCobrar;
-  const BarraInferiorCaja({super.key, required this.pos, required this.onCobrar});
+
+  /// Constructor estándar.
+  const BarraInferiorCaja({
+    super.key,
+    required this.pos,
+    required this.onCobrar,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade900,
-        border: const Border(top: BorderSide(color: Colors.white12)),
+      padding: const EdgeInsets.fromLTRB(
+        TokensEspacio.md,
+        TokensEspacio.xs,
+        TokensEspacio.md,
+        TokensEspacio.md,
+      ),
+      decoration: const BoxDecoration(
+        color: TokensColor.superficie,
+        border: Border(top: BorderSide(color: TokensColor.borde)),
       ),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('${pos.cantidadArticulos} art.',
-                      style:
-                          const TextStyle(color: Colors.white54, fontSize: 11)),
-                  Text('S/. ${pos.totalCobrar.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 22)),
-                ],
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${pos.cantidadArticulos} artículos',
+                        style: TokensTipografia.cuerpoSecundario,
+                      ),
+                      Text(
+                        'S/. ${pos.totalCobrar.toStringAsFixed(2)}',
+                        style: TokensTipografia.display.copyWith(
+                          color: TokensColor.textoPrimario,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (pos.items.isNotEmpty)
+                  TextButton(
+                    onPressed: () => pos.vaciarCarrito(),
+                    child: Text(
+                      'Limpiar',
+                      style: TokensTipografia.cuerpoSecundario.copyWith(
+                        color: TokensColor.textoMuted,
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: TokensEspacio.xs),
+                BotonBiPenc(
+                  texto: 'COBRAR',
+                  icono: Icons.point_of_sale_rounded,
+                  variante: VarianteBoton.exito,
+                  onPressed: pos.items.isEmpty || !pos.cobroHabilitado
+                      ? null
+                      : onCobrar,
+                ),
+              ],
             ),
-            if (pos.items.isNotEmpty)
-              TextButton(
-                onPressed: () => pos.vaciarCarrito(),
-                child: const Text('Limpiar',
-                    style: TextStyle(color: Colors.white38, fontSize: 12)),
+            if (!pos.cobroHabilitado) ...[
+              const SizedBox(height: TokensEspacio.xs),
+              const Center(
+                child: InsigniaBiPenc(
+                  texto: 'Caja cerrada / modo inventario',
+                  icono: Icons.lock_clock_rounded,
+                  color: TokensColor.advertencia,
+                ),
               ),
-            const SizedBox(width: 8),
-            FilledButton.icon(
-              onPressed:
-                  pos.items.isEmpty || !pos.cobroHabilitado ? null : onCobrar,
-              icon: const Icon(Icons.point_of_sale),
-              label: const Text('COBRAR',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.teal,
-                foregroundColor: Colors.black,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            if (!pos.cobroHabilitado)
-              const Padding(
-                padding: EdgeInsets.only(top: 6, left: 6),
-                child: Text('Caja cerrada / modo inventario',
-                    style: TextStyle(color: Colors.orange, fontSize: 11)),
-              ),
+            ],
           ],
         ),
       ),

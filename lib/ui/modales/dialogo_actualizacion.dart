@@ -45,40 +45,40 @@ class _DialogoActualizacionState extends State<DialogoActualizacion> {
     });
 
     try {
-      if (_updateService.strictVerification &&
-          _validation.uri != null &&
-          _validation.sha256 != null) {
-        setState(() {
-          _status = "Descargando y verificando APK...";
-        });
-
-        final file = await _updateService.downloadAndVerifyApk(
-          uri: _validation.uri!,
-          expectedSha256: _validation.sha256!,
-          onProgress: (p) {
-            setState(() {
-              _progress = (p * 100).clamp(0, 100);
-            });
-          },
-        );
-
-        setState(() {
-          _status = "APK verificado. Iniciando instalador...";
-          _progress = 100;
-        });
-
-        _updateService.installLocalApk(file).listen(
+      if (_validation.uri != null &&
+          (!_updateService.strictVerification || _validation.sha256 != null)) {
+        _updateService
+            .downloadAndInstall(
+              _validation.uri.toString(),
+              sha256checksum:
+                  _updateService.strictVerification ? _validation.sha256 : null,
+            )
+            .listen(
           (OtaEvent event) {
+            if (!mounted) return;
             setState(() {
               switch (event.status) {
+                case OtaStatus.DOWNLOADING:
+                  _status = "Descargando actualización...";
+                  _progress = double.tryParse(event.value ?? '0') ?? _progress;
+                  break;
                 case OtaStatus.INSTALLING:
                   _status = "Iniciando instalador...";
+                  _progress = 100;
                   break;
                 case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-                  _status = "Permiso denegado para instalar";
+                  _status = "Permiso denegado para instalar APKs";
+                  _isDownloading = false;
+                  break;
+                case OtaStatus.CHECKSUM_ERROR:
+                  _status = "Error de integridad (SHA-256 no coincide)";
+                  _isDownloading = false;
                   break;
                 case OtaStatus.INTERNAL_ERROR:
-                  _status = "Error interno del sistema";
+                case OtaStatus.DOWNLOAD_ERROR:
+                  _status =
+                      "Error al instalar (${event.value ?? event.status.name})";
+                  _isDownloading = false;
                   break;
                 default:
                   _status = "Instalación en progreso";
@@ -86,54 +86,32 @@ class _DialogoActualizacionState extends State<DialogoActualizacion> {
             });
           },
           onError: (e) {
+            if (!mounted) return;
             setState(() {
               _status = "Error instalando APK: $e";
+              _isDownloading = false;
             });
           },
         );
       } else {
-        _updateService.downloadAndInstall(widget.versionData['url_apk']).listen(
-          (OtaEvent event) {
-            setState(() {
-              switch (event.status) {
-                case OtaStatus.DOWNLOADING:
-                  _status = "Descargando actualización...";
-                  _progress = double.tryParse(event.value!) ?? 0;
-                  break;
-                case OtaStatus.INSTALLING:
-                  _status = "Iniciando instalador...";
-                  break;
-                case OtaStatus.ALREADY_RUNNING_ERROR:
-                  _status = "Ya hay una descarga en curso";
-                  break;
-                case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-                  _status = "Permiso denegado para instalar";
-                  break;
-                case OtaStatus.INTERNAL_ERROR:
-                  _status = "Error interno del sistema";
-                  break;
-                default:
-                  _status = "Error desconocido";
-              }
-            });
-          },
-          onError: (e) {
-            setState(() {
-              _status = "Error en la descarga: $e";
-            });
-          },
-        );
+        setState(() {
+          _isDownloading = false;
+          _status = 'Actualización bloqueada: requiere verificación SHA-256 y origen permitido.';
+        });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _status = "Error al iniciar: $e";
+        _isDownloading = false;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isObligatory = widget.versionData['es_obligatoria'] ?? false;
+    final isObligatory =
+        widget.versionData['es_critica'] ?? widget.versionData['es_obligatoria'] ?? false;
     final hasErrors = !_validation.isValid;
 
     return PopScope(
@@ -144,7 +122,7 @@ class _DialogoActualizacionState extends State<DialogoActualizacion> {
           children: [
             Icon(Icons.system_update, color: Colors.blueAccent),
             SizedBox(width: 10),
-            Expanded(child: Text("Nueva mejora para BiPenc")),
+            Expanded(child: Text("Nueva actualización")),
           ],
         ),
         content: Column(
@@ -156,7 +134,9 @@ class _DialogoActualizacionState extends State<DialogoActualizacion> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
-            Text(widget.versionData['cambios'] ?? "Mejoras de rendimiento y corrección de errores."),
+            Text(widget.versionData['changelog'] ??
+                widget.versionData['cambios'] ??
+                "Mejoras de rendimiento y corrección de errores."),
             if (hasErrors) ...[
               const SizedBox(height: 10),
               Text(
@@ -199,7 +179,7 @@ class _DialogoActualizacionState extends State<DialogoActualizacion> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: const Text("ACTUALIZAR AHORA"),
+                  child: const Text("Instalar"),
                 ),
               ],
       ),

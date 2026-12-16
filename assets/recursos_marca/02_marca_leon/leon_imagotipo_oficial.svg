@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 250" width="800px" height="250px">
+  <!-- Background Box -->
+  <rect width="800" height="250" rx="20" fill="#142C4A"/>
+  <!-- Shield and Golden Lion Symbol -->
+  <g transform="translate(40, 25) scale(0.18)">
+    <path d="M 410.72 291.025 C 413.62 290.413 790.875 290.099 797.555 290.304 C 800.855 294.149 876.805 311.611 878.455 311.304 C 884.615 313.004 938.365 363.451 940.255 364.304 C 949.395 372.635 1037.46 562.959 1038.46 560.304 C 1044.3 575.062 1040.71 583.946 1037.86 594.304 C 1036.9 598.421 965.93 900.865 960.96 906.305 C 959 906.245 608.125 1165.35 601.675 1170.16 C 598.775 1168.81 239.1 902.815 237.25 906.305 C 236.5 899.735 162.74 591.005 162.15 594.304 C 159.33 576.782 160.18 570.202 165.65 560.304 C 166.8 556.73 252.12 372.049 259.25 364.304 C 263.34 363.579 317.51 312.971 324.16 310.304 C 324.78 311.297 409.42 291.411 410.75 290.304 L 410.72 291.025 Z" fill="#0A0F1A"/>
+    <circle cx="601" cy="620" r="280" fill="#BD9849"/>
+  </g>
+  <!-- Textual Brand Logo -->
+  <text x="240" y="130" font-family="'Cinzel', serif" font-size="64" font-weight="800" fill="#F5D77F" letter-spacing="4">COMERCIAL LEÓN</text>
+  <text x="245" y="170" font-family="'Plus Jakarta Sans', sans-serif" font-size="18" font-weight="600" fill="#D0AC59" letter-spacing="6">VENTA AL POR MAYOR Y MENOR</text>
+</svg>

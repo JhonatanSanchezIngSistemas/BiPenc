@@ -364,18 +364,15 @@ class PantallaPanelConfiguracion extends StatelessWidget {
   }
 
   Widget _buildProfileCard(BuildContext context) {
-    return FutureBuilder(
-      future: ServicioSesion().obtenerPerfil(forceRefresh: true),
-      builder: (context, snapshot) {
-        final perfil = snapshot.data;
-        final nombre = perfil?.nombreCompleto.trim().isNotEmpty == true
-            ? perfil!.nombreCompleto
-            : 'Usuario';
-        final alias = perfil?.alias.trim().isNotEmpty == true
-            ? perfil!.alias
-            : 'SIN ALIAS';
-        final rol = perfil?.rol ?? 'VENTAS';
-        return Card(
+    final perfil = ServicioSesion().perfil;
+    final nombre = perfil?.nombreCompleto.trim().isNotEmpty == true
+        ? perfil!.nombreCompleto
+        : 'Usuario';
+    final alias = perfil?.alias.trim().isNotEmpty == true
+        ? perfil!.alias
+        : 'SIN ALIAS';
+    final rol = perfil?.rol ?? 'VENTAS';
+    return Card(
           color: Colors.grey.shade900,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -398,7 +395,5 @@ class PantallaPanelConfiguracion extends StatelessWidget {
             onTap: () => context.push('/settings/profile'),
           ),
         );
-      },
-    );
   }
 }

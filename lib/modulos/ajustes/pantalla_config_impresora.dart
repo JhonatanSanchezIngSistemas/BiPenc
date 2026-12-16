@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:bipenc/servicios/servicio_impresion.dart';
 import 'package:bipenc/servicios/cola_impresion.dart';
+import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/datos/modelos/presentacion.dart';
 
@@ -38,14 +39,15 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
 
   Future<void> _loadSavedPrinter() async {
     final prefs = await SharedPreferences.getInstance();
+    final def = ConfiguracionNegocio.defaultConfig();
     setState(() {
       _savedMac = prefs.getString('printer_mac');
-      _nombreCtrl.text = prefs.getString('biz_nombre') ?? 'Librería BiPenc';
-      _rucCtrl.text = prefs.getString('biz_ruc') ?? '00000000000';
-      _dirCtrl.text = prefs.getString('biz_dir') ?? 'Ciudad Principal';
+      _nombreCtrl.text = prefs.getString('biz_nombre') ?? def.nombre;
+      _rucCtrl.text = prefs.getString('biz_ruc') ?? def.ruc;
+      _dirCtrl.text = prefs.getString('biz_dir') ?? def.direccion;
       _telCtrl.text =
-          prefs.getString('thermal_tel') ?? prefs.getString('biz_tel') ?? '';
-      _serieCtrl.text = prefs.getString('biz_serie') ?? 'B001';
+          prefs.getString('thermal_tel') ?? prefs.getString('biz_tel') ?? def.telefono;
+      _serieCtrl.text = prefs.getString('biz_serie') ?? def.serie;
       _selectedCodePage =
           prefs.getString('thermal_code_page')?.toUpperCase() ?? 'CP1252';
       _selectedPaperSize =
@@ -73,7 +75,7 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('✅ Cabecera guardada'), backgroundColor: Colors.teal),
+            content: Text('Cabecera guardada'), backgroundColor: Colors.teal),
       );
     }
   }
@@ -110,7 +112,7 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-                '⚠️ Permisos de Bluetooth denegados. Actívalos en Ajustes.'),
+                'Permisos de Bluetooth denegados. Activalos en Ajustes.'),
             backgroundColor: Colors.redAccent,
           ),
         );
@@ -119,22 +121,27 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
       return;
     }
 
-    // Verificar si el BT está encendido físicamente
-    final btEnabled = await PrintBluetoothThermal.bluetoothEnabled;
+    // Verificar si el BT está encendido físicamente y pedir activarlo si no
+    var btEnabled = await PrintBluetoothThermal.bluetoothEnabled;
     if (!btEnabled) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Por favor, activa el Bluetooth')),
-        );
+      btEnabled = await ServicioImpresion().solicitarActivarBluetooth(
+        abrirAjustesSiBloqueado: true,
+      );
+      if (!btEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Activa el Bluetooth para detectar la impresora')),
+          );
+        }
+        setState(() => _scanning = false);
+        return;
       }
-      setState(() => _scanning = false);
-      return;
     }
 
     final results = await PrintBluetoothThermal.pairedBluetooths;
     final filtered = results.where(_isLikelyPrinter).toList();
     setState(() {
-      _devices = filtered;
+      _devices = filtered.isNotEmpty ? filtered : results;
       _scanning = false;
     });
   }
@@ -145,6 +152,11 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
       'printer',
       'print',
       'thermal',
+      'e802',
+      '80mm',
+      'xprinter',
+      'rpp',
+      'mtp',
       'pt-',
       'pt210',
       'pos',
@@ -274,12 +286,26 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
               style: TextStyle(color: Colors.white38)),
           const SizedBox(height: 8),
           const Text(
-              'Solo se listan dispositivos tipo impresora.\nVincula tu PT-210 desde Bluetooth del teléfono.',
+              'En Android vincula primero "BlueTooth Printer" (PIN: 1234)\nen Ajustes Bluetooth. Desconecta la PC si está en uso.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white24, fontSize: 12)),
-          const SizedBox(height: 24),
-          ElevatedButton(
-              onPressed: _scanDevices, child: const Text('Buscar de nuevo')),
+              style: TextStyle(color: Colors.white54, fontSize: 12)),
+          const SizedBox(height: 18),
+          ElevatedButton.icon(
+            onPressed: _scanDevices,
+            icon: const Icon(Icons.bluetooth_connected),
+            label: const Text('Activar Bluetooth y buscar'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => _selectPrinter(
+              BluetoothInfo(
+                name: 'BlueTooth Printer (E802B)',
+                macAdress: '04:7F:0E:4D:18:0F',
+              ),
+            ),
+            icon: const Icon(Icons.print_rounded),
+            label: const Text('Conectar E802B (04:7F:0E:4D:18:0F)'),
+          ),
         ],
       ),
     );

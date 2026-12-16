@@ -17,6 +17,8 @@ class PanelCobro extends StatefulWidget {
 class _PanelCobroState extends State<PanelCobro> {
   final _montoCtrl = TextEditingController();
   final _docCtrl = TextEditingController();
+  final _nombreCtrl = TextEditingController();
+  TipoComprobante _tipoComprobante = TipoComprobante.notaVenta;
   String? _nombreCliente;
   bool _isProcessing = false;
   String? _dniApiStatus;
@@ -41,6 +43,7 @@ class _PanelCobroState extends State<PanelCobro> {
   void dispose() {
     _montoCtrl.dispose();
     _docCtrl.dispose();
+    _nombreCtrl.dispose();
     super.dispose();
   }
 
@@ -54,6 +57,10 @@ class _PanelCobroState extends State<PanelCobro> {
     if (!mounted) return;
     if (cliente != null) {
       _nombreCliente = cliente.nombre;
+      if (!cliente.nombre.contains('(Sin Conexión)') ||
+          _nombreCtrl.text.trim().isEmpty) {
+        _nombreCtrl.text = cliente.nombre;
+      }
       _dniApiStatus = 'OK';
     } else {
       _dniApiStatus = 'Error';
@@ -83,24 +90,51 @@ class _PanelCobroState extends State<PanelCobro> {
 
     try {
       final docLimpio = _sanitizeDocumento(_docCtrl.text);
-      if (docLimpio.isNotEmpty &&
-          docLimpio.length != 8 &&
-          docLimpio.length != 11) {
+
+      if (_tipoComprobante == TipoComprobante.factura && docLimpio.length != 11) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Documento inválido: usa 8 dígitos (DNI) o 11 (RUC)'),
+            content: Text('Para Factura Electrónica se requiere RUC de 11 dígitos'),
             backgroundColor: Colors.orange,
           ),
         );
         setState(() => _isProcessing = false);
         return;
       }
+
+      if (_tipoComprobante == TipoComprobante.boleta &&
+          widget.pos.totalCobrar > 700.0 &&
+          docLimpio.length != 8) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Por norma SUNAT, ventas > S/ 700 requieren DNI obligatorio'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        setState(() => _isProcessing = false);
+        return;
+      }
+
+      final nombreManual = _nombreCtrl.text.trim();
+      final nombreFinal = nombreManual.isNotEmpty ? nombreManual : _nombreCliente;
+      if ((_tipoComprobante == TipoComprobante.factura ||
+              (_tipoComprobante == TipoComprobante.boleta &&
+                  widget.pos.totalCobrar > 700.0)) &&
+          (nombreFinal == null || nombreFinal.trim().isEmpty)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ingresa el Nombre o Razón Social del cliente'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        setState(() => _isProcessing = false);
+        return;
+      }
+
       final venta = await widget.pos.procesarVenta(
-        tipo: docLimpio.length == 11
-            ? TipoComprobante.factura
-            : TipoComprobante.boleta,
+        tipo: _tipoComprobante,
         docCliente: docLimpio.isNotEmpty ? docLimpio : null,
-        nombreCliente: _nombreCliente,
+        nombreCliente: nombreFinal,
       );
 
       if (venta == null) {
@@ -108,11 +142,14 @@ class _PanelCobroState extends State<PanelCobro> {
         return;
       }
 
-      // Si la venta está vinculada a un pedido, marcarlo como completado
+      // Si la venta está vinculada a un pedido, marcarlo como entregado y enlazar correlativo
       final pedidoId = widget.pos.orderListId;
       if (pedidoId != null) {
-        unawaited(ServicioPedidos()
-            .completarConVenta(orderId: pedidoId, correlativoComprobante: venta.id));
+        unawaited(ServicioPedidos().completarConVenta(
+          orderId: pedidoId,
+          correlativoComprobante: venta.correlativo ?? venta.id,
+          estadoFallback: 'ENTREGADO',
+        ));
       }
 
       if (mounted) {
@@ -139,7 +176,7 @@ class _PanelCobroState extends State<PanelCobro> {
     // La validación de monto suficiente sigue ocurriendo en pos.canCheckout dentro de _cobrar.
     final puedeCobrar = pos.metodoPago != MetodoPago.efectivo
         ? true
-        : (_montoEditado && _vueltoConfirmado);
+        : (pos.vuelto <= 0.009 || (_montoEditado && _vueltoConfirmado));
 
     return Container(
       padding: EdgeInsets.only(
@@ -203,14 +240,47 @@ class _PanelCobroState extends State<PanelCobro> {
               onMetodoChange: (m) {
                 pos.setMetodoPago(m);
                 setState(() {
-                  _vueltoConfirmado = m != MetodoPago.efectivo;
+                  _vueltoConfirmado = m == MetodoPago.tarjeta;
                   _montoEditado = m != MetodoPago.efectivo;
                 });
               },
               onConfirmVuelto: () => setState(() => _vueltoConfirmado = true),
             ),
+            const SizedBox(height: 12),
 
-            // DNI/RUC (opcional)
+            // Selector Tipo de Comprobante (Estándar Perú)
+            SegmentedButton<TipoComprobante>(
+              segments: const [
+                ButtonSegment(
+                  value: TipoComprobante.notaVenta,
+                  label: Text('Nota Venta', style: TextStyle(fontSize: 11)),
+                  icon: Icon(Icons.receipt_outlined, size: 15),
+                ),
+                ButtonSegment(
+                  value: TipoComprobante.boleta,
+                  label: Text('Boleta', style: TextStyle(fontSize: 11)),
+                  icon: Icon(Icons.description_outlined, size: 15),
+                ),
+                ButtonSegment(
+                  value: TipoComprobante.factura,
+                  label: Text('Factura', style: TextStyle(fontSize: 11)),
+                  icon: Icon(Icons.business_outlined, size: 15),
+                ),
+              ],
+              selected: {_tipoComprobante},
+              onSelectionChanged: (newSelection) {
+                setState(() => _tipoComprobante = newSelection.first);
+              },
+              style: SegmentedButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.05),
+                selectedBackgroundColor: Colors.teal.withValues(alpha: 0.8),
+                selectedForegroundColor: Colors.white,
+                foregroundColor: Colors.white70,
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // DNI/RUC (opcional o según tipo)
             Row(
               children: [
                 Expanded(
@@ -298,6 +368,20 @@ class _PanelCobroState extends State<PanelCobro> {
                       ),
               ],
             ),
+            if (_tipoComprobante != TipoComprobante.notaVenta) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _nombreCtrl,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'Nombre o Razón Social (editable si estás offline)',
+                  labelStyle: TextStyle(color: Colors.white54, fontSize: 12),
+                  prefixIcon: Icon(Icons.person_outline, color: Colors.teal),
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (v) => _nombreCliente = v.trim().isEmpty ? null : v.trim(),
+              ),
+            ],
             if (_nombreCliente != null)
               Container(
                 width: double.infinity,

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
@@ -17,10 +18,13 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   final _nombreCtrl = TextEditingController();
   final _apellidoCtrl = TextEditingController();
   final _aliasCtrl = TextEditingController();
+  final _telefonoCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _avatarCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _pass2Ctrl = TextEditingController();
+  DateTime? _fechaNacimiento;
+  bool _esOnboarding = false;
 
   bool _loading = true;
   bool _savingProfile = false;
@@ -39,21 +43,63 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     setState(() => _loading = true);
     final perfil = await ServicioSesion().obtenerPerfil(forceRefresh: true);
     if (!mounted) return;
-    _nombreCtrl.text = perfil?.nombre ?? '';
-    _apellidoCtrl.text = perfil?.apellido ?? '';
-    _aliasCtrl.text = perfil?.alias ?? '';
+    final rawAlias = (perfil?.alias ?? '').trim();
+    _esOnboarding = rawAlias.isEmpty ||
+        rawAlias.toUpperCase() == 'INVITADO' ||
+        !(perfil?.perfilCompletado ?? false);
+    _nombreCtrl.text =
+        (perfil?.nombre == 'Usuario') ? '' : (perfil?.nombre ?? '');
+    _apellidoCtrl.text =
+        (perfil?.apellido == 'BiPenc') ? '' : (perfil?.apellido ?? '');
+    _aliasCtrl.text =
+        rawAlias.toUpperCase() == 'INVITADO' ? '' : rawAlias;
+    _telefonoCtrl.text = perfil?.telefono ?? '';
+    _avatarCtrl.text = perfil?.avatarUrl ?? '';
+    _fechaNacimiento = perfil?.fechaNacimiento;
     _emailCtrl.text = _email;
     setState(() => _loading = false);
   }
 
+  Future<void> _seleccionarFechaNacimiento() async {
+    final ahora = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _fechaNacimiento ?? DateTime(ahora.year - 25, 1, 1),
+      firstDate: DateTime(1930),
+      lastDate: DateTime(ahora.year - 14, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() => _fechaNacimiento = picked);
+    }
+  }
+
+  String _formatFecha(DateTime? d) {
+    if (d == null) return 'Seleccionar fecha de nacimiento *';
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    return '$dd/$mm/${d.year}';
+  }
+
   Future<void> _guardarPerfil() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_fechaNacimiento == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecciona tu fecha de nacimiento para continuar'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
     setState(() => _savingProfile = true);
     final ok = await ServicioBackend.actualizarPerfil(
       nombre: _nombreCtrl.text,
       apellido: _apellidoCtrl.text,
       alias: _aliasCtrl.text,
       avatarUrl: _avatarCtrl.text,
+      fechaNacimiento: _fechaNacimiento,
+      telefono: _telefonoCtrl.text,
+      perfilCompletado: true,
     );
     await ServicioSesion().obtenerPerfil(forceRefresh: true);
     if (!mounted) return;
@@ -65,6 +111,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         backgroundColor: ok ? Colors.green : Colors.redAccent,
       ),
     );
+    if (ok && _esOnboarding) {
+      context.go('/');
+    }
   }
 
   Future<void> _cambiarPassword() async {
@@ -149,6 +198,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     _nombreCtrl.dispose();
     _apellidoCtrl.dispose();
     _aliasCtrl.dispose();
+    _telefonoCtrl.dispose();
     _emailCtrl.dispose();
     _avatarCtrl.dispose();
     _passCtrl.dispose();
@@ -236,20 +286,58 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                       TextFormField(
                         controller: _apellidoCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'Apellido',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _aliasCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Alias (aparece en boletas)',
+                          labelText: 'Apellido *',
                           border: OutlineInputBorder(),
                         ),
                         validator: (v) => (v == null || v.trim().isEmpty)
                             ? 'Requerido'
                             : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _aliasCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Alias (aparece en boletas) *',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) {
+                          final val = (v ?? '').trim();
+                          if (val.isEmpty || val.toUpperCase() == 'INVITADO') {
+                            return 'Ingresa un alias personal válido';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _telefonoCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Teléfono / Celular *',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || v.trim().length < 7)
+                            ? 'Ingresa un teléfono válido'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: _seleccionarFechaNacimiento,
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            labelText: 'Fecha de nacimiento *',
+                            border: OutlineInputBorder(),
+                            suffixIcon: Icon(Icons.calendar_today),
+                          ),
+                          child: Text(
+                            _formatFecha(_fechaNacimiento),
+                            style: TextStyle(
+                              color: _fechaNacimiento == null
+                                  ? Colors.white54
+                                  : Colors.white,
+                            ),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(

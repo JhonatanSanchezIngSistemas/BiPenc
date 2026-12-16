@@ -50,6 +50,20 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
     return filtered;
   }
 
+  Future<void> _depurarExpirados() async {
+    final cant = await _service.limpiarPedidosExpirados();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(cant > 0
+            ? '$cant pedido(s) web expirado(s) cancelados automáticamente'
+            : 'No hay pedidos web expirados pendientes'),
+        backgroundColor: Colors.teal.shade800,
+      ),
+    );
+    _refrescar();
+  }
+
   void _mostrarCrearPedido() {
     showModalBottomSheet(
       context: context,
@@ -95,6 +109,18 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
         backgroundColor: Colors.grey.shade900,
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.timer_off_outlined),
+            tooltip: 'Depurar pedidos web expirados (>2h)',
+            onPressed: _depurarExpirados,
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refrescar pedidos',
+            onPressed: _refrescar,
+          ),
+        ],
       ),
       body: FutureBuilder<List<Pedido>>(
         future: _futureOrders,

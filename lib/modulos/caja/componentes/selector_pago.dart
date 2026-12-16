@@ -109,12 +109,17 @@ class SelectorPago extends StatelessWidget {
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal,
+                    backgroundColor:
+                        vueltoConfirmado ? Colors.green : Colors.teal,
                     foregroundColor: Colors.black,
                     minimumSize: const Size(180, 44)),
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Confirmar pago visual'),
+                onPressed: onConfirmVuelto,
+                icon: Icon(vueltoConfirmado
+                    ? Icons.verified
+                    : Icons.check_circle_outline),
+                label: Text(vueltoConfirmado
+                    ? 'Pago visual verificado'
+                    : 'Confirmar pago visual'),
               ),
               const SizedBox(height: 12),
             ],
@@ -204,26 +209,33 @@ class SelectorPago extends StatelessWidget {
                     fontWeight: FontWeight.w900)),
           ),
           const SizedBox(height: 8),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  vueltoConfirmado ? Colors.greenAccent : Colors.white12,
-              foregroundColor: vueltoConfirmado ? Colors.black : Colors.white,
+          if (pos.vuelto > 0.009) ...[
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor:
+                    vueltoConfirmado ? Colors.greenAccent : Colors.white12,
+                foregroundColor: vueltoConfirmado ? Colors.black : Colors.white,
+              ),
+              onPressed: onConfirmVuelto,
+              icon: const Icon(Icons.handshake_outlined),
+              label: Text(
+                  vueltoConfirmado
+                      ? 'Vuelto entregado'
+                      : 'Confirmar entrega de vuelto',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
-            onPressed: onConfirmVuelto,
-            icon: const Icon(Icons.handshake_outlined),
-            label: Text(
-                vueltoConfirmado
-                    ? 'Vuelto entregado'
-                    : 'Confirmar entrega de vuelto',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-          ),
-          if (requiereConfirmacionVuelto && !montoEditado)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text('Ingresa el monto recibido para habilitar el cobro',
-                  style: TextStyle(color: Colors.orange, fontSize: 12)),
+          ] else ...[
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.check_circle_outline,
+                    size: 16, color: Colors.greenAccent),
+                SizedBox(width: 6),
+                Text('Pago exacto — sin vuelto',
+                    style: TextStyle(color: Colors.greenAccent, fontSize: 12)),
+              ],
             ),
+          ],
         ],
       ),
     );

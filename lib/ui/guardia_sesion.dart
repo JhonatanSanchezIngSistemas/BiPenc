@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../servicios/gestor_sesion.dart';
+import '../servicios/servicio_seguridad.dart';
+import 'diseno/tokens.dart';
+import 'diseno/componentes_base.dart';
 
 /// Constitución BiPenc — Artículo 1
 /// Widget que envuelve la app y muestra una pantalla de bloqueo 
@@ -51,20 +54,25 @@ class _PantallaBloqueoState extends State<_PantallaBloqueo> {
     setState(() => _unlocking = true);
     final ok = await widget.session.desbloquear();
     if (!ok && mounted) {
-      // Si la huella falló o se canceló, mostramos el campo de PIN alternativo automáticamente
       setState(() => _showPinField = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Autenticación biométrica cancelada o fallida. Puedes usar tu PIN.')),
+        const SnackBar(
+          content: Text('Autenticación biométrica no completada. Ingresa tu PIN.'),
+          backgroundColor: TokensColor.advertencia,
+        ),
       );
     }
     if (mounted) setState(() => _unlocking = false);
   }
 
   Future<void> _onUnlockWithPin() async {
-    final pin = _pinCtrl.text;
+    final pin = _pinCtrl.text.trim();
     if (pin.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, ingresa tu PIN')),
+        const SnackBar(
+          content: Text('Por favor, ingresa tu PIN'),
+          backgroundColor: TokensColor.advertencia,
+        ),
       );
       return;
     }
@@ -72,7 +80,10 @@ class _PantallaBloqueoState extends State<_PantallaBloqueo> {
     final ok = await widget.session.desbloquearConPin(pin);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PIN incorrecto'), backgroundColor: Colors.redAccent),
+        const SnackBar(
+          content: Text('PIN incorrecto o no cumple mínimo de 4 dígitos'),
+          backgroundColor: TokensColor.error,
+        ),
       );
     }
     if (mounted) setState(() => _unlocking = false);
@@ -86,90 +97,128 @@ class _PantallaBloqueoState extends State<_PantallaBloqueo> {
 
   @override
   Widget build(BuildContext context) {
+    final esSetup = ServicioSeguridad().requiereConfiguracionInicial;
+
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: TokensColor.fondo,
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.lock_outline, size: 80, color: Colors.teal),
-              const SizedBox(height: 24),
-              const Text(
-                'BiPenc Protegido',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Bloqueado por inactividad',
-                style: TextStyle(color: Colors.white54),
-              ),
-              const SizedBox(height: 32),
-              if (widget.session.biometricoDisponible) ...[
-                SizedBox(
-                  width: 200,
-                  height: 50,
-                  child: FilledButton.icon(
-                    onPressed: _unlocking ? null : _onUnlockPressed,
-                    icon: const Icon(Icons.fingerprint),
-                    label: Text(_unlocking ? 'VERIFICANDO...' : 'USAR HUELLA'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.teal,
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.symmetric(horizontal: TokensEspacio.lg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: TarjetaBiPenc(
+              padding: const EdgeInsets.all(TokensEspacio.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: TokensColor.primario.withAlpha(25),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: TokensColor.primario.withAlpha(80),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.lock_rounded,
+                      size: TokensIcono.lg,
+                      color: TokensColor.primario,
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                if (!_showPinField)
-                  TextButton(
-                    onPressed: () => setState(() => _showPinField = true),
-                    child: const Text('Ingresar con PIN / Clave', style: TextStyle(color: Colors.grey)),
+                  const SizedBox(height: TokensEspacio.md),
+                  Text(
+                    esSetup ? 'Configuración de PIN' : 'BiPenc Protegido',
+                    style: TokensTipografia.titulo,
+                    textAlign: TextAlign.center,
                   ),
-              ],
-              if (!widget.session.biometricoDisponible || _showPinField) ...[
-                Container(
-                  constraints: const BoxConstraints(maxWidth: 250),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: _pinCtrl,
-                        obscureText: true,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        style: const TextStyle(color: Colors.white, fontSize: 18),
-                        textAlign: TextAlign.center,
-                        decoration: InputDecoration(
-                          hintText: 'PIN / Contraseña',
-                          hintStyle: const TextStyle(color: Colors.grey),
-                          counterText: '',
-                          enabledBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: Colors.grey.shade700),
-                          ),
-                          focusedBorder: const UnderlineInputBorder(
-                            borderSide: BorderSide(color: Colors.teal),
+                  const SizedBox(height: TokensEspacio.xs),
+                  Text(
+                    esSetup
+                        ? 'Crea un PIN de acceso (4-6 dígitos) para la terminal'
+                        : 'Sesión bloqueada por inactividad',
+                    style: TokensTipografia.cuerpoSecundario,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: TokensEspacio.lg),
+                  if (widget.session.biometricoDisponible) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: BotonBiPenc(
+                        texto: _unlocking ? 'VERIFICANDO...' : 'USAR HUELLA',
+                        icono: Icons.fingerprint_rounded,
+                        onPressed: _unlocking ? null : _onUnlockPressed,
+                      ),
+                    ),
+                    const SizedBox(height: TokensEspacio.sm),
+                    if (!_showPinField)
+                      TextButton(
+                        onPressed: () => setState(() => _showPinField = true),
+                        child: Text(
+                          'Ingresar con PIN',
+                          style: TokensTipografia.cuerpoSecundario.copyWith(
+                            color: TokensColor.primario,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      FilledButton(
+                  ],
+                  if (!widget.session.biometricoDisponible || _showPinField || esSetup) ...[
+                    TextField(
+                      controller: _pinCtrl,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      style: TokensTipografia.titulo.copyWith(
+                        letterSpacing: 8,
+                      ),
+                      textAlign: TextAlign.center,
+                      decoration: InputDecoration(
+                        hintText: '••••••',
+                        hintStyle: TextStyle(
+                          color: TokensColor.textoMuted.withAlpha(120),
+                          letterSpacing: 8,
+                        ),
+                        counterText: '',
+                        filled: true,
+                        fillColor: TokensColor.superficieElevada,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: TokensEspacio.md,
+                          horizontal: TokensEspacio.md,
+                        ),
+                        border: const OutlineInputBorder(
+                          borderRadius: TokensRadio.md,
+                          borderSide: BorderSide(color: TokensColor.borde),
+                        ),
+                        enabledBorder: const OutlineInputBorder(
+                          borderRadius: TokensRadio.md,
+                          borderSide: BorderSide(color: TokensColor.borde),
+                        ),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: TokensRadio.md,
+                          borderSide: BorderSide(
+                            color: TokensColor.primario,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                      onSubmitted: (_) => _onUnlockWithPin(),
+                    ),
+                    const SizedBox(height: TokensEspacio.md),
+                    SizedBox(
+                      width: double.infinity,
+                      child: BotonBiPenc(
+                        texto: esSetup ? 'GUARDAR Y ENTRAR' : 'DESBLOQUEAR',
+                        icono: Icons.arrow_forward_rounded,
+                        cargando: _unlocking,
                         onPressed: _unlocking ? null : _onUnlockWithPin,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.teal,
-                          foregroundColor: Colors.black,
-                        ),
-                        child: const Text('DESBLOQUEAR'),
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

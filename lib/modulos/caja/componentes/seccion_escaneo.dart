@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
+import 'package:bipenc/ui/comun/imagen_robusta.dart';
 
 /// REFACTOR: Sección aislada de búsqueda/escaneo para el POS.
 class SeccionEscaneo extends StatelessWidget {
@@ -69,10 +70,10 @@ class SeccionEscaneo extends StatelessWidget {
         ),
         if (resultados.isNotEmpty)
           Container(
-            constraints: const BoxConstraints(maxHeight: 200),
+            constraints: const BoxConstraints(maxHeight: 220),
             margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
             decoration: BoxDecoration(
-              color: Colors.grey.shade900,
+              color: const Color(0xFF151922),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: Colors.white12),
             ),
@@ -85,25 +86,52 @@ class SeccionEscaneo extends StatelessWidget {
                 final p = resultados[i];
                 return ListTile(
                   dense: true,
-                  title: Text(p.nombre,
-                      style:
-                          const TextStyle(color: Colors.white, fontSize: 13)),
-                  subtitle: Text('${p.marca} • ${p.categoria}',
-                      style: const TextStyle(
-                          color: Colors.white54, fontSize: 11)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  leading: ImagenRobusta(
+                    imagePath: p.imagenPath,
+                    width: 44,
+                    height: 44,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  title: Text(
+                    p.nombre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    '${p.marca} • ${p.categoria}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
                   trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text('S/.${p.precioBase.toStringAsFixed(2)}',
+                      Text(
+                        p.precioBase <= 0
+                            ? 'Sin precio'
+                            : 'S/.${p.precioBase.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          color: p.precioBase <= 0
+                              ? Colors.amberAccent
+                              : Colors.tealAccent,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      if (p.precioMayorista < p.precioBase &&
+                          p.precioMayorista > 0)
+                        Text(
+                          'May: S/.${p.precioMayorista.toStringAsFixed(2)}',
                           style: const TextStyle(
-                              color: Colors.teal,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13)),
-                      if (p.precioMayorista < p.precioBase)
-                        Text('May: S/.${p.precioMayorista.toStringAsFixed(2)}',
-                            style:
-                                const TextStyle(color: Colors.amber, fontSize: 10)),
+                              color: Colors.amber, fontSize: 10),
+                        ),
                     ],
                   ),
                   onTap: () => onTapProducto(p),

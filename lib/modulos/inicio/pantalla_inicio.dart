@@ -45,9 +45,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFF0D111B),
-              Color(0xFF132033),
-              Color(0xFF0F0F1A),
+              Color(0xFF101216),
+              Color(0xFF151820),
+              Color(0xFF101216),
             ],
           ),
         ),
@@ -73,54 +73,28 @@ class _PantallaInicioState extends State<PantallaInicio> {
                           pendientesSync: 0,
                           pendientesPrint: 0,
                         );
-                    return Column(
+                    return Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _TarjetaMetrica(
-                                title: 'Ventas de hoy',
-                                value: '${s.ventasHoy}',
-                                color: Colors.tealAccent,
-                                icon: Icons.receipt_long,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _TarjetaMetrica(
-                                title: 'Total hoy',
-                                value: 'S/.${s.totalHoy.toStringAsFixed(2)}',
-                                color: Colors.greenAccent,
-                                icon: Icons.attach_money,
-                              ),
-                            ),
-                          ],
+                        Expanded(
+                          child: _TarjetaMetrica(
+                            title: 'Pendiente sync',
+                            value: '${s.pendientesSync}',
+                            color: s.pendientesSync > 0
+                                ? const Color(0xFFF59E0B)
+                                : const Color(0xFF3B82F6),
+                            icon: Icons.sync_outlined,
+                          ),
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _TarjetaMetrica(
-                                title: 'Pendiente sync',
-                                value: '${s.pendientesSync}',
-                                color: s.pendientesSync > 0
-                                    ? Colors.orangeAccent
-                                    : Colors.blueAccent,
-                                icon: Icons.sync_problem,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _TarjetaMetrica(
-                                title: 'Cola impresión',
-                                value: '${s.pendientesPrint}',
-                                color: s.pendientesPrint > 0
-                                    ? Colors.amber
-                                    : Colors.purpleAccent,
-                                icon: Icons.print,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _TarjetaMetrica(
+                            title: 'Cola impresión',
+                            value: '${s.pendientesPrint}',
+                            color: s.pendientesPrint > 0
+                                ? const Color(0xFFF59E0B)
+                                : const Color(0xFF10B981),
+                            icon: Icons.print_outlined,
+                          ),
                         ),
                       ],
                     );

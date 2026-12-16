@@ -12,7 +12,10 @@ import '../../servicios/servicio_db_local.dart';
 import '../../servicios/servicio_pdf.dart';
 import '../../servicios/servicio_impresion.dart';
 import '../../servicios/servicio_backend.dart';
+import '../../servicios/servicio_sesion.dart';
+import '../../servicios/sunat/servicio_sunat.dart';
 import '../../utilidades/fiscal.dart';
+import '../../utilidades/registro_app.dart';
 
 class PantallaBoletas extends StatefulWidget {
   const PantallaBoletas({super.key});
@@ -24,6 +27,7 @@ class PantallaBoletas extends StatefulWidget {
 class _PantallaBoletasState extends State<PantallaBoletas> {
   final TextEditingController _search = TextEditingController();
   List<Map<String, dynamic>> _ventas = [];
+  Map<String, Map<String, dynamic>> _sunatEstadoPorCorr = {};
   bool _loading = true;
   _BoletaFilter _filter = _BoletaFilter.todas;
 
@@ -39,9 +43,15 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       query ?? _search.text,
       limit: 120,
     );
+    final corrs = rows
+        .map((r) => (r['correlativo'] ?? '').toString().trim())
+        .where((c) => c.toUpperCase().startsWith('F') || c.toUpperCase().startsWith('B'))
+        .toList();
+    final sunatMap = await ServicioSunat().obtenerEstadosSunatPorCorrelativos(corrs);
     if (!mounted) return;
     setState(() {
       _ventas = rows;
+      _sunatEstadoPorCorr = sunatMap;
       _loading = false;
     });
   }
@@ -88,11 +98,17 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
           if (raw is Map<String, dynamic>) {
             try {
               items.add(ItemCarrito.fromJson(raw));
-            } catch (_) {}
+            } catch (e) {
+              RegistroApp.warn('Item inválido en items_json de boleta: $e',
+                  tag: 'BOLETAS');
+            }
           } else if (raw is Map) {
             try {
               items.add(ItemCarrito.fromJson(Map<String, dynamic>.from(raw)));
-            } catch (_) {}
+            } catch (e) {
+              RegistroApp.warn('Item map inválido en items_json: $e',
+                  tag: 'BOLETAS');
+            }
           }
         }
       }
@@ -109,9 +125,13 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
         : desglose.$2;
 
     final correlativo = row['correlativo']?.toString();
-    final tipo = (correlativo?.contains('F') ?? false)
-        ? TipoComprobante.factura
-        : TipoComprobante.boleta;
+    final corrUpper = (correlativo ?? '').toUpperCase();
+    final tipo = corrUpper.startsWith('NV')
+        ? TipoComprobante.notaVenta
+        : (corrUpper.startsWith('F')
+            ? TipoComprobante.factura
+            : TipoComprobante.boleta);
+    final sunatInfo = correlativo != null ? _sunatEstadoPorCorr[correlativo.trim()] : null;
 
     return Venta(
       id: correlativo?.isNotEmpty == true ? correlativo! : row['id'].toString(),
@@ -138,6 +158,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       dbId: row['id'] as int?,
       despachado: (row['despachado'] ?? 0) == 1,
       synced: (row['sincronizado'] ?? 0) == 1,
+      hashCpb: sunatInfo?['sunat_hash']?.toString(),
     );
   }
 
@@ -178,22 +199,29 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
   }) async {
     final venta = await _mapVenta(row);
     final vendedor = await ServicioImpresion.obtenerAliasVendedor();
+    final corrFinal =
+        venta.correlativo?.isNotEmpty == true ? venta.correlativo! : venta.id;
+    final sunatInfo = _sunatEstadoPorCorr[corrFinal.trim()];
+    final tipoTexto = venta.tipoComprobante == TipoComprobante.notaVenta
+        ? 'NOTA DE VENTA'
+        : (venta.tipoComprobante == TipoComprobante.factura
+            ? 'FACTURA ELECTRÓNICA'
+            : 'BOLETA ELECTRÓNICA');
     final File pdf = await ServicioPdf.generateVentaPdf(
       items: venta.items,
       total: venta.total,
       vendedor: vendedor,
-      correlativo:
-          venta.correlativo?.isNotEmpty == true ? venta.correlativo! : venta.id,
+      correlativo: corrFinal,
       cliente: venta.nombreCliente,
       dniRuc: venta.documentoCliente,
-      tipo: venta.tipoComprobante == TipoComprobante.factura
-          ? 'FACTURA ELECTRÓNICA'
-          : 'BOLETA ELECTRÓNICA',
+      tipo: tipoTexto,
       metodoPago: venta.metodoPago.name,
       montoRecibido: venta.montoRecibido,
       vuelto: venta.vuelto,
       subtotalSinIgv: venta.operacionGravada,
       igvValue: venta.igv,
+      hashCpb: venta.hashCpb,
+      qrData: sunatInfo?['sunat_qr_string']?.toString(),
       pageFormat: pageFormat,
     );
     await ServicioPdf.shareVentaPdf(pdf);
@@ -299,7 +327,56 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     }
   }
 
+  Future<void> _enviarASunat(Map<String, dynamic> row) async {
+    final correlativo = (row['correlativo'] ?? '').toString().trim();
+    if (correlativo.isEmpty) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Enviando $correlativo a SUNAT...')),
+    );
+
+    try {
+      final res = await ServicioSunat().emitirPendientePorCorrelativo(correlativo);
+      if (!mounted) return;
+      final aceptado = res.estadoSunat.toLowerCase() == 'aceptado';
+      setState(() {
+        _sunatEstadoPorCorr[correlativo] = {
+          'correlativo': correlativo,
+          'estado_sunat': res.estadoSunat,
+          'sunat_hash': res.sunatHash,
+          'sunat_qr_string': res.qrString,
+        };
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'SUNAT (${res.estadoSunat.toUpperCase()}): ${res.sunatDescription ?? correlativo}',
+          ),
+          backgroundColor: aceptado ? Colors.green.shade700 : Colors.orange.shade800,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error SUNAT ($correlativo): $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
   Future<void> _anularBoleta(Map<String, dynamic> row) async {
+    if (!ServicioSesion().puedeAnularVentas) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Acceso restringido: No tienes permiso para anular comprobantes.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
     final ventaId = row['id'] as int?;
     if (ventaId == null) return;
     if ((row['anulado'] ?? 0) == 1) {
@@ -492,19 +569,84 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                               final fecha = creadoAt == null
                                   ? '-'
                                   : '${creadoAt.day.toString().padLeft(2, '0')}/${creadoAt.month.toString().padLeft(2, '0')}/${creadoAt.year}';
+                              final corrStr = (v['correlativo'] ?? '').toString().trim();
+                              final corrUpper = corrStr.toUpperCase();
+                              final esComprobanteSunat =
+                                  corrUpper.startsWith('F') || corrUpper.startsWith('B');
+                              final sunatRow = _sunatEstadoPorCorr[corrStr];
+                              final estadoSunat =
+                                  (sunatRow?['estado_sunat'] ?? '').toString().toLowerCase();
+                              final sunatAceptado = esComprobanteSunat && estadoSunat == 'aceptado';
+
+                              final Color cardBg;
+                              final Color borderCol;
+                              final String badgeText;
+                              final Color badgeColor;
+                              if (anulada) {
+                                cardBg = const Color(0xFF261317);
+                                borderCol = Colors.redAccent.withValues(alpha: 0.55);
+                                badgeText = 'ANULADO';
+                                badgeColor = Colors.redAccent;
+                              } else if (!esComprobanteSunat) {
+                                cardBg = const Color(0xFF121B2B);
+                                borderCol = Colors.white12;
+                                badgeText = 'NOTA INTERNA';
+                                badgeColor = Colors.blueGrey;
+                              } else if (sunatAceptado) {
+                                cardBg = const Color(0xFF0E291F);
+                                borderCol = Colors.greenAccent.withValues(alpha: 0.7);
+                                badgeText = 'SUNAT ACEPTADO';
+                                badgeColor = Colors.greenAccent;
+                              } else {
+                                cardBg = const Color(0xFF2B1F0E);
+                                borderCol = Colors.orangeAccent.withValues(alpha: 0.75);
+                                badgeText = 'PENDIENTE SUNAT';
+                                badgeColor = Colors.orangeAccent;
+                              }
+
                               return Card(
                                 margin: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 6),
-                                color: const Color(0xFF121B2B),
+                                color: cardBg,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(color: borderCol, width: 1.2),
+                                ),
                                 child: ListTile(
-                                  title: Text(v['correlativo']?.toString() ??
-                                      'Ticket #${v['id']}'),
+                                  title: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          corrStr.isNotEmpty ? corrStr : 'Ticket #${v['id']}',
+                                          style: const TextStyle(fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: badgeColor.withValues(alpha: 0.16),
+                                          borderRadius: BorderRadius.circular(999),
+                                          border: Border.all(
+                                              color: badgeColor.withValues(alpha: 0.65)),
+                                        ),
+                                        child: Text(
+                                          badgeText,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            color: badgeColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                   subtitle: Text(
                                     'Total: S/. ${total.toStringAsFixed(2)} • $fecha\n'
                                     'Estado: ${anulada ? 'ANULADO' : 'VIGENTE'} • Sync: ${estadoSync ? 'OK' : 'PENDIENTE'}',
                                   ),
                                   trailing: Wrap(
-                                    spacing: 8,
+                                    spacing: 4,
                                     children: [
                                       IconButton(
                                         tooltip: 'Preview',
@@ -526,6 +668,24 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                         onPressed: anulada
                                             ? null
                                             : () => _abrirOpcionesPdf(v),
+                                      ),
+                                      IconButton(
+                                        tooltip: sunatAceptado
+                                            ? 'Aceptado por SUNAT (verificar)'
+                                            : 'Enviar / Reenviar a SUNAT',
+                                        icon: Icon(
+                                          sunatAceptado
+                                              ? Icons.cloud_done_outlined
+                                              : Icons.cloud_upload_outlined,
+                                          color: (!anulada && esComprobanteSunat)
+                                              ? (sunatAceptado
+                                                  ? Colors.greenAccent
+                                                  : Colors.orangeAccent)
+                                              : null,
+                                        ),
+                                        onPressed: (anulada || !esComprobanteSunat)
+                                            ? null
+                                            : () => _enviarASunat(v),
                                       ),
                                       IconButton(
                                         tooltip: 'Anular',

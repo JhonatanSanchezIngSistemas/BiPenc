@@ -7,7 +7,9 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:bipenc/datos/modelos/pedido.dart';
+import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/servicios/servicio_pedidos.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:bipenc/servicios/servicio_impresion.dart';
@@ -15,8 +17,9 @@ import 'package:bipenc/servicios/servicio_procesamiento_imagen.dart';
 import 'package:bipenc/servicios/servicio_foto_pedido.dart';
 import 'package:bipenc/servicios/servicio_ocr.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
-import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
+import 'widgets_detalle_pedido.dart';
+import 'dialogos_finanzas_pedido.dart';
 
 class ModalDetallesPedido extends StatefulWidget {
   final Pedido orden;
@@ -42,154 +45,31 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
   bool _isPrinting = false;
 
   Future<void> _registrarAbono() async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
+    final nuevoPagado = await DialogosFinanzasPedido.mostrarDialogoAbono(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
-        title: const Text('Registrar Abono',
-            style: TextStyle(color: Colors.white)),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(
-            labelText: 'Monto abonado (S/.)',
-            labelStyle: TextStyle(color: Colors.white54),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
+      orden: _orden,
+      service: _service,
     );
-    if (ok != true) return;
-    final monto = double.tryParse(ctrl.text.replaceAll(',', '.'));
-    if (monto == null || monto <= 0) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Monto inválido'), backgroundColor: Colors.red),
-      );
-      return;
+    if (nuevoPagado != null && mounted) {
+      setState(() {
+        _orden = _orden.copyWith(montoAdelantado: nuevoPagado);
+      });
+      widget.onActualizar();
     }
-
-    final nuevoPagado = _orden.montoAdelantado + monto;
-    final okUpdate = await _service.updatePedidoFinancial(
-      order: _orden,
-      nuevoMontoPagado: nuevoPagado,
-    );
-    if (!mounted) return;
-    if (!okUpdate) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('No se pudo guardar abono'),
-            backgroundColor: Colors.red),
-      );
-      return;
-    }
-    setState(() {
-      _orden = _orden.copyWith(montoAdelantado: nuevoPagado);
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _orden.estaCancelado
-              ? 'Lista cancelada totalmente'
-              : 'Abono registrado',
-        ),
-        backgroundColor: Colors.teal,
-      ),
-    );
-    widget.onActualizar();
   }
 
   Future<void> _editarFinanzasYContacto() async {
-    final totalCtrl =
-        TextEditingController(text: _orden.totalLista.toStringAsFixed(2));
-    final telCtrl = TextEditingController(text: _orden.telefonoContacto ?? '');
-    final respCtrl = TextEditingController(text: _orden.responsable ?? '');
-    final ok = await showDialog<bool>(
+    final updated = await DialogosFinanzasPedido.mostrarDialogoEditarFinanzas(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
-        title:
-            const Text('Editar Datos', style: TextStyle(color: Colors.white)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: totalCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(labelText: 'Total lista'),
-            ),
-            TextField(
-              controller: telCtrl,
-              keyboardType: TextInputType.phone,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(labelText: 'Teléfono'),
-            ),
-            TextField(
-              controller: respCtrl,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(labelText: 'Responsable'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Guardar')),
-        ],
-      ),
+      orden: _orden,
+      service: _service,
     );
-    if (ok != true) return;
-    final total = double.tryParse(totalCtrl.text.replaceAll(',', '.'));
-    if (total == null || total <= 0) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Total inválido'), backgroundColor: Colors.red),
-      );
-      return;
+    if (updated != null && mounted) {
+      setState(() {
+        _orden = updated;
+      });
+      widget.onActualizar();
     }
-    final updated = await _service.updatePedidoFinancial(
-      order: _orden,
-      nuevoTotalLista: total,
-      nuevoTelefono: telCtrl.text.trim(),
-      nuevoResponsable: respCtrl.text.trim(),
-    );
-    if (!mounted) return;
-    if (!updated) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('No se pudo actualizar'),
-            backgroundColor: Colors.red),
-      );
-      return;
-    }
-    setState(() {
-      _orden = _orden.copyWith(
-        meta: _orden.meta.copyWith(
-          totalLista: total,
-          telefono: telCtrl.text.trim(),
-          responsable: respCtrl.text.trim(),
-        ),
-      );
-    });
-    widget.onActualizar();
   }
 
   Future<void> _eliminarPedido() async {
@@ -463,7 +343,9 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           lineas = await _ocrService.extraerLineas(reforzada);
           try {
             if (await reforzada.exists()) await reforzada.delete();
-          } catch (_) {}
+          } catch (e) {
+            RegistroApp.warn('No se pudo limpiar imagen OCR reforzada: $e', tag: 'OCR');
+          }
         }
       }
 
@@ -574,6 +456,34 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
     }
   }
 
+  Future<void> _imprimirComandaAlistamiento() async {
+    if (_isPrinting) return;
+    setState(() => _isPrinting = true);
+    try {
+      final ok = await ServicioImpresion().imprimirComandaAlistamiento(_orden);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok
+              ? 'Comanda de pedido impresa con éxito'
+              : 'Impresora ocupada o comanda encolada'),
+          backgroundColor: ok ? Colors.teal : Colors.orange,
+        ),
+      );
+    } catch (e) {
+      RegistroApp.error('Error imprimiendo comanda: $e', tag: 'PRINT');
+    } finally {
+      if (mounted) setState(() => _isPrinting = false);
+    }
+  }
+
+  void _cargarEnCajaYCobrar() {
+    final caja = context.read<ProveedorCaja>();
+    caja.cargarDesdePedido(_orden);
+    Navigator.of(context).pop();
+    context.go('/pos');
+  }
+
   @override
   Widget build(BuildContext context) {
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
@@ -598,6 +508,47 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _orden.esWeb ? Colors.cyan.shade900 : Colors.blueGrey.shade800,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: _orden.esWeb ? Colors.cyanAccent.shade400 : Colors.white24,
+                            ),
+                          ),
+                          child: Text(
+                            _orden.codigoDisplay,
+                            style: TextStyle(
+                              color: _orden.esWeb ? Colors.cyanAccent : Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        if (_orden.esWeb) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.purple.shade900,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              'CATÁLOGO WEB',
+                              style: TextStyle(
+                                color: Colors.purpleAccent,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       _orden.clienteNombre,
                       style: const TextStyle(
@@ -606,11 +557,11 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       'ID: ${_orden.id}',
                       style:
-                          const TextStyle(color: Colors.white54, fontSize: 12),
+                          const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                   ],
                 ),
@@ -636,20 +587,20 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           const SizedBox(height: 24),
 
           // Información
-          _FilaInfo(
+          FilaInfo(
             icon: Icons.attach_money,
             label: 'Pagado / Total',
             value:
                 'S/.${_orden.montoAdelantado.toStringAsFixed(2)} / S/.${_orden.totalLista.toStringAsFixed(2)}',
           ),
           const SizedBox(height: 12),
-          _FilaInfo(
+          FilaInfo(
             icon: Icons.account_balance_wallet_outlined,
             label: 'Saldo Pendiente',
             value: 'S/.${_orden.saldoPendiente.toStringAsFixed(2)}',
           ),
           const SizedBox(height: 12),
-          _FilaInfo(
+          FilaInfo(
             icon: Icons.phone,
             label: 'Teléfono',
             value: _orden.telefonoContacto?.isNotEmpty == true
@@ -657,7 +608,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                 : 'No registrado',
           ),
           const SizedBox(height: 12),
-          _FilaInfo(
+          FilaInfo(
             icon: Icons.badge_outlined,
             label: 'Responsables',
             value: _orden.responsable?.isNotEmpty == true
@@ -665,24 +616,41 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                 : 'Sin asignar',
           ),
           const SizedBox(height: 12),
-          _FilaInfo(
+          FilaInfo(
             icon: Icons.inventory_2_outlined,
             label: 'Bultos',
             value: _orden.bultos > 0 ? '${_orden.bultos}' : 'No indicado',
           ),
           const SizedBox(height: 12),
-          _FilaInfo(
+          FilaInfo(
             icon: Icons.child_friendly,
             label: 'Destinatario',
             value: _orden.meta.destinatario ?? 'No indicado',
           ),
           const SizedBox(height: 12),
-          _FilaInfo(
+          FilaInfo(
             icon: Icons.calendar_today,
             label: 'Fecha de Recojo',
             value: DateFormat('dd/MM/yyyy HH:mm').format(_orden.fechaRecojo),
           ),
           const SizedBox(height: 24),
+
+          // --- ACCIONES PRINCIPALES DE VENTA / CAJA ---
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _cargarEnCajaYCobrar,
+              icon: const Icon(Icons.point_of_sale, size: 20),
+              label: const Text('Cargar en Caja / Cobrar'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.teal.shade700,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // --- ACCIONES DE CONTACTO ---
           Row(
@@ -722,15 +690,25 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           Row(
             children: [
               Expanded(
-                child: _AccionSecundaria(
-                  icon: Icons.print_outlined,
-                  label: 'Imprimir',
-                  onTap: _orden.fotosUrls.isNotEmpty ? _imprimirLista : null,
+                child: AccionSecundaria(
+                  icon: Icons.receipt_long_outlined,
+                  label: 'Comanda',
+                  onTap: _imprimirComandaAlistamiento,
                 ),
               ),
               const SizedBox(width: 8),
+              if (_orden.fotosUrls.isNotEmpty) ...[
+                Expanded(
+                  child: AccionSecundaria(
+                    icon: Icons.print_outlined,
+                    label: 'Foto Lista',
+                    onTap: _imprimirLista,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               Expanded(
-                child: _AccionSecundaria(
+                child: AccionSecundaria(
                   icon: Icons.share_outlined,
                   label: 'Compartir',
                   onTap: _orden.fotosUrls.isNotEmpty 
@@ -740,7 +718,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _AccionSecundaria(
+                child: AccionSecundaria(
                   icon: Icons.camera_alt_outlined,
                   label: 'Nueva Foto',
                   onTap: _capturarYSubirFoto,
@@ -761,7 +739,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
             child: Row(
               children: [
                 Expanded(
-                  child: _BotonWflow(
+                  child: BotonWflow(
                     icon: Icons.pending_actions,
                     label: 'Por Cobrar',
                     onTap: _marcarPorCobrar,
@@ -769,7 +747,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                   ),
                 ),
                 Expanded(
-                  child: _BotonWflow(
+                  child: BotonWflow(
                     icon: Icons.check_circle_outline,
                     label: 'Entregado',
                     onTap: _marcarEntregado,
@@ -788,6 +766,8 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
             height: 54,
             child: FilledButton.icon(
               onPressed: () async {
+                final caja = context.read<ProveedorCaja>();
+                caja.cargarDesdePedido(_orden);
                 final router = GoRouter.of(context);
                 await router.push('/pos', extra: {
                   'orderId': _orden.id,
@@ -953,144 +933,5 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
       default:
         return Colors.grey;
     }
-  }
-}
-
-// ── Helper Widget ──────────────────────────────────────────────────────────
-
-// --- WIDGETS AUXILIARES DE UI DIAMOND ---
-
-class _AccionSecundaria extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  const _AccionSecundaria({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Opacity(
-        opacity: onTap == null ? 0.3 : 1.0,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white10),
-            color: Colors.white.withValues(alpha: 0.02),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 20, color: Colors.white70),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: const TextStyle(color: Colors.white60, fontSize: 10),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BotonWflow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool active;
-  final bool isPrimary;
-
-  const _BotonWflow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.active = false,
-    this.isPrimary = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isPrimary ? Colors.tealAccent : Colors.orangeAccent;
-    
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: active ? color.withValues(alpha: 0.15) : Colors.transparent,
-          border: Border.all(
-            color: active ? color.withValues(alpha: 0.5) : Colors.transparent,
-            width: 1,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              active ? Icons.check_circle : icon,
-              size: 18,
-              color: active ? color : Colors.white24,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: active ? Colors.white : Colors.white24,
-                fontSize: 13,
-                fontWeight: active ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FilaInfo extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _FilaInfo({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: Colors.tealAccent),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-            ),
-          ],
-        ),
-      ],
-    );
   }
 }

@@ -1,92 +1,137 @@
 import 'package:flutter/material.dart';
+import '../ui/diseno/tokens.dart';
 
+/// Configuración central del tema visual de BiPenc fundamentado en tokens estrictos.
 class TemaApp {
-  // ── Colores Principales ──
-  static const Color primaryTeal = Colors.tealAccent;
-  static const Color backgroundDark = Color(0xFF0F0F1A);
-  static const Color surfaceDark = Color(0xFF1E1E2C);
-  static const Color cardDark = Color(0xFF1A1A1A);
-  static const Color errorRed = Colors.redAccent;
+  // ── Alias de compatibilidad con código existente ──
+  /// Color primario de acento.
+  static const Color primaryTeal = TokensColor.primario;
 
-  static ThemeData get lightTheme => darkTheme; // Forzar modo oscuro premium por defecto
+  /// Fondo oscuro principal.
+  static const Color backgroundDark = TokensColor.fondo;
 
+  /// Fondo de superficie para tarjetas y paneles.
+  static const Color surfaceDark = TokensColor.superficie;
+
+  /// Fondo para tarjetas elevadas.
+  static const Color cardDark = TokensColor.superficieElevada;
+
+  /// Color de error.
+  static const Color errorRed = TokensColor.error;
+
+  /// Tema claro (apunta a darkTheme para garantizar modo oscuro premium uniforme).
+  static ThemeData get lightTheme => darkTheme;
+
+  /// Tema oscuro oficial de BiPenc.
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.teal,
+        seedColor: TokensColor.primario,
         brightness: Brightness.dark,
-        primary: primaryTeal,
-        secondary: Colors.teal,
-        surface: surfaceDark,
+        primary: TokensColor.primario,
+        secondary: TokensColor.primario,
+        surface: TokensColor.superficie,
+        error: TokensColor.error,
       ),
-      scaffoldBackgroundColor: backgroundDark,
+      scaffoldBackgroundColor: TokensColor.fondo,
       visualDensity: VisualDensity.adaptivePlatformDensity,
       appBarTheme: const AppBarTheme(
-        backgroundColor: backgroundDark,
-        foregroundColor: Colors.white,
+        backgroundColor: TokensColor.fondo,
+        foregroundColor: TokensColor.textoPrimario,
         centerTitle: false,
         elevation: 0,
-        titleTextStyle: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
+        titleTextStyle: TokensTipografia.titulo,
+        iconTheme: IconThemeData(
+          color: TokensColor.textoPrimario,
+          size: TokensIcono.lg,
         ),
       ),
       textTheme: const TextTheme(
-        titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-        titleMedium: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-        bodyLarge: TextStyle(fontSize: 15, height: 1.3),
-        bodyMedium: TextStyle(fontSize: 14, height: 1.3),
-        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        titleLarge: TokensTipografia.display,
+        titleMedium: TokensTipografia.titulo,
+        titleSmall: TokensTipografia.subtitulo,
+        bodyLarge: TokensTipografia.cuerpo,
+        bodyMedium: TokensTipografia.cuerpoSecundario,
+        labelLarge: TokensTipografia.etiqueta,
       ),
-      cardTheme: CardThemeData(
-        color: surfaceDark,
+      cardTheme: const CardThemeData(
+        color: TokensColor.superficie,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: TokensRadio.md,
+          side: BorderSide(color: TokensColor.borde, width: 1.0),
+        ),
+        margin: EdgeInsets.symmetric(
+          horizontal: 0,
+          vertical: TokensEspacio.xxs,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: primaryTeal,
+          backgroundColor: TokensColor.primario,
           foregroundColor: Colors.black,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TokensEspacio.md,
+            vertical: TokensEspacio.xs,
+          ),
+          shape: const RoundedRectangleBorder(borderRadius: TokensRadio.sm),
+          textStyle: TokensTipografia.subtitulo,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: TokensColor.textoPrimario,
+          minimumSize: const Size(48, 48),
+          side: const BorderSide(color: TokensColor.borde),
+          shape: const RoundedRectangleBorder(borderRadius: TokensRadio.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TokensEspacio.md,
+            vertical: TokensEspacio.xs,
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF11111C),
-        indicatorColor: primaryTeal.withValues(alpha: 0.2),
+        backgroundColor: TokensColor.superficie,
+        indicatorColor: TokensColor.primarioContenedor,
         labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+          TokensTipografia.etiqueta.copyWith(color: TokensColor.textoSecundario),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
+      inputDecorationTheme: const InputDecorationTheme(
         filled: true,
-        fillColor: cardDark,
-        labelStyle: TextStyle(color: Colors.grey.shade500),
+        fillColor: TokensColor.superficie,
+        labelStyle: TextStyle(color: TokensColor.textoSecundario),
+        hintStyle: TextStyle(color: TokensColor.textoMuted),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: TokensEspacio.md,
+          vertical: TokensEspacio.sm,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: TokensRadio.md,
+          borderSide: BorderSide(color: TokensColor.borde),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: TokensRadio.md,
+          borderSide: BorderSide(color: TokensColor.borde),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: primaryTeal, width: 1.5),
+          borderRadius: TokensRadio.md,
+          borderSide: BorderSide(color: TokensColor.bordeFoco, width: 1.5),
         ),
       ),
     );
   }
 
-  // Estilos estáticos para compatibilidad
+  /// Generador de decoración de inputs para consistencia en formularios legados.
   static InputDecoration inputDecoration(String label, {IconData? icon}) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: icon != null ? Icon(icon, color: primaryTeal) : null,
+      prefixIcon: icon != null
+          ? Icon(icon, color: TokensColor.primario, size: TokensIcono.md)
+          : null,
     );
   }
 }

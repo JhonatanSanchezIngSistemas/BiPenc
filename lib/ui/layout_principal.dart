@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../servicios/servicio_backend.dart';
+import '../servicios/servicio_actualizacion.dart';
+import 'modales/dialogo_actualizacion.dart';
 import 'componentes/menu_lateral.dart';
+import 'comun/adaptabilidad.dart';
+import 'diseno/tokens.dart';
+import 'diseno/componentes_base.dart';
 
 class LayoutPrincipal extends StatefulWidget {
   final Widget child;
@@ -14,16 +19,33 @@ class LayoutPrincipal extends StatefulWidget {
 }
 
 class _LayoutPrincipalState extends State<LayoutPrincipal> {
+  static bool _otaCheckedThisRun = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
     super.initState();
-    _checkForUpdates();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkForUpdates();
+    });
   }
 
   Future<void> _checkForUpdates() async {
     try {
+      if (!_otaCheckedThisRun) {
+        _otaCheckedThisRun = true;
+        final otaData = await ServicioActualizacion().checkForUpdate();
+        if (otaData != null && mounted) {
+          await showDialog<void>(
+            context: context,
+            barrierDismissible:
+                !(otaData['es_critica'] ?? otaData['es_obligatoria'] ?? false),
+            builder: (_) => DialogoActualizacion(versionData: otaData),
+          );
+          return;
+        }
+      }
+
       final minVersion = await ServicioBackend.obtenerVersionMinima();
       if (minVersion == null) return;
 
@@ -78,8 +100,7 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
     
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isDesktop = screenWidth >= 900;
+    final isDesktop = context.esEscritorio;
 
     // Títulos dinámicos según ruta
     String title = 'BiPenc';
@@ -99,7 +120,7 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
 
     if (isDesktop) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0D111B),
+        backgroundColor: TokensColor.fondo,
         body: Row(
           children: [
             const MenuLateral(isPermanent: true),
@@ -108,53 +129,36 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
                 children: [
                   Container(
                     height: 56,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TokensEspacio.lg,
+                    ),
                     decoration: const BoxDecoration(
-                      color: Color(0xFF141A29),
-                      border: Border(bottom: BorderSide(color: Colors.white10)),
+                      color: TokensColor.superficie,
+                      border: Border(
+                        bottom: BorderSide(color: TokensColor.borde),
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: TokensTipografia.titulo,
                         ),
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.greenAccent.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                    color: Colors.greenAccent.withValues(alpha: 0.3)),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.circle,
-                                      size: 8, color: Colors.greenAccent),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Online / Local DB',
-                                    style: TextStyle(
-                                      color: Colors.greenAccent,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            const InsigniaBiPenc(
+                              texto: 'Online / Local DB',
+                              icono: Icons.circle,
+                              color: TokensColor.exito,
                             ),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: TokensEspacio.md),
                             IconButton(
-                              icon: const Icon(Icons.notifications_none_rounded,
-                                  color: Colors.white54),
+                              icon: const Icon(
+                                Icons.notifications_none_rounded,
+                                color: TokensColor.textoSecundario,
+                                size: TokensIcono.md,
+                              ),
                               onPressed: () {},
                             ),
                           ],
@@ -174,16 +178,25 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     return Scaffold(
       key: _scaffoldKey,
       appBar: AppBar(
-        title: Text(title),
+        toolbarHeight: 44,
+        title: Text(title, style: TokensTipografia.titulo),
         centerTitle: true,
-        backgroundColor: const Color(0xFF0D111B),
+        backgroundColor: TokensColor.fondo,
         leading: IconButton(
-          icon: const Icon(Icons.menu_rounded, color: Colors.white),
+          icon: const Icon(
+            Icons.menu_rounded,
+            color: TokensColor.textoPrimario,
+            size: TokensIcono.lg,
+          ),
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.notifications_none_rounded, color: Colors.white54),
+            icon: const Icon(
+              Icons.notifications_none_rounded,
+              color: TokensColor.textoSecundario,
+              size: TokensIcono.lg,
+            ),
             onPressed: () {}, // Futuro: Notificaciones
           ),
         ],

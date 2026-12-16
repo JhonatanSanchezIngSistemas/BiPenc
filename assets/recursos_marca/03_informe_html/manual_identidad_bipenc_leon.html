@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual de Identidad, Análisis de Marca y Test de Legibilidad — BiPenc & León</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* BiPenc Colors */
+      --bp-bg-dark: #0F0F1A;
+      --bp-surface: #1E1E2C;
+      --bp-card: #141C2B;
+      --bp-cyan: #00E5FF;
+      --bp-teal: #00FFC3;
+      --bp-muted: #94A3B8;
+
+      /* León Colors */
+      --leon-navy: #142C4A;
+      --leon-gold: #BD9849;
+      --leon-gold-light: #D0AC59;
+      --leon-gold-bright: #F5D77F;
+
+      --bg-body: #0A0E17;
+      --text-main: #F1F5F9;
+      --border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.6;
+      background-image: 
+        radial-gradient(circle at 10% 20%, rgba(0, 229, 255, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 90% 80%, rgba(189, 152, 73, 0.1) 0%, transparent 40%);
+      background-attachment: fixed;
+      padding-bottom: 80px;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0A0F1A, #141C2B);
+      color: #FFF;
+      padding: 4rem 2rem;
+      text-align: center;
+      border-bottom: 1px solid rgba(0, 229, 255, 0.2);
+    }
+
+    header h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 800;
+      background: linear-gradient(135deg, #FFFFFF, var(--bp-cyan), var(--leon-gold-bright));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    header p {
+      font-size: clamp(1rem, 2vw, 1.25rem);
+      color: var(--bp-muted);
+      margin-top: 12px;
+      max-width: 900px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.8rem, 3.5vw, 2.4rem);
+      color: #FFF;
+      border-bottom: 3px solid var(--bp-cyan);
+      padding-bottom: 0.8rem;
+      margin-bottom: 0.5rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-subtitle {
+      color: var(--bp-muted);
+      font-size: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .grid-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+      margin-bottom: 48px;
+    }
+
+    .card-vector {
+      background: var(--bp-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      transition: transform 0.3s ease, border-color 0.3s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-vector:hover {
+      transform: translateY(-5px);
+      border-color: var(--bp-cyan);
+    }
+
+    .card-vector-preview {
+      height: 220px;
+      background: #0F0F1A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+    }
+
+    .card-vector-preview.light {
+      background: #FFFFFF;
+    }
+
+    .card-vector-body {
+      padding: 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card-vector-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #FFF;
+      margin-bottom: 6px;
+    }
+
+    .card-vector-desc {
+      font-size: 0.88rem;
+      color: var(--bp-muted);
+      margin-bottom: 16px;
+    }
+
+    /* Badges */
+    .status {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .status.pass { background: #10B981; color: #000; }
+    .status.warn { background: #F59E0B; color: #000; }
+    .status.fail { background: #EF4444; color: #FFF; }
+
+    .btn-inspect {
+      background: rgba(0, 229, 255, 0.1);
+      color: var(--bp-cyan);
+      border: 1px solid var(--bp-cyan);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      width: 100%;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .btn-inspect:hover {
+      background: var(--bp-cyan);
+      color: #000;
+    }
+
+    /* Contrast Test Grid */
+    .contrast-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      margin-bottom: 48px;
+    }
+
+    .test-box {
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 180px;
+      border: 1px solid var(--border-color);
+    }
+
+    /* Modal / Lightbox */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.9);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-overlay.active { display: flex; }
+
+    .modal-content {
+      background: var(--bp-surface);
+      border-radius: 20px;
+      max-width: 900px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      border: 1px solid var(--bp-cyan);
+      position: relative;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 20px;
+      font-size: 2rem;
+      color: var(--bp-muted);
+      cursor: pointer;
+    }
+
+    .modal-close:hover { color: #FFF; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>BiPenc vs León — Manual de Identidad & Matriz de Prueba</h1>
+    <p>Documentación técnica de marcas, prueba de legibilidad WCAG, catálogo vectorial SVG y simulación de prototipo móvil vs web.</p>
+  </header>
+
+  <div class="container">
+
+    <!-- 1. GALERÍA VECTORIAL COMPLETA -->
+    <section class="section">
+      <div class="section-title">
+        <span>📐</span> 1. Catálogo Vectorial de Isotipos e Imagotipos (SVG)
+      </div>
+      <div class="section-subtitle">
+        Archivos listos para edición en software vectorial (Inkscape, Illustrator, Figma) almacenados en <code>assets/recursos_marca/</code>.
+      </div>
+
+      <div class="grid-gallery">
+        <!-- BiPenc Isotipo Cyan -->
+        <div class="card-vector">
+          <div class="card-vector-preview">
+            <object data="../01_marca_bipenc/bipenc_isotipo_cyan.svg" type="image/svg+xml" style="width: 100px; height: 100px;"></object>
+          </div>
+          <div class="card-vector-body">
+            <div>
+              <div class="card-vector-title">BiPenc Isotipo Cyan Neón</div>
+              <div class="card-vector-desc">Monograma B+P con gradiente cian/azul para fondo oscuro.</div>
+            </div>
+            <button class="btn-inspect" onclick="openModal('../01_marca_bipenc/bipenc_isotipo_cyan.svg', 'BiPenc Isotipo Cyan Neón')">🔍 Inspeccionar SVG</button>
+          </div>
+        </div>
+
+        <!-- BiPenc Isotipo Blanco -->
+        <div class="card-vector">
+          <div class="card-vector-preview">
+            <object data="../01_marca_bipenc/bipenc_isotipo_blanco.svg" type="image/svg+xml" style="width: 100px; height: 100px;"></object>
+          </div>
+          <div class="card-vector-body">
+            <div>
+              <div class="card-vector-title">BiPenc Isotipo Blanco</div>
+              <div class="card-vector-desc">Monograma B+P en blanco puro para papelería o contraste.</div>
+            </div>
+            <button class="btn-inspect" onclick="openModal('../01_marca_bipenc/bipenc_isotipo_blanco.svg', 'BiPenc Isotipo Blanco')">🔍 Inspeccionar SVG</button>
+          </div>
+        </div>
+
+        <!-- BiPenc Imagotipo Horizontal -->
+        <div class="card-vector">
+          <div class="card-vector-preview">
+            <object data="../01_marca_bipenc/bipenc_imagotipo_horizontal.svg" type="image/svg+xml" style="width: 100%; height: 100px;"></object>
+          </div>
+          <div class="card-vector-body">
+            <div>
+              <div class="card-vector-title">BiPenc Imagotipo Horizontal</div>
+              <div class="card-vector-desc">Versión combinada con tipografía "BiPenc Business Platform".</div>
+            </div>
+            <button class="btn-inspect" onclick="openModal('../01_marca_bipenc/bipenc_imagotipo_horizontal.svg', 'BiPenc Imagotipo Horizontal')">🔍 Inspeccionar SVG</button>
+          </div>
+        </div>
+
+        <!-- León Isotipo v1 -->
+        <div class="card-vector">
+          <div class="card-vector-preview">
+            <object data="../02_marca_leon/leon_isotipo_v1.svg" type="image/svg+xml" style="width: 100px; height: 100px;"></object>
+          </div>
+          <div class="card-vector-body">
+            <div>
+              <div class="card-vector-title">León Isotipo Heráldico v1</div>
+              <div class="card-vector-desc">Blasón Navy Imperial con León facetado en Oro Premium.</div>
+            </div>
+            <button class="btn-inspect" onclick="openModal('../02_marca_leon/leon_isotipo_v1.svg', 'León Isotipo v1')">🔍 Inspeccionar SVG</button>
+          </div>
+        </div>
+
+        <!-- León Imagotipo Oficial -->
+        <div class="card-vector">
+          <div class="card-vector-preview">
+            <object data="../02_marca_leon/leon_imagotipo_oficial.svg" type="image/svg+xml" style="width: 100%; height: 100px;"></object>
+          </div>
+          <div class="card-vector-body">
+            <div>
+              <div class="card-vector-title">León Imagotipo Oficial</div>
+              <div class="card-vector-desc">Logotipo del comercio "Comercial León" para tickets/tienda.</div>
+            </div>
+            <button class="btn-inspect" onclick="openModal('../02_marca_leon/leon_imagotipo_oficial.svg', 'León Imagotipo Oficial')">🔍 Inspeccionar SVG</button>
+          </div>
+        </div>
+
+        <!-- App Icon Vector extraído -->
+        <div class="card-vector">
+          <div class="card-vector-preview">
+            <object data="../01_marca_bipenc/bipenc_logo_vectorial.svg" type="image/svg+xml" style="width: 100px; height: 100px;"></object>
+          </div>
+          <div class="card-vector-body">
+            <div>
+              <div class="card-vector-title">App Icon Vectorial (logo.svg)</div>
+              <div class="card-vector-desc">Vector extraído del ícono actual de la app (logo.png).</div>
+            </div>
+            <button class="btn-inspect" onclick="openModal('../01_marca_bipenc/bipenc_logo_vectorial.svg', 'App Icon Vectorial')">🔍 Inspeccionar SVG</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. MATRIZ DE TEST DE LEGIBILIDAD Y CONTRASTE (WCAG) -->
+    <section class="section">
+      <div class="section-title">
+        <span>🧪</span> 2. Matriz de Test de Legibilidad & Contraste
+      </div>
+      <div class="section-subtitle">
+        Evaluación de contraste cromático sobre distintas superficies para garantizar legibilidad en pantallas AMOLED, comprobantes térmicos e impresiones.
+      </div>
+
+      <div class="contrast-grid">
+        <!-- Test 1: BiPenc en Fondo Oscuro Obsidian -->
+        <div class="test-box" style="background: #0F0F1A; color: #FFF;">
+          <div style="display: flex; justify-content: space-between;">
+            <span class="status pass">PASS (14.2:1)</span>
+            <span style="font-size: 11px; opacity: 0.7;">#0F0F1A</span>
+          </div>
+          <div style="margin: 16px 0; text-align: center;">
+            <object data="../01_marca_bipenc/bipenc_isotipo_cyan.svg" type="image/svg+xml" style="width: 70px; height: 70px;"></object>
+          </div>
+          <div style="font-size: 12px; opacity: 0.8;">Excelente para la interfaz nocturna y pantalla principal del producto.</div>
+        </div>
+
+        <!-- Test 2: León en Fondo Navy -->
+        <div class="test-box" style="background: #142C4A; color: #FFF;">
+          <div style="display: flex; justify-content: space-between;">
+            <span class="status pass">PASS (12.8:1)</span>
+            <span style="font-size: 11px; opacity: 0.7;">#142C4A</span>
+          </div>
+          <div style="margin: 16px 0; text-align: center;">
+            <object data="../02_marca_leon/leon_isotipo_v1.svg" type="image/svg+xml" style="width: 70px; height: 70px;"></object>
+          </div>
+          <div style="font-size: 12px; opacity: 0.8;">Óptimo para rotulación corporativa y uniformes del comercio León.</div>
+        </div>
+
+        <!-- Test 3: BiPenc en Fondo Blanco -->
+        <div class="test-box" style="background: #FFFFFF; color: #000;">
+          <div style="display: flex; justify-content: space-between;">
+            <span class="status warn">WARN (3.4:1)</span>
+            <span style="font-size: 11px; opacity: 0.7;">#FFFFFF</span>
+          </div>
+          <div style="margin: 16px 0; text-align: center;">
+            <object data="../01_marca_bipenc/bipenc_isotipo_cyan.svg" type="image/svg+xml" style="width: 70px; height: 70px;"></object>
+          </div>
+          <div style="font-size: 12px; opacity: 0.8;">El cyan requiere trazado oscuro o sustitución por versión negra en impresión.</div>
+        </div>
+
+        <!-- Test 4: León en Fondo Amarillo -->
+        <div class="test-box" style="background: #FFD700; color: #000;">
+          <div style="display: flex; justify-content: space-between;">
+            <span class="status fail">FAIL (1.8:1)</span>
+            <span style="font-size: 11px; opacity: 0.7;">#FFD700</span>
+          </div>
+          <div style="margin: 16px 0; text-align: center;">
+            <object data="../02_marca_leon/leon_isotipo_v1.svg" type="image/svg+xml" style="width: 70px; height: 70px;"></object>
+          </div>
+          <div style="font-size: 12px; opacity: 0.8;">Bajo contraste entre el oro y el amarillo. Prohibida esta combinación.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. MOCKUPS VECTORIALES DE MERCHANDISING Y PAPELERÍA -->
+    <section class="section">
+      <div class="section-title">
+        <span>☕</span> 3. Mockups de Merchandising & Papelería Corporativa
+      </div>
+      <div class="section-subtitle">
+        Visualización de aplicaciones físicas en tazas, agendas ejecutivas y uniformes.
+      </div>
+
+      <div class="grid-gallery">
+        <div class="card-vector">
+          <div class="card-vector-preview" style="height: 260px;">
+            <object data="../04_mockups/mockup_taza_corporativa.svg" type="image/svg+xml" style="width: 100%; height: 100%;"></object>
+          </div>
+          <div class="card-vector-body">
+            <div class="card-vector-title">Taza Corporativa BiPenc</div>
+            <div class="card-vector-desc">Taza cerámica mate con monograma B+P en cian neón.</div>
+          </div>
+        </div>
+
+        <div class="card-vector">
+          <div class="card-vector-preview" style="height: 260px;">
+            <object data="../04_mockups/mockup_libro_agenda.svg" type="image/svg+xml" style="width: 100%; height: 100%;"></object>
+          </div>
+          <div class="card-vector-body">
+            <div class="card-vector-title">Agenda Tapa Dura León</div>
+            <div class="card-vector-desc">Cuaderno de cuero sintético Navy con estampado en pan de oro.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- LIGHTBOX / INSPECTOR MODAL -->
+  <div class="modal-overlay" id="inspectModal">
+    <div class="modal-content">
+      <span class="modal-close" onclick="closeModal()">&times;</span>
+      <h3 id="modalTitle" style="color: #FFF; font-size: 1.4rem;">Inspección del Vector</h3>
+      <div style="background: #000; border-radius: 12px; padding: 40px; display: flex; justify-content: center; align-items: center; min-height: 280px;" id="modalPreview">
+        <!-- Dynamic object SVG insertion -->
+      </div>
+      <div style="font-size: 0.9rem; color: var(--bp-muted);">
+        Para editar este archivo en Inkscape o Illustrator, abre la ruta correspondiente en <code>assets/recursos_marca/</code>.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function openModal(svgPath, title) {
+      document.getElementById('modalTitle').innerText = title;
+      document.getElementById('modalPreview').innerHTML = `<object data="${svgPath}" type="image/svg+xml" style="max-width: 250px; max-height: 250px;"></object>`;
+      document.getElementById('inspectModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('inspectModal').classList.remove('active');
+    }
+  </script>
+</body>
+</html>

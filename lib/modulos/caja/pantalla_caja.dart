@@ -24,6 +24,8 @@ import 'componentes/encabezado_caja.dart';
 import 'componentes/barra_inferior_caja.dart';
 import 'componentes/panel_cobro.dart';
 import 'componentes/superposicion_pedido.dart';
+import 'package:bipenc/ui/comun/adaptabilidad.dart';
+import '../../ui/diseno/tokens.dart';
 
 class PantallaCaja extends StatefulWidget {
   final String? orderId;
@@ -449,7 +451,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
             context.watch<ServicioSesion>().rol == RolesApp.admin;
         if (_modoEscaneoContinuo) {
           return Scaffold(
-            backgroundColor: const Color(0xFF0F0F1A),
+            backgroundColor: TokensColor.fondo,
             body: _buildRafagaLayout(pos),
             bottomNavigationBar: BarraInferiorCaja(
               pos: pos,
@@ -458,175 +460,159 @@ class _PantallaCajaState extends State<PantallaCaja> {
           );
         }
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 850;
+        final seccionEscaneoWidget = _buildSeccionEscaneo(pos);
 
-            final seccionEscaneoWidget = SeccionEscaneo(
-              searchCtrl: _searchCtrl,
-              buscando: _buscando,
-              resultados: _resultados,
-              onQueryChanged: (q) => _buscarDebounced(q, pos),
-              onClear: () {
-                _searchCtrl.clear();
-                setState(() => _resultados = []);
-              },
-              onTapProducto: (p) {
-                pos.agregarProducto(p);
-                _searchCtrl.clear();
-                setState(() => _resultados = []);
-                HapticFeedback.lightImpact();
-              },
-              onDetalleProducto: (p) {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => ModalDetalleProducto(
-                    producto: p,
-                    onAddWithPresentation: (pres) =>
-                        pos.agregarProducto(p, presentacion: pres),
-                    onApplyManualPrice: (precio) async {
-                      await pos.agregarProducto(
-                        p,
-                        presentacion: p.presentaciones.isNotEmpty
-                            ? p.presentaciones.first
-                            : null,
-                      );
-                      if (pos.items.isNotEmpty) {
-                        pos.setPrecioManual(pos.items.length - 1, precio);
-                      }
-                    },
-                  ),
-                );
-              },
-            );
-
-            if (isWide) {
-              return Scaffold(
-                backgroundColor: const Color(0xFF0F0F1A),
-                body: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF0D111B),
-                        Color(0xFF132033),
-                        Color(0xFF0F0F1A)
-                      ],
-                    ),
-                  ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Row(
-                      children: [
-                        // Columna Izquierda: Búsqueda y Catálogo
-                        Expanded(
-                          flex: 5,
-                          child: Column(
-                            children: [
-                              if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
-                                SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
-                              EncabezadoCaja(
-                                pos: pos,
-                                isAdmin: isAdmin,
-                                modoEscaneoContinuo: _modoEscaneoContinuo,
-                                onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
-                                onModoRafaga: () => _activarModoRafaga(pos),
-                                onRayito: () => _abrirConsultaRapida(pos),
-                                onAgregarGenerico: () =>
-                                    _agregarGenericoDialog(pos),
-                              ),
-                              Expanded(
-                                child: SingleChildScrollView(
-                                  child: seccionEscaneoWidget,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const VerticalDivider(
-                            width: 1, color: Colors.white12),
-                        // Columna Derecha: Carrito y Panel de Cobro
-                        Expanded(
-                          flex: 5,
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: ResumenCarrito(
-                                  pos: pos,
-                                  onScanProduct: () =>
-                                      _iniciarEscaneoSimple(pos),
-                                ),
-                              ),
-                              BarraInferiorCaja(
-                                pos: pos,
-                                onCobrar: () => _iniciarCobro(context, pos),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            return Scaffold(
-              backgroundColor: const Color(0xFF0F0F1A),
-              body: DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xFF0D111B),
-                      Color(0xFF132033),
-                      Color(0xFF0F0F1A)
-                    ],
-                  ),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  child: Column(
-                    children: [
-                      if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
-                        SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
-                      EncabezadoCaja(
-                        pos: pos,
-                        isAdmin: isAdmin,
-                        modoEscaneoContinuo: _modoEscaneoContinuo,
-                        onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
-                        onModoRafaga: () => _activarModoRafaga(pos),
-                        onRayito: () => _abrirConsultaRapida(pos),
-                        onAgregarGenerico: () => _agregarGenericoDialog(pos),
-                      ),
-                      seccionEscaneoWidget,
-                      const Divider(
-                          height: 1,
-                          color: Colors.white12,
-                          indent: 12,
-                          endIndent: 12),
-                      Expanded(
-                        child: ResumenCarrito(
-                          pos: pos,
-                          onScanProduct: () => _iniciarEscaneoSimple(pos),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              bottomNavigationBar: BarraInferiorCaja(
-                pos: pos,
-                onCobrar: () => _iniciarCobro(context, pos),
-              ),
-            );
-          },
+        return LayoutAdaptativo(
+          movil: (ctx) => _buildMovilLayout(pos, seccionEscaneoWidget, isAdmin),
+          tablet: (ctx) => _buildSplitLayout(pos, seccionEscaneoWidget, isAdmin, flexLeft: 5, flexRight: 6),
+          escritorio: (ctx) => _buildSplitLayout(pos, seccionEscaneoWidget, isAdmin, flexLeft: 5, flexRight: 5),
         );
       },
+    );
+  }
+
+  static const BoxDecoration _fondoGradiente = BoxDecoration(
+    color: TokensColor.fondo,
+  );
+
+  Widget _buildSeccionEscaneo(ProveedorCaja pos) {
+    return SeccionEscaneo(
+      searchCtrl: _searchCtrl,
+      buscando: _buscando,
+      resultados: _resultados,
+      onQueryChanged: (q) => _buscarDebounced(q, pos),
+      onClear: () {
+        _searchCtrl.clear();
+        setState(() => _resultados = []);
+      },
+      onTapProducto: (p) {
+        pos.agregarProducto(p);
+        _searchCtrl.clear();
+        setState(() => _resultados = []);
+        HapticFeedback.lightImpact();
+      },
+      onDetalleProducto: (p) => _mostrarDetalleProducto(p, pos),
+    );
+  }
+
+  void _mostrarDetalleProducto(Producto p, ProveedorCaja pos) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ModalDetalleProducto(
+        producto: p,
+        onAddWithPresentation: (pres) => pos.agregarProducto(p, presentacion: pres),
+        onApplyManualPrice: (precio) async {
+          await pos.agregarProducto(
+            p,
+            presentacion: p.presentaciones.isNotEmpty ? p.presentaciones.first : null,
+          );
+          if (pos.items.isNotEmpty) {
+            pos.setPrecioManual(pos.items.length - 1, precio);
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _buildMovilLayout(ProveedorCaja pos, Widget seccionEscaneo, bool isAdmin) {
+    return Scaffold(
+      backgroundColor: TokensDiseno.fondoOscuro,
+      body: DecoratedBox(
+        decoration: _fondoGradiente,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
+                SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
+              EncabezadoCaja(
+                pos: pos,
+                isAdmin: isAdmin,
+                modoEscaneoContinuo: _modoEscaneoContinuo,
+                onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
+                onModoRafaga: () => _activarModoRafaga(pos),
+                onRayito: () => _abrirConsultaRapida(pos),
+                onAgregarGenerico: () => _agregarGenericoDialog(pos),
+              ),
+              seccionEscaneo,
+              const Divider(height: 1, color: Colors.white12, indent: 12, endIndent: 12),
+              Expanded(
+                child: ResumenCarrito(
+                  pos: pos,
+                  onScanProduct: () => _iniciarEscaneoSimple(pos),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: BarraInferiorCaja(
+        pos: pos,
+        onCobrar: () => _iniciarCobro(context, pos),
+      ),
+    );
+  }
+
+  Widget _buildSplitLayout(
+    ProveedorCaja pos,
+    Widget seccionEscaneo,
+    bool isAdmin, {
+    int flexLeft = 5,
+    int flexRight = 5,
+  }) {
+    return Scaffold(
+      backgroundColor: TokensDiseno.fondoOscuro,
+      body: DecoratedBox(
+        decoration: _fondoGradiente,
+        child: SafeArea(
+          bottom: false,
+          child: Row(
+            children: [
+              Expanded(
+                flex: flexLeft,
+                child: Column(
+                  children: [
+                    if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
+                      SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
+                    EncabezadoCaja(
+                      pos: pos,
+                      isAdmin: isAdmin,
+                      modoEscaneoContinuo: _modoEscaneoContinuo,
+                      onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
+                      onModoRafaga: () => _activarModoRafaga(pos),
+                      onRayito: () => _abrirConsultaRapida(pos),
+                      onAgregarGenerico: () => _agregarGenericoDialog(pos),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(child: seccionEscaneo),
+                    ),
+                  ],
+                ),
+              ),
+              const VerticalDivider(width: 1, color: Colors.white12),
+              Expanded(
+                flex: flexRight,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: ResumenCarrito(
+                        pos: pos,
+                        onScanProduct: () => _iniciarEscaneoSimple(pos),
+                      ),
+                    ),
+                    BarraInferiorCaja(
+                      pos: pos,
+                      onCobrar: () => _iniciarCobro(context, pos),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -663,19 +649,19 @@ class _PantallaCajaState extends State<PantallaCaja> {
       final accion = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: const Color(0xFF0F0F1A),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          backgroundColor: TokensColor.superficieElevada,
+          shape: const RoundedRectangleBorder(
+              borderRadius: TokensRadio.lg),
           title: Row(children: [
-            Icon(venta.synced ? Icons.check_circle : Icons.cloud_off,
-                color: venta.synced ? Colors.tealAccent : Colors.orange),
-            const SizedBox(width: 12),
+            Icon(venta.synced ? Icons.check_circle_rounded : Icons.cloud_off_rounded,
+                color: venta.synced ? TokensColor.exito : TokensColor.advertencia),
+            const SizedBox(width: TokensEspacio.sm),
             Text(venta.synced ? '¡Venta Guardada!' : '⚠️ Guardado Offline',
-                style: const TextStyle(color: Colors.white)),
+                style: TokensTipografia.titulo),
           ]),
           content: Text(
             mensajeLargo,
-            style: const TextStyle(color: Colors.white70),
+            style: TokensTipografia.cuerpoSecundario,
           ),
           actions: [
             TextButton(
@@ -807,9 +793,9 @@ class _PantallaCajaState extends State<PantallaCaja> {
           flex: 6,
           child: Container(
             decoration: const BoxDecoration(
-              color: Color(0xFF0F0F1A),
+              color: TokensColor.fondo,
               border: Border(
-                top: BorderSide(color: Colors.white12, width: 1),
+                top: BorderSide(color: TokensColor.borde, width: 1),
               ),
             ),
             child: ResumenCarrito(

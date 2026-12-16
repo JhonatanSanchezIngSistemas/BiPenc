@@ -6,10 +6,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
+import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_seguridad.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../servicios/servicio_pdf.dart';
 import 'package:bipenc/servicios/servicio_identidad.dart';
+import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/datos/modelos/presentacion.dart';
 import 'package:pdf/pdf.dart';
@@ -24,6 +26,7 @@ class PantallaAjustes extends StatefulWidget {
 class _PantallaAjustesState extends State<PantallaAjustes> {
   final _securityService = ServicioSeguridad();
   bool _isAuthenticated = false;
+  bool _isValidatingPin = false;
   bool _isLoading = true;
   bool _soloWifi = true;
   bool _modoPrueba = false;
@@ -71,11 +74,12 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
   Future<void> _loadBusinessData() async {
     final prefs = await SharedPreferences.getInstance();
-    _nombreCtrl.text = prefs.getString('biz_nombre') ?? 'Librería BiPenc';
-    _rucCtrl.text = prefs.getString('biz_ruc') ?? '00000000000';
-    _dirCtrl.text = prefs.getString('biz_dir') ?? 'Ciudad Principal';
-    _telCtrl.text = prefs.getString('biz_tel') ?? '';
-    _msgCtrl.text = prefs.getString('biz_msg') ?? '¡Vuelve pronto!';
+    final def = ConfiguracionNegocio.defaultConfig();
+    _nombreCtrl.text = prefs.getString('biz_nombre') ?? def.nombre;
+    _rucCtrl.text = prefs.getString('biz_ruc') ?? def.ruc;
+    _dirCtrl.text = prefs.getString('biz_dir') ?? def.direccion;
+    _telCtrl.text = prefs.getString('biz_tel') ?? def.telefono;
+    _msgCtrl.text = prefs.getString('biz_msg') ?? def.mensajeDespedida;
     _thermalNombreCtrl.text = prefs.getString('thermal_nombre') ?? _nombreCtrl.text;
     _thermalRucCtrl.text = prefs.getString('thermal_ruc') ?? _rucCtrl.text;
     _thermalDirCtrl.text = prefs.getString('thermal_dir') ?? _dirCtrl.text;
@@ -202,20 +206,35 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     );
   }
 
-  void _autenticarAdmin() async {
-    final pin = _pinCtrl.text;
-    final esValido = await _securityService.validarAccesoAdministrador(pin);
-    if (esValido) {
-      setState(() {
-        _isAuthenticated = true;
-      });
-      await _loadBusinessData();
-    } else {
-      if (mounted) {
+  Future<bool> _validarPinAdminConFallback(String pin) async {
+    final remoto = await ServicioBackend.verificarPinAdmin(pin);
+    if (remoto == true) {
+      await _securityService.cambiarClaveAdministrador(pin);
+      return true;
+    }
+    if (remoto == false) return false;
+    return _securityService.validarAccesoAdministrador(pin);
+  }
+
+  Future<void> _autenticarAdmin() async {
+    if (_isValidatingPin) return;
+    setState(() => _isValidatingPin = true);
+    try {
+      final esValido = await _validarPinAdminConFallback(_pinCtrl.text);
+      if (!mounted) return;
+      if (esValido) {
+        setState(() => _isAuthenticated = true);
+        await _loadBusinessData();
+      } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('PIN Incorrecto'), backgroundColor: Colors.red),
+          const SnackBar(
+            content: Text('PIN incorrecto o sin conexión para validar'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isValidatingPin = false);
     }
   }
 
@@ -359,14 +378,19 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             ),
           ),
           child: Center(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(32.0),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.security, size: 80, color: Colors.teal),
-                  const SizedBox(height: 24),
-                  const Text('Protección por SHA-256', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const Icon(Icons.security, size: 72, color: Colors.teal),
+                  const SizedBox(height: 20),
+                  const Text('PIN de Administrador',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text('Ingresa tu PIN de seguridad (6 dígitos)',
+                      style: TextStyle(color: Colors.white54, fontSize: 12)),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _pinCtrl,
@@ -380,9 +404,21 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                   ),
                   const SizedBox(height: 24),
                   FilledButton.icon(
-                    onPressed: _autenticarAdmin,
-                    icon: const Icon(Icons.login),
-                    label: const Text('Ingresar'),
+                    onPressed: _isValidatingPin ? null : _autenticarAdmin,
+                    icon: _isValidatingPin
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.login),
+                    label: Text(_isValidatingPin ? 'Validando...' : 'Ingresar'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () => context.push('/debug/logs'),
+                    icon: const Icon(Icons.bug_report_outlined, size: 16),
+                    label: const Text('Ver logs de diagnóstico'),
                   ),
                 ],
               ),
@@ -397,6 +433,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         title: const Text('Configuración de Negocio'),
         backgroundColor: const Color(0xFF121B2B),
         actions: [
+          IconButton(
+            tooltip: 'Ver logs de diagnóstico',
+            icon: const Icon(Icons.bug_report_outlined),
+            onPressed: () => context.push('/debug/logs'),
+          ),
           IconButton(
             tooltip: 'Series y correlativos',
             icon: const Icon(Icons.confirmation_number_outlined),
