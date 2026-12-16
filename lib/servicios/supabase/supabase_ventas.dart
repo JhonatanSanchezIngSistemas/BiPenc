@@ -156,7 +156,7 @@ Future<Venta?> _registrarVenta({
           'nombre_cliente': nombreCliente,
           'estado_sunat': 'EMITIDO',
         })
-        .select()
+        .select('id, created_at, correlativo, operacion_gravada, igv, total, serie')
         .single();
 
     RegistroApp.info(
@@ -193,91 +193,212 @@ Future<bool> _anularVentaEnNube({
   required String aliasUsuario,
 }) async {
   try {
-    final now = DateTime.now().toIso8601String();
-    final ok = await ServicioSupabase._updateVentaAnulacionWithCompatibility(
-      correlativo: correlativo,
-      payload: {
-        'anulado': true,
-        'anulado_motivo': motivo,
-        'anulado_at': now,
-        'anulado_por': aliasUsuario,
-        'estado': 'ANULADO',
-        'estado_sunat': 'ANULADO',
-      },
-    );
-    return ok;
+    final res = await ServicioSupabase.client
+        .rpc('anular_venta_con_reversion', params: {
+          'p_correlativo': correlativo.trim(),
+          'p_motivo': motivo.trim(),
+          'p_alias_usuario': aliasUsuario.trim(),
+          'p_motivo_cod': '01',
+        })
+        .timeout(const Duration(seconds: 20));
+    if (res is Map && res['ok'] == true) {
+      return true;
+    }
+    return false;
   } catch (e) {
-    RegistroApp.error('Error anulando venta en nube', tag: 'VENTAS', error: e);
+    RegistroApp.error('Error anulando venta con reversión en nube', tag: 'VENTAS', error: e);
     return false;
   }
 }
 
-Future<(bool success, String? docId)> _insertarVentaWaterfall(Venta venta) async {
+final _uuidRegex = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+
+bool _isValidUuid(String? value) =>
+    value != null && _uuidRegex.hasMatch(value.trim());
+
+String _resolverIdempotencyKey(Venta venta) {
+  final existing = venta.idempotencyKey?.trim();
+  if (_isValidUuid(existing)) return existing!;
+  final seed = (venta.correlativo ?? venta.id).trim();
+  final bytes = List<int>.from(md5.convert(utf8.encode(seed)).bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final h = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
+      '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+String _mapSunatTipoCod(TipoComprobante tipo) {
+  switch (tipo) {
+    case TipoComprobante.factura:
+      return '01';
+    case TipoComprobante.notaVenta:
+      return 'NV';
+    case TipoComprobante.boleta:
+      return '03';
+  }
+}
+
+String _mapMetodoPagoSql(MetodoPago metodo) {
+  switch (metodo) {
+    case MetodoPago.yapePlin:
+      return 'yape';
+    case MetodoPago.tarjeta:
+      return 'tarjeta';
+    case MetodoPago.efectivo:
+      return 'efectivo';
+  }
+}
+
+Map<String, dynamic> _buildVentaPayloadV2(Venta venta) {
+  final sunatCod = _mapSunatTipoCod(venta.tipoComprobante);
+  final orderUuid = _isValidUuid(venta.orderListId) ? venta.orderListId : null;
+  final docIdUuid = _isValidUuid(venta.id) ? venta.id : null;
+  return {
+    if (docIdUuid != null) 'id': docIdUuid,
+    'correlativo': venta.correlativo ?? venta.id,
+    'serie': venta.serie,
+    'fecha': venta.fecha.toIso8601String(),
+    'total': venta.total,
+    'subtotal': venta.operacionGravada,
+    'operacion_gravada': venta.operacionGravada,
+    'igv': venta.igv,
+    'metodo_pago': _mapMetodoPagoSql(venta.metodoPago),
+    'documento_cliente': venta.documentoCliente,
+    'nombre_cliente': venta.nombreCliente,
+    if (venta.aliasVendedor != null) 'alias_vendedor': venta.aliasVendedor,
+    'tipo_comprobante_cod': sunatCod,
+    'sunat_tipo_cod': sunatCod,
+    'estado_sunat': sunatCod == 'NV' ? 'no_aplica' : 'pendiente',
+    'despachado': venta.despachado,
+    if (orderUuid != null) 'order_list_id': orderUuid,
+    'client_created_at': venta.fecha.toIso8601String(),
+  };
+}
+
+List<Map<String, dynamic>> _buildItemsPayloadV2(Venta venta) {
+  return venta.items.map((i) {
+    final prodId = int.tryParse(i.producto.id.trim());
+    final baseSinIgv = i.afectacionIgv == '10' ? i.subtotal / 1.18 : i.subtotal;
+    final igvItem = double.parse((i.subtotal - baseSinIgv).toStringAsFixed(2));
+    return {
+      'producto_id': prodId,
+      'presentacion_id': i.presentacion.id,
+      'cantidad': i.cantidad,
+      'factor_conversion': i.presentacion.conversionFactor,
+      'precio_unitario': i.precioActual,
+      'precio_lista': i.presentacion.getPriceByType('NORMAL'),
+      'precio_override': i.manualPriceOverride,
+      'subtotal': i.subtotal,
+      'afectacion_igv': i.afectacionIgv,
+      'igv_item': igvItem,
+      'producto_nombre_snapshot': i.producto.nombre,
+    };
+  }).toList(growable: false);
+}
+
+List<Map<String, dynamic>> _buildPagosPayloadV2(Venta venta) {
+  if (venta.total <= 0) return const [];
+  return [
+    {'metodo': _mapMetodoPagoSql(venta.metodoPago), 'monto': venta.total},
+  ];
+}
+
+String? _extractVentaIdFromV2Response(dynamic res) {
+  if (res is Map && res['venta_id'] != null) return res['venta_id'].toString();
+  if (res is String && res.isNotEmpty) return res;
+  return res?.toString();
+}
+
+bool _isMissingRpcError(PostgrestException e) {
+  if (e.code == 'PGRST202' || e.code == '42883') return true;
+  return e.message.contains('registrar_venta_v2') &&
+      e.message.contains('Could not find the function');
+}
+
+Future<(bool success, String? docId)> _fallbackLegacyWaterfall(
+  Venta venta,
+) async {
+  final itemsData = venta.items
+      .map((i) => {
+            'sku': i.producto.id,
+            'nombre': i.producto.nombre,
+            'marca': i.producto.marca,
+            'cantidad': i.cantidad,
+            'presentacion_id': i.presentacion.id,
+            'presentacion_nombre': i.presentacion.name,
+            'unidades_totales': i.unidadesTotales,
+            'precio': i.precioActual,
+          })
+      .toList();
+  final docData = {
+    'correlativo': venta.correlativo ?? venta.id,
+    'serie': venta.serie,
+    'tipo_comprobante_cod': _mapSunatTipoCod(venta.tipoComprobante),
+    'items': itemsData,
+    'nombre_cliente': venta.nombreCliente,
+    'dni_cliente': venta.documentoCliente,
+    if (_isValidUuid(venta.orderListId)) 'order_list_id': venta.orderListId,
+    'operacion_gravada': venta.operacionGravada,
+    'subtotal': venta.operacionGravada,
+    'igv': venta.igv,
+    'total': venta.total,
+    'metodo_pago': venta.metodoPago.name.toUpperCase(),
+    'despachado': venta.despachado,
+  };
+  final docId = await _insertVentaWithItemsBestEffort(
+    ventaPayload: docData,
+    itemsNormalized: _itemsForVentaItemsFromVenta(venta),
+  );
+  return (true, docId);
+}
+
+Future<(bool success, String? docId)> _insertarVentaWaterfall(
+  Venta venta,
+) async {
   try {
-    // 1. Validar que hay conexión
-    final isOnline = await _checkConectividad();
-    if (!isOnline) {
-      RegistroApp.warning('Sin conexión. Venta será guardada offline.',
-          tag: 'WATERFALL');
+    if (!await _checkConectividad()) {
+      RegistroApp.warning(
+        'Sin conexión. Venta será guardada offline.',
+        tag: 'WATERFALL',
+      );
       return (false, null);
     }
-
-    final itemsData = venta.items
-        .map((i) => {
-              'sku': i.producto.id,
-              'nombre': i.producto.nombre,
-              'marca': i.producto.marca,
-              'cantidad': i.cantidad,
-              'presentacion_id': i.presentacion.id,
-              'presentacion_nombre': i.presentacion.name,
-              'unidades_totales': i.unidadesTotales,
-              'precio': i.precioActual,
-            })
-        .toList();
-
-    // 2. Preparar datos de venta (modelo unificado con tabla `ventas`)
-    final docData = {
-      'correlativo': venta.id,
-      'serie': venta.serie,
-      'tipo_comprobante_cod':
-          venta.tipoComprobante == TipoComprobante.factura ? '01' : '03',
-      'items': itemsData,
-      'nombre_cliente': venta.nombreCliente,
-      'dni_cliente': venta.documentoCliente,
-      if (venta.orderListId != null) 'order_list_id': venta.orderListId,
-      'operacion_gravada': venta.operacionGravada,
-      'subtotal': venta.operacionGravada,
-      'igv': venta.igv,
-      'total': venta.total,
-      'metodo_pago': venta.metodoPago.name.toUpperCase(),
-      'despachado': false,
-    };
-
-    // 3. Insertar venta e items de forma atómica (RPC) o best-effort.
-    final itemsNormalized = _itemsForVentaItemsFromVenta(venta);
-    final docId = await _insertVentaWithItemsBestEffort(
-      ventaPayload: docData,
-      itemsNormalized: itemsNormalized,
-    );
-
-    // 5. Log de éxito
+    final res = await ServicioSupabase.client
+        .rpc('registrar_venta_v2', params: {
+          'p_idempotency_key': _resolverIdempotencyKey(venta),
+          'p_venta': _buildVentaPayloadV2(venta),
+          'p_items': _buildItemsPayloadV2(venta),
+          'p_pagos': _buildPagosPayloadV2(venta),
+          'p_permitir_sin_stock': true,
+        })
+        .timeout(const Duration(seconds: 30));
+    final docId = _extractVentaIdFromV2Response(res);
     RegistroApp.info(
       'Venta guardada en Supabase: $docId | Total: S/.${venta.total.toStringAsFixed(2)}',
       tag: 'WATERFALL',
     );
-
     return (true, docId);
-  } on TimeoutException catch (_) {
+  } on PostgrestException catch (e) {
+    if (_isMissingRpcError(e)) return _fallbackLegacyWaterfall(venta);
+    RegistroApp.error(
+      'Error PostgreSQL al guardar venta: ${e.message}',
+      tag: 'WATERFALL',
+      error: e,
+    );
+    return (false, e.message);
+  } on TimeoutException {
     RegistroApp.warning(
       'Timeout guardando en Supabase. Fallback a SQLite.',
       tag: 'WATERFALL',
     );
     return (false, null);
-  } on PostgrestException catch (e) {
-    RegistroApp.error(
-      'Error PostgreSQL al guardar venta: ${e.message}',
+  } on SocketException {
+    RegistroApp.warning(
+      'Red no disponible guardando en Supabase. Fallback a SQLite.',
       tag: 'WATERFALL',
-      error: e,
     );
     return (false, null);
   } catch (e, st) {
@@ -285,8 +406,8 @@ Future<(bool success, String? docId)> _insertarVentaWaterfall(Venta venta) async
       'Error inesperado en Waterfall sync',
       tag: 'WATERFALL',
       error: e,
+      stackTrace: st,
     );
-    debugPrint('Stack trace: $st');
     return (false, null);
   }
 }

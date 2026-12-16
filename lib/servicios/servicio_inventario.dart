@@ -22,9 +22,10 @@ class ServicioInventario {
     try {
       final response = await client
           .from('productos')
-          .select()
+          .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial')
           .eq('estado', EstadoProducto.activo)
-          .order('updated_at', ascending: false);
+          .order('updated_at', ascending: false)
+          .limit(100);
 
       return (response as List)
           .map((p) => ServicioBackend.mapToProducto(p as Map<String, dynamic>))
@@ -39,7 +40,7 @@ class ServicioInventario {
     try {
       final response = await client
           .from('productos')
-          .select()
+          .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial')
           .eq('id', productId)
           .maybeSingle();
 
@@ -55,7 +56,7 @@ class ServicioInventario {
     try {
       final response = await client
           .from('productos')
-          .select()
+          .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial')
           .ilike('sku', '%${skuCode.trim()}%')
           .eq('estado', EstadoProducto.activo)
           .limit(20);
@@ -127,7 +128,9 @@ class ServicioInventario {
       if (exactLocal.isNotEmpty) {
         return (true, exactLocal.first.id);
       }
-    } catch (_) {}
+    } catch (e) {
+      RegistroApp.warn('Error consultando SKU en SQLite local', tag: 'INVENTORY', error: e);
+    }
 
     try {
       final response = await client
@@ -152,8 +155,9 @@ class ServicioInventario {
       return pres.first.getPriceByType('NORMAL');
     }
     try {
+      final numericId = int.tryParse(producto.id.trim());
       final data = {
-        'id': producto.id,
+        if (numericId != null) 'id': numericId,
         'sku': normalizedSku,
         'nombre': producto.nombre,
         'marca': producto.marca,
@@ -167,6 +171,10 @@ class ServicioInventario {
         'imagen_url': producto.imagenPath,
         'descripcion': producto.descripcion,
         'estado': producto.estado,
+        'piso_almacen': producto.pisoAlmacen,
+        'caja_contenedor': producto.cajaContenedor,
+        'campana_temporada': producto.campanaTemporada,
+        'stock_actual': producto.stockActual,
         'updated_at': DateTime.now().toIso8601String(),
       };
 
@@ -175,12 +183,13 @@ class ServicioInventario {
     } catch (e) {
       RegistroApp.warning('Supabase no disponible para producto ${producto.skuCode}, encolando sync: $e', tag: 'INVENTORY');
       final syncId = 'prod_upsert_${producto.id}_${DateTime.now().millisecondsSinceEpoch}';
+      final numericId = int.tryParse(producto.id.trim());
       await ServicioDbLocal.insertarEnSyncQueueV2(
         id: syncId,
         tabla: 'productos',
         operacion: 'UPSERT',
         datosJson: jsonEncode({
-          'id': producto.id,
+          if (numericId != null) 'id': numericId,
           'sku': normalizedSku,
           'nombre': producto.nombre,
           'marca': producto.marca,
@@ -194,6 +203,10 @@ class ServicioInventario {
           'imagen_url': producto.imagenPath,
           'descripcion': producto.descripcion,
           'estado': producto.estado,
+          'piso_almacen': producto.pisoAlmacen,
+          'caja_contenedor': producto.cajaContenedor,
+          'campana_temporada': producto.campanaTemporada,
+          'stock_actual': producto.stockActual,
           'updated_at': DateTime.now().toIso8601String(),
         }),
       );
@@ -240,7 +253,7 @@ class ServicioInventario {
     try {
       final response = await client
           .from('productos')
-          .select()
+          .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial')
           .ilike('nombre', '%${query.trim()}%')
           .eq('estado', EstadoProducto.activo)
           .limit(20);
@@ -258,10 +271,11 @@ class ServicioInventario {
     try {
       final response = await client
           .from('productos')
-          .select()
+          .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial')
           .eq('categoria', category)
           .eq('estado', EstadoProducto.activo)
-          .order('nombre', ascending: true);
+          .order('nombre', ascending: true)
+          .limit(100);
 
       return (response as List)
           .map((p) => ServicioBackend.mapToProducto(p as Map<String, dynamic>))

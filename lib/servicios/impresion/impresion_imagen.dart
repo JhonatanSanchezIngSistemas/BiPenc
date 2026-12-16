@@ -1,6 +1,51 @@
 part of '../servicio_impresion.dart';
 
 mixin _ImpresionImagen on _ConexionImpresion {
+  static List<int>? _cachedLogo80;
+  static List<int>? _cachedLogo58;
+
+  /// Pre-genera y cachea los bytes ESC/POS del isotipo centrado en 576/384 dots.
+  Future<List<int>?> generarBytesLogo(
+    Generator generator, {
+    required bool is80mm,
+  }) async {
+    final cached = is80mm ? _cachedLogo80 : _cachedLogo58;
+    if (cached != null) return cached;
+
+    try {
+      ByteData? data;
+      try {
+        data = await rootBundle.load('assets/logo/isotipo-leon.png');
+      } catch (_) {
+        data = await rootBundle.load('assets/logo/logo.png');
+      }
+      final src = img.decodeImage(data.buffer.asUint8List());
+      if (src == null) return null;
+
+      final cropped = _recortarMargenesVacios(src);
+      final canvasW = is80mm ? 576 : 384;
+      final logoW = is80mm ? 216 : 168;
+      final scaled = img.copyResize(cropped,
+          width: logoW, interpolation: img.Interpolation.average);
+      final canvas = img.Image(width: canvasW, height: scaled.height);
+      img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
+      final offsetX = ((canvasW - scaled.width) / 2).round();
+      _componerSobreBlanco(canvas, scaled, offsetX: offsetX);
+
+      final mono = _applyDitherOrThreshold(img.grayscale(canvas));
+      final bytes = <int>[0x1B, 0x61, 0x00, ...empaquetarGsV0(mono)];
+      if (is80mm) {
+        _cachedLogo80 = bytes;
+      } else {
+        _cachedLogo58 = bytes;
+      }
+      return bytes;
+    } catch (e) {
+      RegistroApp.warn('No se pudo renderizar logo térmico: $e', tag: 'BT');
+      return null;
+    }
+  }
+
   /// Convierte un logo a monocromo (dithering Floyd-Steinberg) para ticket térmico.
   /// Devuelve bytes PNG listos para esc_pos.
   Future<List<int>?> logoMonocromo(String path) async {
@@ -20,6 +65,85 @@ mixin _ImpresionImagen on _ConexionImpresion {
     } catch (e) {
       RegistroApp.warn('Logo monocromo falló: $e', tag: 'BT');
       return null;
+    }
+  }
+
+  /// Empaqueta una imagen monocroma en comando ESC/POS `GS v 0` (`1D 76 30 00`).
+  /// Garantiza bit 0 para blanco (>= 128) y bit 1 para negro (< 128).
+  static List<int> empaquetarGsV0(img.Image mono) {
+    final widthBytes = (mono.width + 7) ~/ 8;
+    final height = mono.height;
+    final out = <int>[
+      0x1D,
+      0x76,
+      0x30,
+      0x00,
+      widthBytes & 0xFF,
+      (widthBytes >> 8) & 0xFF,
+      height & 0xFF,
+      (height >> 8) & 0xFF,
+    ];
+
+    for (int y = 0; y < height; y++) {
+      for (int bx = 0; bx < widthBytes; bx++) {
+        int byteVal = 0;
+        for (int bit = 0; bit < 8; bit++) {
+          final x = bx * 8 + bit;
+          if (x < mono.width) {
+            final p = mono.getPixel(x, y);
+            final lum = img.getLuminanceRgb(p.r, p.g, p.b);
+            if (lum < 128) {
+              byteVal |= (1 << (7 - bit));
+            }
+          }
+        }
+        out.add(byteVal);
+      }
+    }
+    return out;
+  }
+
+  /// Recorta márgenes transparentes o casi blancos alrededor del isotipo.
+  img.Image _recortarMargenesVacios(img.Image src) {
+    int minX = src.width, minY = src.height, maxX = -1, maxY = -1;
+    for (int y = 0; y < src.height; y++) {
+      for (int x = 0; x < src.width; x++) {
+        final p = src.getPixel(x, y);
+        final alpha = p.a;
+        final isBlank = alpha < 20 || (p.r > 245 && p.g > 245 && p.b > 245);
+        if (!isBlank) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return src;
+    return img.copyCrop(
+      src,
+      x: minX,
+      y: minY,
+      width: (maxX - minX + 1).clamp(1, src.width),
+      height: (maxY - minY + 1).clamp(1, src.height),
+    );
+  }
+
+  /// Mezcla alfa explícita sobre fondo blanco puro `(255, 255, 255)`.
+  void _componerSobreBlanco(
+    img.Image canvas,
+    img.Image logo, {
+    required int offsetX,
+  }) {
+    for (int y = 0; y < logo.height; y++) {
+      for (int x = 0; x < logo.width; x++) {
+        final p = logo.getPixel(x, y);
+        final a = (p.a / 255.0).clamp(0.0, 1.0);
+        final r = (p.r * a + 255 * (1 - a)).round().clamp(0, 255);
+        final g = (p.g * a + 255 * (1 - a)).round().clamp(0, 255);
+        final b = (p.b * a + 255 * (1 - a)).round().clamp(0, 255);
+        canvas.setPixelRgb(offsetX + x, y, r, g, b);
+      }
     }
   }
 

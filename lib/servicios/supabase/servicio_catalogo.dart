@@ -6,7 +6,7 @@ class ServicioCatalogoSupabase {
   static SupabaseClient get _client => Supabase.instance.client;
 
   /// Obtiene stream de productos en tiempo real.
-  static Stream<List<Map<String, dynamic>>> streamProductos({int limit = 100}) {
+  static Stream<List<Map<String, dynamic>>> streamProductos({int limit = 500}) {
     return _client
         .from('productos')
         .stream(primaryKey: ['id'])

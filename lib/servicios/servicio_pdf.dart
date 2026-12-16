@@ -6,10 +6,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
+import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/utilidades/fiscal.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
+import 'package:bipenc/servicios/sunat/generador_qr_sunat.dart';
 
 /// Generador de PDF minimalista, 2 columnas y sin grillas.
 class ServicioPdf {
@@ -49,16 +51,29 @@ class ServicioPdf {
 
     final pdf = pw.Document();
 
-    final qrString = qrData ?? _buildSunatQr(
-      rucEmisor: empresa.ruc,
-      tipoDoc: tipo.toUpperCase().contains('FACTURA') ? '01' : '03',
-      correlativo: correlativo,
-      total: total,
-      igv: igvCalc,
-      fechaEmision: DateTime.now(),
-      hashCpb: hashCpb,
-      dniRuc: dniRuc,
-    );
+    final esNotaVenta =
+        tipo.toUpperCase().contains('NOTA') || tipo.toUpperCase().contains('TICKET');
+    final esFactura = tipo.toUpperCase().contains('FACTURA');
+    final fechaIso = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+    final qrString = qrData ?? (esNotaVenta
+        ? 'BIPENC|NV|$correlativo|${total.toStringAsFixed(2)}|$fechaIso'
+        : _buildSunatQr(
+            rucEmisor: empresa.ruc,
+            tipoDoc: esFactura ? '01' : '03',
+            correlativo: correlativo,
+            total: total,
+            igv: igvCalc,
+            fechaEmision: DateTime.now(),
+            hashCpb: hashCpb,
+            dniRuc: dniRuc,
+          ));
+
+    final pieLegal = esNotaVenta
+        ? 'Nota de Venta - Control interno (Sin validez tributaria)'
+        : (esFactura
+            ? 'Representación impresa de la Factura Electrónica - Consulte en sunat.gob.pe'
+            : 'Representación impresa de la Boleta de Venta Electrónica - Consulte en sunat.gob.pe');
 
     pdf.addPage(
       pw.MultiPage(
@@ -79,7 +94,7 @@ class ServicioPdf {
           pw.SizedBox(height: 8),
           pw.Center(
             child: pw.Text(
-              empresa.footerText,
+              pieLegal,
               style: const pw.TextStyle(fontSize: 9),
               textAlign: pw.TextAlign.center,
             ),
@@ -317,23 +332,26 @@ class ServicioPdf {
     String? dniRuc,
   }) {
     final parts = correlativo.split('-');
-    final serie = parts.isNotEmpty ? parts.first : '';
+    final serie = parts.isNotEmpty ? parts.first : 'B001';
     final numero = parts.length > 1 ? parts[1] : correlativo;
-    final fechaStr = DateFormat('yyyy-MM-dd').format(fechaEmision);
-    final List<String> fields = [
-      rucEmisor,
-      tipoDoc,
-      serie,
-      numero,
-      igv.toStringAsFixed(2),
-      total.toStringAsFixed(2),
-      fechaStr,
-      (hashCpb ?? '').trim(),
-    ];
-    if (dniRuc != null && dniRuc.isNotEmpty) {
-      fields.add(dniRuc);
-    }
-    return fields.join('|');
+    final tipoDocId = (dniRuc ?? '').trim().length == 11
+        ? '6'
+        : (dniRuc ?? '').trim().length == 8
+            ? '1'
+            : '0';
+
+    return GeneradorQrSunat.construirCadena(
+      rucEmisor: rucEmisor,
+      tipoComprobante: tipoDoc,
+      serie: serie,
+      correlativo: numero,
+      totalIgv: igv,
+      totalVenta: total,
+      fechaEmision: fechaEmision,
+      tipoDocCliente: tipoDocId,
+      numDocCliente: dniRuc ?? '',
+      hashDigest: hashCpb,
+    );
   }
 
   static pw.Widget _terminos(String terminos) {
@@ -437,13 +455,14 @@ class _Empresa {
     required this.terminosPdf,
   });
   factory _Empresa.fromMap(Map<String, dynamic>? m) {
+    final def = ConfiguracionNegocio.defaultConfig();
     return _Empresa(
       logoUrl: m?['logo_url']?.toString(),
-      ruc: (m?['ruc'] ?? '00000000000').toString(),
-      razonSocial: (m?['razon_social'] ?? 'BiPenc').toString(),
-      direccion: (m?['direccion'] ?? 'Ciudad Principal').toString(),
+      ruc: (m?['ruc'] ?? def.ruc).toString(),
+      razonSocial: (m?['razon_social'] ?? def.nombre).toString(),
+      direccion: (m?['direccion'] ?? def.direccion).toString(),
       footerText: (m?['footer_text'] ??
-              'Gracias por su compra en BiPenc - Representación impresa de la Boleta Electrónica')
+              '${def.mensajeDespedida} - Representación impresa de la Boleta Electrónica')
           .toString(),
       terminosPdf: (m?['terminos_pdf'] ?? '').toString(),
     );

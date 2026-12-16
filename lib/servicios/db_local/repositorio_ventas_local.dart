@@ -8,6 +8,18 @@ class RepositorioVentasLocal {
         where: 'venta_id = ?', whereArgs: [ventaId], orderBy: 'id ASC');
   }
 
+  static String _generarUuidV4() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+    final h = bytes.map(hex).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
+        '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
+  /// Guarda la venta, sus ítems y descuenta stock local de forma atómica.
   static Future<({int ventaId, String correlativo})>
       guardarVentaPendienteAtomica({
     required List<ItemCarrito> items,
@@ -23,8 +35,13 @@ class RepositorioVentasLocal {
     String metodoPago = 'EFECTIVO',
     bool estaSincronizado = false,
     String? orderListId,
+    String? idempotencyKey,
   }) async {
     final db = await ServicioDbLocal.database;
+    final idempKeyFinal =
+        (idempotencyKey != null && idempotencyKey.trim().isNotEmpty)
+            ? idempotencyKey.trim()
+            : _generarUuidV4();
 
     return await db.transaction((txn) async {
       final itemsData = items
@@ -40,8 +57,13 @@ class RepositorioVentasLocal {
                 'cantidad': i.cantidad,
                 'presentacion_id': i.presentacion.id,
                 'presentacion_nombre': i.presentacion.name,
+                'conversion_factor': i.presentacion.conversionFactor,
                 'unidades_totales': i.unidadesTotales,
                 'precio': i.precioActual,
+                'precio_normal': i.presentacion.getPriceByType('NORMAL'),
+                'precio_override': i.manualPriceOverride,
+                'precio_lock_manual': i.manualPriceLocked,
+                'afectacion_igv': i.afectacionIgv,
                 'subtotal': i.subtotal,
               })
           .toList();
@@ -72,7 +94,7 @@ class RepositorioVentasLocal {
       final corrFinal = correlativo ??
           await _siguienteCorrelativoTxn(
             txn,
-            tipoComprobante == TipoComprobante.factura ? '01' : '03',
+            _tipoDocCodigo(tipoComprobante),
           );
 
       final ventaId = await txn.insert('ventas_pendientes', {
@@ -94,6 +116,7 @@ class RepositorioVentasLocal {
         'estado_sunat': estaSincronizado ? 'EMITIDO' : 'PENDIENTE',
         'items_json': jsonEncode(itemsData),
         'order_list_id': orderListId,
+        'idempotency_key': idempKeyFinal,
       });
 
       final ahoraTs = DateTime.now().toIso8601String();
@@ -431,11 +454,28 @@ class RepositorioVentasLocal {
     });
   }
 
+  static String _tipoDocCodigo(TipoComprobante tipo) {
+    switch (tipo) {
+      case TipoComprobante.factura:
+        return '01';
+      case TipoComprobante.boleta:
+        return '03';
+      case TipoComprobante.notaVenta:
+        return '00';
+    }
+  }
+
+  static String _obtenerSerieDefecto(String tipoDoc) {
+    if (tipoDoc == '01') return 'F001';
+    if (tipoDoc == '00') return 'NV01';
+    return 'B001';
+  }
+
   static Future<String> _siguienteCorrelativoTxn(
     DatabaseExecutor txn,
     String tipoDoc,
   ) async {
-    final defaultSerie = tipoDoc == '01' ? 'F001' : 'B001';
+    final defaultSerie = _obtenerSerieDefecto(tipoDoc);
     final rows = await txn.query(
       'config_correlativos',
       where: 'tipo_documento = ?',

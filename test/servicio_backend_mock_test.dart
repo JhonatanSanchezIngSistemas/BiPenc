@@ -109,6 +109,9 @@ class MockProveedorBackend implements ProveedorBackend {
     required String apellido,
     required String alias,
     String? avatarUrl,
+    DateTime? fechaNacimiento,
+    String? telefono,
+    bool? perfilCompletado,
   }) async =>
       true;
   @override
@@ -127,6 +130,12 @@ class MockProveedorBackend implements ProveedorBackend {
       null;
   @override
   Future<double?> obtenerIgvRate() async => null;
+
+  @override
+  Future<bool?> obtenerCajaEnabled() async => null;
+
+  @override
+  Future<bool?> verificarPinAdmin(String pin) async => null;
 
   @override
   Future<bool?> obtenerStockHabilitado() async => true;

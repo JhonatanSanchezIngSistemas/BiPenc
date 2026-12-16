@@ -11,6 +11,11 @@ class ServicioPedidos {
   static final ServicioPedidos _instance = ServicioPedidos._internal();
   final client = Supabase.instance.client;
 
+  static const String _columnasPedido =
+      'id, alias_vendedor, cliente_nombre, cliente_telefono, monto_adelantado, '
+      'total_estimado, fecha_recojo, estado, fotos_urls, items, notas, '
+      'created_at, updated_at, correlativo_comprobante, codigo_corto, expira_at, origen';
+
   factory ServicioPedidos() => _instance;
   ServicioPedidos._internal();
 
@@ -21,7 +26,7 @@ class ServicioPedidos {
     int limit = 50,
   }) async {
     try {
-      dynamic query = client.from('order_lists').select();
+      dynamic query = client.from('order_lists').select(_columnasPedido);
       if (estado != null && estado.trim().isNotEmpty) {
         query = query.eq('estado', estado.trim());
       }
@@ -74,8 +79,11 @@ class ServicioPedidos {
   /// Obtener lista de pedidos por ID
   Future<Pedido?> getPedidoById(String id) async {
     try {
-      final response =
-          await client.from('order_lists').select().eq('id', id).maybeSingle();
+      final response = await client
+          .from('order_lists')
+          .select(_columnasPedido)
+          .eq('id', id)
+          .maybeSingle();
 
       if (response == null) return null;
       return Pedido.fromJson(response);
@@ -129,8 +137,11 @@ class ServicioPedidos {
         'updated_at': now.toIso8601String(),
       };
 
-      final response =
-          await client.from('order_lists').insert(payload).select().single();
+      final response = await client
+          .from('order_lists')
+          .insert(payload)
+          .select(_columnasPedido)
+          .single();
 
       final created = Pedido.fromJson(response);
       RegistroApp.info(
@@ -243,7 +254,10 @@ class ServicioPedidos {
           await client.storage.from('pedidos').remove([uploadedPath]);
           RegistroApp.warning('Foto huérfana eliminada: $uploadedPath',
               tag: 'ORDER_LIST');
-        } catch (_) {}
+        } catch (storageError) {
+          RegistroApp.warn('No se pudo remover foto huérfana del storage',
+              tag: 'ORDER_LIST', error: storageError);
+        }
       }
       return (false, null);
     }
@@ -351,5 +365,34 @@ class ServicioPedidos {
       return false;
     }
     return cancelPedido(id);
+  }
+
+  /// Ejecuta la función RPC para marcar pedidos expirados (>2 horas) como CANCELADOS
+  Future<int> limpiarPedidosExpirados() async {
+    try {
+      final res = await client.rpc('marcar_pedidos_expirados');
+      final total = (res as num?)?.toInt() ?? 0;
+      RegistroApp.info('Pedidos expirados cancelados: $total', tag: 'ORDER_LIST');
+      return total;
+    } catch (e) {
+      RegistroApp.error('Error limpiando pedidos expirados',
+          tag: 'ORDER_LIST', error: e);
+      return 0;
+    }
+  }
+
+  /// Obtiene los pedidos generados desde el catálogo web
+  Future<List<Pedido>> getPedidosWeb({String? estado, int limit = 50}) async {
+    try {
+      dynamic query = client.from('order_lists').select(_columnasPedido).eq('origen', 'CATALOGO_WEB');
+      if (estado != null && estado.trim().isNotEmpty) {
+        query = query.eq('estado', estado.trim());
+      }
+      final response = await query.order('created_at', ascending: false).limit(limit);
+      return (response as List).map((it) => Pedido.fromJson(it)).toList();
+    } catch (e) {
+      RegistroApp.error('Error obteniendo pedidos web', tag: 'ORDER_LIST', error: e);
+      return [];
+    }
   }
 }

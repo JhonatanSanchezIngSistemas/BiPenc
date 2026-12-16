@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -10,11 +11,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/datos/modelos/presentacion.dart';
 import 'package:bipenc/utilidades/alias.dart';
-import 'package:bipenc/servicios/servicio_base_datos_local.dart';
+import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:bipenc/utilidades/fiscal.dart';
 import 'package:path/path.dart' as p;
 import 'package:bipenc/datos/modelos/venta.dart';
+import 'package:bipenc/datos/modelos/metodo_pago.dart';
 import 'package:bipenc/servicios/servicio_configuracion.dart';
 import 'package:bipenc/base/constantes/categorias_producto.dart';
 import 'package:bipenc/base/constantes/estados_producto.dart';
@@ -55,7 +57,7 @@ class ServicioSupabase {
     try {
       final res = await client
           .from('document_cache')
-          .select()
+          .select('numero, tipo, nombre, direccion, cached_at, expires_at')
           .eq('numero', numero)
           .maybeSingle();
       return res;
@@ -107,13 +109,27 @@ class ServicioSupabase {
     try {
       final res = await client
           .from('empresa_config')
-          .select()
+          .select('id, ruc, razon_social, nombre_comercial, direccion, '
+                  'celular, telefono, email, logo_url, moneda, ticket_header, '
+                  'caja_enabled, igv_rate')
           .eq('id', 1)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 5));
+      if (res != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('cached_empresa_config_v1', jsonEncode(res));
+      }
       return res;
     } catch (e) {
-      RegistroApp.error('Error obteniendo empresa_config',
+      RegistroApp.warn('empresa_config offline, usando caché local',
           tag: 'EMPRESA', error: e);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('cached_empresa_config_v1');
+        if (raw != null && raw.isNotEmpty) {
+          return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        }
+      } catch (_) {}
       return null;
     }
   }
@@ -152,7 +168,8 @@ class ServicioSupabase {
       if (resolvedVentaId == null) return [];
       final data = await client
           .from('venta_items')
-          .select()
+          .select('id, venta_id, producto_id, descripcion, cantidad, '
+                  'precio_unitario, subtotal, descuento, sku')
           .eq('venta_id', resolvedVentaId)
           .timeout(const Duration(seconds: 15));
       return (data as List).map((e) => e as Map<String, dynamic>).toList();
@@ -281,7 +298,7 @@ class ServicioSupabase {
         return await client
             .from('ventas')
             .insert(workingPayload)
-            .select()
+            .select('id, correlativo')
             .single()
             .timeout(const Duration(seconds: 30));
       } on PostgrestException catch (e) {
@@ -291,50 +308,6 @@ class ServicioSupabase {
       }
     }
     throw Exception('No se pudo insertar venta por compatibilidad de columnas');
-  }
-
-  static Future<bool> _updateVentaAnulacionWithCompatibility({
-    required String correlativo,
-    required Map<String, dynamic> payload,
-  }) async {
-    var current = Map<String, dynamic>.from(payload);
-    for (var attempt = 0; attempt < 6; attempt++) {
-      try {
-        await client
-            .from('ventas')
-            .update(current)
-            .eq('correlativo', correlativo);
-        return true;
-      } on PostgrestException catch (e) {
-        if (_isMissingColumnError(e, 'anulado') &&
-            current.containsKey('anulado')) {
-          current.remove('anulado');
-          continue;
-        }
-        if (_isMissingColumnError(e, 'anulado_motivo') &&
-            current.containsKey('anulado_motivo')) {
-          current.remove('anulado_motivo');
-          continue;
-        }
-        if (_isMissingColumnError(e, 'anulado_at') &&
-            current.containsKey('anulado_at')) {
-          current.remove('anulado_at');
-          continue;
-        }
-        if (_isMissingColumnError(e, 'anulado_por') &&
-            current.containsKey('anulado_por')) {
-          current.remove('anulado_por');
-          continue;
-        }
-        if (_isMissingColumnError(e, 'estado') &&
-            current.containsKey('estado')) {
-          current.remove('estado');
-          continue;
-        }
-        rethrow;
-      }
-    }
-    return false;
   }
 
   /// Genera/obtiene el siguiente correlativo desde el RPC nativo.
@@ -407,7 +380,8 @@ class ServicioSupabase {
 
   static Future<List<Map<String, dynamic>>> obtenerConfigCorrelativos() async {
     try {
-      final res = await client.from('config_correlativos').select();
+      final res = await client.from('config_correlativos')
+          .select('id, tipo_documento, serie, ultimo_numero');
       return (res as List).cast<Map<String, dynamic>>();
     } catch (e) {
       RegistroApp.error('Error obteniendo config_correlativos',
@@ -465,15 +439,21 @@ class ServicioSupabase {
   // Configuración Global y Versiones
   // ──────────────────────────────────────────────
 
-  /// Obtiene la versión mínima requerida desde Supabase
+  /// Obtiene la versión mínima requerida desde Supabase (con caché offline)
   static Future<String?> obtenerVersionMinima() async {
     try {
       final res = await client
           .from('store_config')
           .select('min_version')
           .eq('id', 1)
-          .maybeSingle();
-      return res?['min_version']?.toString();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 5));
+      final minV = res?['min_version']?.toString();
+      if (minV != null && minV.isNotEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('cached_min_version_v1', minV);
+      }
+      return minV;
     } catch (e) {
       final msg = e.toString().toLowerCase();
       if (msg.contains('store_config') && msg.contains('pgrst205')) {
@@ -481,10 +461,15 @@ class ServicioSupabase {
             'Tabla store_config no existe; se omite check de versión',
             tag: 'CONFIG');
       } else {
-        RegistroApp.error('Error obteniendo min_version',
+        RegistroApp.warn('min_version offline, usando caché local',
             tag: 'CONFIG', error: e);
       }
-      return null;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        return prefs.getString('cached_min_version_v1');
+      } catch (_) {
+        return null;
+      }
     }
   }
 
@@ -575,9 +560,10 @@ class ServicioSupabase {
 
       final response = await client
           .from('perfiles')
-          .select()
+          .select('id, nombre, apellido, alias, rol, estado, device_id, foto_url, dni, fecha_nacimiento, telefono, perfil_completado, puede_anular, requiere_cambio_password')
           .eq('id', user.id)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 5));
 
       if (response == null) {
         RegistroApp.warning(
@@ -597,12 +583,42 @@ class ServicioSupabase {
     }
   }
 
+  /// Verifica el PIN de administrador contra el RPC `verificar_pin_admin`.
+  ///
+  /// Retorna `true`/`false` cuando hay respuesta remota, o `null` cuando no hay
+  /// sesión autenticada, hay falla de red o el RPC no está disponible (para
+  /// permitir fallback local BCrypt).
+  static Future<bool?> verificarPinAdmin(String pin) async {
+    final activeClient = _maybeClient;
+    if (activeClient == null || activeClient.auth.currentUser == null) {
+      return null;
+    }
+    final clean = pin.trim();
+    if (clean.isEmpty) return false;
+    try {
+      final res = await activeClient
+          .rpc('verificar_pin_admin', params: {'p_pin': clean})
+          .timeout(const Duration(seconds: 10));
+      return res == true;
+    } catch (e) {
+      RegistroApp.warn(
+        'verificar_pin_admin no disponible; se usará fallback local',
+        tag: 'AUTH',
+        error: e,
+      );
+      return null;
+    }
+  }
+
   /// Actualiza datos de perfil del usuario autenticado.
   static Future<bool> actualizarPerfil({
     required String nombre,
     required String apellido,
     required String alias,
     String? avatarUrl,
+    DateTime? fechaNacimiento,
+    String? telefono,
+    bool? perfilCompletado,
   }) async {
     try {
       final user = client.auth.currentUser;
@@ -613,6 +629,17 @@ class ServicioSupabase {
         'apellido': apellido.trim(),
         'alias': alias.trim().toUpperCase(),
       };
+
+      if (fechaNacimiento != null) {
+        payload['fecha_nacimiento'] =
+            fechaNacimiento.toIso8601String().split('T').first;
+      }
+      if (telefono != null && telefono.trim().isNotEmpty) {
+        payload['telefono'] = telefono.trim();
+      }
+      if (perfilCompletado != null) {
+        payload['perfil_completado'] = perfilCompletado;
+      }
 
       // Hardening: foto_url es el nombre oficial en la DB Diamond
       if (avatarUrl != null && avatarUrl.trim().isNotEmpty) {
@@ -757,8 +784,26 @@ class ServicioSupabase {
   static Future<AuthResponse?> iniciarSesion(
       String email, String password) async {
     try {
+      final rawId = email.trim();
+      if (!rawId.contains('@')) {
+        final fnRes = await client.functions.invoke(
+          'auth_login_dni',
+          body: {'identificador': rawId, 'password': password},
+        );
+        final data = fnRes.data;
+        final refreshToken = data is Map ? data['refresh_token']?.toString() : null;
+        if (fnRes.status < 200 ||
+            fnRes.status >= 300 ||
+            refreshToken == null ||
+            refreshToken.isEmpty) {
+          throw const AuthException('Credenciales inválidas');
+        }
+        final sessionRes = await client.auth.setSession(refreshToken);
+        RegistroApp.info('Login DNI OK: ${sessionRes.user?.email}', tag: 'AUTH');
+        return sessionRes;
+      }
       final response = await client.auth
-          .signInWithPassword(email: email, password: password);
+          .signInWithPassword(email: rawId, password: password);
       RegistroApp.info('Login OK: ${response.user?.email}', tag: 'AUTH');
       return response;
     } on AuthException catch (e) {
@@ -768,6 +813,23 @@ class ServicioSupabase {
       RegistroApp.error('Error inesperado en login', tag: 'AUTH', error: e);
       return null;
     }
+  }
+
+  /// Actualiza la contraseña obligatoria del usuario autenticado y limpia el flag en BD.
+  static Future<void> actualizarPasswordObligatoria(String nuevaPassword) async {
+    await client.auth.updateUser(
+      UserAttributes(
+        password: nuevaPassword,
+        data: const {'requiere_cambio_password': false},
+      ),
+    );
+    await client.rpc('marcar_password_cambiada');
+  }
+
+  /// Desbloquea una IP bloqueada por intentos fallidos (solo ADMIN).
+  static Future<bool> desbloquearIpLogin(String ip) async {
+    final res = await client.rpc('desbloquear_ip_login', params: {'p_ip': ip.trim()});
+    return res == true;
   }
 
   // ──────────────────────────────────────────────

@@ -18,6 +18,9 @@ class Pedido {
   final DateTime? updatedAt;
   final String? correlativoComprobante;
   final PedidoMeta meta;
+  final String? codigoCorto;
+  final DateTime? expiraAt;
+  final String origen;
 
   Pedido({
     required this.id,
@@ -35,6 +38,9 @@ class Pedido {
     this.updatedAt,
     this.correlativoComprobante,
     this.meta = const PedidoMeta(),
+    this.codigoCorto,
+    this.expiraAt,
+    this.origen = 'TIENDA',
   });
 
   /// Copia con campos actualizables
@@ -53,6 +59,9 @@ class Pedido {
     DateTime? createdAt,
     DateTime? updatedAt,
     PedidoMeta? meta,
+    String? codigoCorto,
+    DateTime? expiraAt,
+    String? origen,
   }) {
     return Pedido(
       id: id ?? this.id,
@@ -69,6 +78,9 @@ class Pedido {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       meta: meta ?? this.meta,
+      codigoCorto: codigoCorto ?? this.codigoCorto,
+      expiraAt: expiraAt ?? this.expiraAt,
+      origen: origen ?? this.origen,
     );
   }
 
@@ -81,28 +93,42 @@ class Pedido {
         ? decoded.$1.copyWith(totalLista: totalEstimado)
         : decoded.$1;
     final fecha = json['fecha_recojo'];
+    final expiraParsed = json['expira_at'] != null
+        ? DateTime.tryParse(json['expira_at'].toString())
+        : null;
+    final createdParsed = DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+        DateTime.now();
+    final DateTime fechaRecojoParsed;
+    if (fecha is String && fecha.isNotEmpty) {
+      fechaRecojoParsed = DateTime.tryParse(fecha) ?? createdParsed;
+    } else if (fecha is int) {
+      fechaRecojoParsed = DateTime.fromMillisecondsSinceEpoch(fecha);
+    } else {
+      fechaRecojoParsed = expiraParsed ?? createdParsed.add(const Duration(hours: 2));
+    }
     return Pedido(
       id: json['id'].toString(),
       aliasVendedor: json['alias_vendedor']?.toString(),
-      clienteNombre: json['cliente_nombre'] as String,
+      clienteNombre: (json['cliente_nombre'] ?? 'Cliente Web').toString(),
       clienteTelefono: json['cliente_telefono']?.toString(),
-      montoAdelantado: (json['monto_adelantado'] as num).toDouble(),
+      montoAdelantado: (json['monto_adelantado'] as num? ?? 0).toDouble(),
       totalEstimado: totalEstimado,
-      fechaRecojo: fecha is String
-          ? DateTime.parse(fecha)
-          : DateTime.fromMillisecondsSinceEpoch(fecha as int),
-      estado: json['estado'] as String,
+      fechaRecojo: fechaRecojoParsed,
+      estado: (json['estado'] ?? 'PENDIENTE').toString(),
       fotosUrls: List<String>.from(json['fotos_urls'] as List<dynamic>? ?? []),
       items: (json['items'] as List<dynamic>? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),
       notas: decoded.$2,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: json['updated_at'] != null 
-          ? DateTime.parse(json['updated_at'] as String)
+      createdAt: createdParsed,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString())
           : null,
       correlativoComprobante: json['correlativo_comprobante']?.toString(),
       meta: meta,
+      codigoCorto: json['codigo_corto']?.toString(),
+      expiraAt: expiraParsed,
+      origen: json['origen']?.toString() ?? 'TIENDA',
     );
   }
 
@@ -127,6 +153,9 @@ class Pedido {
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
       'correlativo_comprobante': correlativoComprobante,
+      if (codigoCorto != null) 'codigo_corto': codigoCorto,
+      if (expiraAt != null) 'expira_at': expiraAt!.toIso8601String(),
+      'origen': origen,
     };
   }
 
@@ -134,14 +163,39 @@ class Pedido {
   String? get responsable => meta.responsable ?? aliasVendedor;
   double get totalLista => meta.totalLista ?? totalEstimado ?? montoAdelantado;
   double get saldoPendiente {
+    if (estado == 'ENTREGADO' || estado == 'COMPLETADO') return 0;
     final saldo = totalLista - montoAdelantado;
     return saldo <= 0 ? 0 : saldo;
   }
   int get bultos => meta.bultos ?? 0;
 
-  bool get estaCancelado => saldoPendiente <= 0;
+  bool get estaCancelado =>
+      estado == 'ENTREGADO' || estado == 'COMPLETADO' || saldoPendiente <= 0;
   int get prioridadAtencion => estaCancelado ? 0 : 1;
   DateTime get llegadaAt => createdAt;
+
+  /// Indica si el pedido proviene del catálogo web
+  bool get esWeb => origen == 'CATALOGO_WEB' || (codigoCorto != null && codigoCorto!.isNotEmpty);
+
+  /// Verifica si el pedido web superó la ventana de reserva de 2 horas sin confirmación
+  bool get estaExpirado {
+    if (expiraAt == null) return false;
+    return DateTime.now().isAfter(expiraAt!) && estado == 'PENDIENTE';
+  }
+
+  /// Tiempo restante de vigencia para el pedido web
+  Duration? get tiempoRestante {
+    if (expiraAt == null) return null;
+    return expiraAt!.difference(DateTime.now());
+  }
+
+  /// Código corto para visualización amigable en tickets y tarjetas
+  String get codigoDisplay {
+    if (codigoCorto != null && codigoCorto!.trim().isNotEmpty) {
+      return '#${codigoCorto!.trim()}';
+    }
+    return '#${id.length > 6 ? id.substring(0, 6) : id}';
+  }
 
   @override
   String toString() => 'Pedido(id: $id, cliente: $clienteNombre, estado: $estado)';

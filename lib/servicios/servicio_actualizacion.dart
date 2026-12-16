@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:ota_update/ota_update.dart';
@@ -9,12 +8,13 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../utilidades/registro_app.dart';
 
 class ServicioActualizacion {
   static final SupabaseClient _supabase = Supabase.instance.client;
 
   bool get otaEnabled => _envBool('OTA_ENABLED', true);
-  bool get strictVerification => _envBool('OTA_STRICT', false);
+  bool get strictVerification => _envBool('OTA_STRICT', true);
   bool get requireHash => _envBool('OTA_REQUIRE_HASH', true);
 
   /// Obtiene la versión actual de la aplicación desde pubspec.yaml (package_info)
@@ -31,7 +31,7 @@ class ServicioActualizacion {
       
       final response = await _supabase
           .from('app_versions')
-          .select()
+          .select('id, version_code, version_name, url_apk, sha256, changelog, es_critica, created_at')
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
@@ -44,7 +44,7 @@ class ServicioActualizacion {
         return response;
       }
     } catch (e) {
-      debugPrint("Error checking for updates: $e");
+      RegistroApp.error('Error verificando actualizaciones', tag: 'OTA', error: e);
     }
     return null;
   }
@@ -69,8 +69,10 @@ class ServicioActualizacion {
       if (allowedHosts.isNotEmpty && !allowedHosts.contains(uri.host)) {
         errors.add('Host no permitido para actualización');
       }
-    } catch (_) {
-      errors.add('URL de actualización inválida');
+    } on FormatException catch (e) {
+      errors.add('URL de actualización inválida: ${e.message}');
+    } catch (e) {
+      errors.add('Error validando URL de actualización: $e');
     }
 
     final sha = (data['sha256_apk'] ?? data['sha256'] ?? '').toString().trim();
@@ -118,12 +120,18 @@ class ServicioActualizacion {
     return false;
   }
 
-  /// Inicia el flujo de descarga e instalación
-  Stream<OtaEvent> downloadAndInstall(String url) {
+  /// Inicia el flujo nativo de descarga, verificación SHA-256 e instalación OTA.
+  Stream<OtaEvent> downloadAndInstall(
+    String url, {
+    String? sha256checksum,
+  }) {
     try {
       return OtaUpdate().execute(
         url,
         destinationFilename: 'bipenc_update.apk',
+        sha256checksum: (sha256checksum ?? '').trim().isNotEmpty
+            ? sha256checksum!.trim()
+            : null,
       );
     } catch (e) {
       throw Exception("Error iniciando descarga: $e");
@@ -140,7 +148,9 @@ class ServicioActualizacion {
     if (await file.exists()) {
       try {
         await file.delete();
-      } catch (_) {}
+      } catch (e) {
+        RegistroApp.warn('No se pudo eliminar APK temporal previo', tag: 'OTA', error: e);
+      }
     }
 
     final client = http.Client();
@@ -183,7 +193,9 @@ class ServicioActualizacion {
       if (actual.toLowerCase() != expectedSha256.toLowerCase()) {
         try {
           await file.delete();
-        } catch (_) {}
+        } catch (e) {
+          RegistroApp.warn('No se pudo eliminar archivo corrupto tras fallo de hash', tag: 'OTA', error: e);
+        }
         throw Exception('SHA256 no coincide');
       }
       return file;

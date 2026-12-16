@@ -34,6 +34,9 @@ abstract class ProveedorBackend {
     required String apellido,
     required String alias,
     String? avatarUrl,
+    DateTime? fechaNacimiento,
+    String? telefono,
+    bool? perfilCompletado,
   });
   Future<String?> cambiarPassword({required String nuevaPassword});
   Future<String?> cambiarEmail({required String nuevoEmail});
@@ -41,7 +44,15 @@ abstract class ProveedorBackend {
   Future<String?> ensurePerfilConAlias();
   Future<Perfil?> crearPerfilDeRecuperacion();
   Future<AuthResponse?> iniciarSesion(String email, String password);
+  /// Obtiene la tasa de IGV configurada en el backend.
   Future<double?> obtenerIgvRate();
+
+  /// Obtiene si el control de sesiones de caja está habilitado en el backend.
+  Future<bool?> obtenerCajaEnabled();
+
+  /// Verifica el PIN de administrador contra el backend (`verificar_pin_admin`).
+  /// Retorna `null` si no hay sesión, conexión o el RPC no está disponible.
+  Future<bool?> verificarPinAdmin(String pin);
   Future<bool?> obtenerStockHabilitado();
   Future<void> upsertModoPrueba(bool enabled);
   Future<List<Producto>> buscarProductos(String query);
@@ -144,12 +155,18 @@ class ProveedorSupabase implements ProveedorBackend {
     required String apellido,
     required String alias,
     String? avatarUrl,
+    DateTime? fechaNacimiento,
+    String? telefono,
+    bool? perfilCompletado,
   }) =>
       ServicioSupabase.actualizarPerfil(
         nombre: nombre,
         apellido: apellido,
         alias: alias,
         avatarUrl: avatarUrl,
+        fechaNacimiento: fechaNacimiento,
+        telefono: telefono,
+        perfilCompletado: perfilCompletado,
       );
 
   @override
@@ -178,51 +195,138 @@ class ProveedorSupabase implements ProveedorBackend {
 
   @override
   Future<double?> obtenerIgvRate() async {
-    final res = await ServicioSupabase.client
-        .from('store_config')
-        .select('igv_rate')
-        .eq('id', 1)
-        .maybeSingle();
-    if (res == null || res['igv_rate'] == null) return null;
-    return (res['igv_rate'] as num).toDouble();
+    try {
+      final res = await ServicioSupabase.client
+          .from('empresa_config')
+          .select('igv_rate')
+          .eq('id', 1)
+          .maybeSingle();
+      if (res != null && res['igv_rate'] != null) {
+        return (res['igv_rate'] as num).toDouble();
+      }
+    } catch (e) {
+      RegistroApp.warn(
+        'No se pudo leer igv_rate desde empresa_config',
+        tag: 'CONFIG',
+        error: e,
+      );
+    }
+    return _obtenerIgvRateLegacyStoreConfig();
+  }
+
+  Future<double?> _obtenerIgvRateLegacyStoreConfig() async {
+    try {
+      final res = await ServicioSupabase.client
+          .from('store_config')
+          .select('igv_rate')
+          .eq('id', 1)
+          .maybeSingle();
+      if (res == null || res['igv_rate'] == null) return null;
+      return (res['igv_rate'] as num).toDouble();
+    } catch (e) {
+      RegistroApp.warn(
+        'Fallback store_config.igv_rate no disponible',
+        tag: 'CONFIG',
+        error: e,
+      );
+      return null;
+    }
   }
 
   @override
+  Future<bool?> obtenerCajaEnabled() async {
+    try {
+      final res = await ServicioSupabase.client
+          .from('empresa_config')
+          .select('caja_enabled')
+          .eq('id', 1)
+          .maybeSingle();
+      if (res == null || res['caja_enabled'] == null) return null;
+      return res['caja_enabled'] == true;
+    } catch (e) {
+      RegistroApp.warn(
+        'No se pudo leer caja_enabled desde empresa_config',
+        tag: 'CONFIG',
+        error: e,
+      );
+      return null;
+    }
+  }
+
+  @override
+  Future<bool?> verificarPinAdmin(String pin) =>
+      ServicioSupabase.verificarPinAdmin(pin);
+
+  @override
   Future<bool?> obtenerStockHabilitado() async {
-    final res = await ServicioSupabase.client
-        .from('store_config')
-        .select('stock_habilitado')
-        .eq('id', 1)
-        .maybeSingle();
-    if (res == null || res['stock_habilitado'] == null) return null;
-    return res['stock_habilitado'] == true;
+    try {
+      final res = await ServicioSupabase.client
+          .from('store_config')
+          .select('stock_habilitado')
+          .eq('id', 1)
+          .maybeSingle();
+      if (res == null || res['stock_habilitado'] == null) return null;
+      return res['stock_habilitado'] == true;
+    } catch (e) {
+      RegistroApp.warn(
+        'store_config.stock_habilitado no disponible',
+        tag: 'CONFIG',
+        error: e,
+      );
+      return null;
+    }
   }
 
   @override
   Future<void> upsertModoPrueba(bool enabled) async {
-    await ServicioSupabase.client.from('store_config').upsert({
-      'id': 1,
-      'modo_prueba': enabled,
-    });
+    try {
+      await ServicioSupabase.client.from('store_config').upsert({
+        'id': 1,
+        'modo_prueba': enabled,
+      });
+    } catch (e) {
+      RegistroApp.warn(
+        'store_config.modo_prueba no disponible',
+        tag: 'CONFIG',
+        error: e,
+      );
+    }
   }
 
   @override
   Future<bool?> obtenerLiveCartsEnabled() async {
-    final res = await ServicioSupabase.client
-        .from('store_config')
-        .select('live_carts_enabled')
-        .eq('id', 1)
-        .maybeSingle();
-    if (res == null || res['live_carts_enabled'] == null) return null;
-    return res['live_carts_enabled'] == true;
+    try {
+      final res = await ServicioSupabase.client
+          .from('store_config')
+          .select('live_carts_enabled')
+          .eq('id', 1)
+          .maybeSingle();
+      if (res == null || res['live_carts_enabled'] == null) return null;
+      return res['live_carts_enabled'] == true;
+    } catch (e) {
+      RegistroApp.warn(
+        'store_config.live_carts_enabled no disponible',
+        tag: 'CONFIG',
+        error: e,
+      );
+      return null;
+    }
   }
 
   @override
   Future<void> upsertLiveCartsEnabled(bool enabled) async {
-    await ServicioSupabase.client.from('store_config').upsert({
-      'id': 1,
-      'live_carts_enabled': enabled,
-    });
+    try {
+      await ServicioSupabase.client.from('store_config').upsert({
+        'id': 1,
+        'live_carts_enabled': enabled,
+      });
+    } catch (e) {
+      RegistroApp.warn(
+        'store_config.live_carts_enabled no disponible para upsert',
+        tag: 'CONFIG',
+        error: e,
+      );
+    }
   }
 
   @override
@@ -318,7 +422,7 @@ class ProveedorSupabase implements ProveedorBackend {
   @override
   Stream<List<Map<String, dynamic>>> streamProductos() =>
       ServicioSupabase.client
-          .from('products')
+          .from('productos')
           .stream(primaryKey: ['id']).order('nombre');
 
   @override
@@ -382,6 +486,9 @@ class ProveedorOracle implements ProveedorBackend {
     required String apellido,
     required String alias,
     String? avatarUrl,
+    DateTime? fechaNacimiento,
+    String? telefono,
+    bool? perfilCompletado,
   }) =>
       _noImplementado();
 
@@ -408,6 +515,12 @@ class ProveedorOracle implements ProveedorBackend {
 
   @override
   Future<double?> obtenerIgvRate() => _noImplementado();
+
+  @override
+  Future<bool?> obtenerCajaEnabled() => _noImplementado();
+
+  @override
+  Future<bool?> verificarPinAdmin(String pin) => _noImplementado();
 
   @override
   Future<bool?> obtenerStockHabilitado() => _noImplementado();
@@ -559,12 +672,18 @@ class ServicioBackend {
     required String apellido,
     required String alias,
     String? avatarUrl,
+    DateTime? fechaNacimiento,
+    String? telefono,
+    bool? perfilCompletado,
   }) =>
       _proveedor.actualizarPerfil(
         nombre: nombre,
         apellido: apellido,
         alias: alias,
         avatarUrl: avatarUrl,
+        fechaNacimiento: fechaNacimiento,
+        telefono: telefono,
+        perfilCompletado: perfilCompletado,
       );
 
   static Future<String?> cambiarPassword({required String nuevaPassword}) =>
@@ -600,7 +719,15 @@ class ServicioBackend {
     return 'Registro público deshabilitado. Solicita invitación al administrador.';
   }
 
+  /// Obtiene la tasa de IGV vigente desde el backend activo.
   static Future<double?> obtenerIgvRate() => _proveedor.obtenerIgvRate();
+
+  /// Obtiene si el control de sesiones de caja está habilitado en backend.
+  static Future<bool?> obtenerCajaEnabled() => _proveedor.obtenerCajaEnabled();
+
+  /// Verifica el PIN administrativo en el servidor (`verificar_pin_admin`).
+  static Future<bool?> verificarPinAdmin(String pin) =>
+      _proveedor.verificarPinAdmin(pin);
 
   static Future<bool?> obtenerStockHabilitado() =>
       _proveedor.obtenerStockHabilitado();

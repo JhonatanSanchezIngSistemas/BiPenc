@@ -148,4 +148,16 @@ class ServicioCifrado {
     if (pin.isEmpty) return false;
     return ServicioSeguridad().validarAccesoAdministrador(pin);
   }
+
+  /// Destruye de forma irreversible las claves criptográficas locales.
+  /// Ejecutado ante señal de revocación remota o robo de celular (Diagrama 15).
+  Future<void> purgarClaves() async {
+    await _secureStorage.delete(key: _keyName);
+    await _secureStorage.delete(key: _blindIndexKeyName);
+    _initialized = false;
+    RegistroApp.warn(
+      'Claves criptográficas locales destruidas por protocolo de seguridad',
+      tag: 'ENCRYPTION',
+    );
+  }
 }

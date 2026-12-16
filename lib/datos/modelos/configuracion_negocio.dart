@@ -17,11 +17,11 @@ class ConfiguracionNegocio {
 
   factory ConfiguracionNegocio.defaultConfig() {
     return ConfiguracionNegocio(
-      nombre: 'Librería BiPenc',
-      ruc: '00000000000',
-      direccion: 'Ciudad Principal',
-      telefono: '',
-      mensajeDespedida: '¡Vuelve pronto!',
+      nombre: 'Exclusividades Jean Claudio',
+      ruc: '20539028121',
+      direccion: 'Calle Alfonso Ugarte Nro. 1338, Chiclayo',
+      telefono: '+51 979 657 330',
+      mensajeDespedida: 'Gracias por su preferencia',
       serie: 'B001',
     );
   }

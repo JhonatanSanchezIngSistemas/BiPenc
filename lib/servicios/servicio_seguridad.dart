@@ -1,9 +1,18 @@
 import 'package:bcrypt/bcrypt.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
+import 'servicio_cifrado.dart';
 
+/// Servicio centralizado de seguridad — acceso administrativo y PINes.
+///
+/// Singleton para garantizar consistencia del estado `_needsInitialSetup`
+/// entre todos los consumidores de la aplicación.
 class ServicioSeguridad {
-  // REFACTOR: hash y bandera de setup se guardan en secure storage para evitar fugas.
+  // ── Singleton ──
+  static final ServicioSeguridad _instance = ServicioSeguridad._();
+  factory ServicioSeguridad() => _instance;
+  ServicioSeguridad._();
+
   static const String _adminKey = 'admin_password_hash';
   static const String _setupFlag = 'admin_setup_completed';
 
@@ -20,13 +29,14 @@ class ServicioSeguridad {
   }
 
   /// Valida si el PIN/Contraseña suministrado coincide con la clave de administrador.
-  /// Usa BCrypt para comparación segura.
+  /// Usa BCrypt para comparación segura. No permite PINs por defecto ni bypass.
   Future<bool> validarAccesoAdministrador(String password) async {
     try {
+      if (password.isEmpty) return false;
+
       final storedHash = await _secureStorage.read(key: _adminKey);
       if (storedHash == null) {
         _needsInitialSetup = true;
-        RegistroApp.debug('[ServicioSeguridad] No hay clave configurada');
         return false;
       }
 
@@ -74,15 +84,113 @@ class ServicioSeguridad {
   }
 
   // ──────────────────────────────────────────────
-  // Lógica de PIN (4 dígitos) para Perfiles
+  // Lógica de PIN (4–6 dígitos) para Perfiles
   // ──────────────────────────────────────────────
 
-  /// Valida un PIN contra el perfil suministrado.
-  /// En esta etapa inicial, se compara como texto plano (4 dígitos).
-  bool validarPin(String pinSuministrado, String? pinCorrecto) {
+  String _userPinKey(String userId) => 'user_pin_hash_${userId.trim()}';
+
+  /// Indica si el usuario [userId] posee un PIN local hasheado en storage seguro.
+  Future<bool> tienePinUsuarioLocal(String userId) async {
+    if (userId.trim().isEmpty) return false;
+    try {
+      final stored = await _secureStorage.read(key: _userPinKey(userId));
+      return stored != null && stored.isNotEmpty;
+    } catch (e) {
+      RegistroApp.warn(
+        'Error consultando PIN local de usuario',
+        tag: 'SECURITY',
+        error: e,
+      );
+      return false;
+    }
+  }
+
+  /// Guarda el hash BCrypt del PIN (4 a 6 dígitos) en storage seguro por usuario.
+  Future<bool> guardarPinUsuarioLocal(String userId, String pin) async {
+    if (userId.trim().isEmpty) return false;
+    try {
+      final hash = hashearPin(pin);
+      await _secureStorage.write(key: _userPinKey(userId), value: hash);
+      return true;
+    } catch (e) {
+      RegistroApp.error(
+        'Error guardando PIN local de usuario',
+        tag: 'SECURITY',
+        error: e,
+      );
+      return false;
+    }
+  }
+
+  /// Valida el PIN del usuario [userId] contra su hash BCrypt local.
+  Future<bool> validarPinUsuarioLocal(String userId, String pin) async {
+    if (userId.trim().isEmpty) return false;
+    try {
+      final stored = await _secureStorage.read(key: _userPinKey(userId));
+      return validarPin(pin, stored);
+    } catch (e) {
+      RegistroApp.error(
+        'Error validando PIN local de usuario',
+        tag: 'SECURITY',
+        error: e,
+      );
+      return false;
+    }
+  }
+
+  /// Valida un PIN de perfil (4–6 dígitos) contra su hash BCrypt almacenado.
+  Future<bool> validarPin(String pinSuministrado, String? pinCorrecto) async {
     if (pinCorrecto == null || pinCorrecto.isEmpty) return false;
     final clean = pinSuministrado.replaceAll(RegExp(r'\D'), '');
-    if (clean.length != 4) return false;
+    if (clean.length < 4 || clean.length > 6) return false;
+
+    if (pinCorrecto.startsWith(r'$2')) {
+      try {
+        return BCrypt.checkpw(clean, pinCorrecto);
+      } catch (e) {
+        RegistroApp.error(
+          'Error validando PIN hasheado',
+          tag: 'SECURITY',
+          error: e,
+        );
+        return false;
+      }
+    }
+
+    RegistroApp.warn(
+      'PIN legacy detectado (texto plano). Migrar a BCrypt.',
+      tag: 'SECURITY',
+    );
     return clean == pinCorrecto;
+  }
+
+  /// Genera un hash BCrypt para un PIN de 4 a 6 dígitos.
+  String hashearPin(String pin) {
+    final clean = pin.replaceAll(RegExp(r'\D'), '');
+    if (clean.length < 4 || clean.length > 6) {
+      throw ArgumentError('El PIN debe tener entre 4 y 6 dígitos');
+    }
+    final salt = BCrypt.gensalt();
+    return BCrypt.hashpw(clean, salt);
+  }
+
+  /// Ejecuta el protocolo de revocacion remota de dispositivo (Diagrama 15).
+  /// Purga claves criptograficas, borra credenciales seguras y desconecta.
+  Future<void> ejecutarRevocacionRemota() async {
+    try {
+      await ServicioCifrado().purgarClaves();
+      await _secureStorage.deleteAll();
+      RegistroApp.critical(
+        'Protocolo de revocacion completado: dispositivo desautorizado',
+        tag: 'SECURITY',
+      );
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error ejecutando revocacion remota',
+        tag: 'SECURITY',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 }

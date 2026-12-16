@@ -12,6 +12,9 @@ class ServicioConfiguracion {
   static const _liveCartsKey = 'live_carts_enabled';
   static const _liveCartsTsKey = 'live_carts_ts';
   static const _liveCartsCacheDuration = Duration(minutes: 5);
+  static const _cajaEnabledKey = 'empresa_caja_enabled';
+  static const _cajaEnabledTsKey = 'empresa_caja_enabled_ts';
+  static const _cajaEnabledCacheDuration = Duration(minutes: 5);
 
   /// Obtiene la tasa de IGV actual. Si la caché expiró, la baja de Supabase.
   static Future<double> obtenerIGVActual() async {
@@ -41,11 +44,44 @@ class ServicioConfiguracion {
     return 0.18;
   }
 
-  /// Invalida la caché local (usar cuando admin actualice config)
+  /// Invalida la caché local (usar cuando admin actualice config).
   static Future<void> invalidarCache() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_igvKey);
     await prefs.remove(_cacheTsKey);
+    await prefs.remove(_cajaEnabledKey);
+    await prefs.remove(_cajaEnabledTsKey);
+  }
+
+  /// Obtiene si `caja_sesiones` está habilitado (`empresa_config.caja_enabled`).
+  ///
+  /// Retorna `false` por defecto cuando está offline o no hay valor remoto.
+  static Future<bool> getCajaEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    final cached = prefs.getBool(_cajaEnabledKey);
+    final ts = prefs.getInt(_cajaEnabledTsKey);
+    if (cached != null && ts != null) {
+      final age = DateTime.now().millisecondsSinceEpoch - ts;
+      if (age < _cajaEnabledCacheDuration.inMilliseconds) return cached;
+    }
+    try {
+      final enabled = await ServicioBackend.obtenerCajaEnabled();
+      if (enabled != null) {
+        await prefs.setBool(_cajaEnabledKey, enabled);
+        await prefs.setInt(
+          _cajaEnabledTsKey,
+          DateTime.now().millisecondsSinceEpoch,
+        );
+        return enabled;
+      }
+    } catch (e) {
+      RegistroApp.warn(
+        'No se pudo cargar caja_enabled del backend',
+        tag: 'CONFIG',
+        error: e,
+      );
+    }
+    return cached ?? false;
   }
 
   /// Lee/salva modo prueba localmente; se puede sincronizar con Supabase store_config.modo_prueba (opcional).

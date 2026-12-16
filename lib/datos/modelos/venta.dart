@@ -29,6 +29,8 @@ class Venta {
   final bool synced;
   final double vuelto;
   final String? orderListId;
+  final String? idempotencyKey;
+  final String? aliasVendedor;
 
   Venta({
     required this.id,
@@ -50,6 +52,8 @@ class Venta {
     this.synced = false,
     this.hashCpb,
     this.orderListId,
+    this.idempotencyKey,
+    this.aliasVendedor,
   });
 
   Map<String, dynamic> toMap() {
@@ -72,6 +76,8 @@ class Venta {
       'synced': synced ? 1 : 0,
       'hashCpb': hashCpb,
       'order_list_id': orderListId,
+      'idempotency_key': idempotencyKey,
+      'alias_vendedor': aliasVendedor,
     };
   }
 
@@ -90,21 +96,8 @@ class Venta {
     }
 
     // 2. Tipo de Comprobante
-    final rawTipo = map['tipo_comprobante'] ?? map['tipoComprobante'] ?? map['tipo_comprobante_cod'];
-    TipoComprobante parsedTipo = TipoComprobante.boleta;
-    if (rawTipo != null) {
-      final strTipo = rawTipo.toString().toLowerCase();
-      if (strTipo == '01' || strTipo == 'factura') {
-        parsedTipo = TipoComprobante.factura;
-      } else if (strTipo == '03' || strTipo == 'boleta') {
-        parsedTipo = TipoComprobante.boleta;
-      } else if (strTipo == 'notaventa' || strTipo == 'nota_venta') {
-        parsedTipo = TipoComprobante.notaVenta;
-      }
-    } else {
-      final corr = (map['correlativo'] ?? '').toString();
-      if (corr.startsWith('F')) parsedTipo = TipoComprobante.factura;
-    }
+    final parsedTipo = _parseTipoComprobante(map);
+    final serieFinal = _resolveSerie(map, parsedTipo);
 
     // 3. Método de Pago
     final rawMetodo = map['metodo_pago'] ?? map['metodoPago'] ?? 'efectivo';
@@ -148,7 +141,7 @@ class Venta {
       operacionGravada: ((map['subtotal'] ?? map['operacionGravada'] ?? map['operacion_gravada'] ?? 0.0) as num).toDouble(),
       igv: ((map['igv'] ?? 0.0) as num).toDouble(),
       total: ((map['total'] ?? 0.0) as num).toDouble(),
-      serie: map['serie']?.toString() ?? (parsedTipo == TipoComprobante.factura ? 'F001' : 'B001'),
+      serie: serieFinal,
       metodoPago: parsedMetodo,
       montoRecibido: ((map['monto_recibido'] ?? map['montoRecibido'] ?? map['total'] ?? 0.0) as num).toDouble(),
       vuelto: ((map['vuelto'] ?? 0.0) as num).toDouble(),
@@ -158,7 +151,47 @@ class Venta {
       synced: (map['sincronizado'] == 1 || map['synced'] == 1 || map['synced'] == true),
       hashCpb: map['hashCpb']?.toString() ?? map['hash_cpb']?.toString(),
       orderListId: map['order_list_id']?.toString(),
+      idempotencyKey:
+          (map['idempotency_key'] ?? map['idempotencyKey'])?.toString(),
+      aliasVendedor:
+          (map['alias_vendedor'] ?? map['aliasVendedor'])?.toString(),
     );
+  }
+
+  static TipoComprobante _parseTipoComprobante(Map<String, dynamic> map) {
+    final rawTipo = map['tipo_comprobante'] ??
+        map['tipoComprobante'] ??
+        map['tipo_comprobante_cod'];
+    if (rawTipo != null && rawTipo.toString().trim().isNotEmpty) {
+      final strTipo = rawTipo.toString().trim().toLowerCase();
+      if (strTipo == '01' || strTipo == 'factura') {
+        return TipoComprobante.factura;
+      }
+      if (strTipo == 'nv' ||
+          strTipo == '00' ||
+          strTipo == 'notaventa' ||
+          strTipo == 'nota_venta') {
+        return TipoComprobante.notaVenta;
+      }
+      if (strTipo == '03' || strTipo == 'boleta') {
+        return TipoComprobante.boleta;
+      }
+    }
+    final corr = (map['correlativo'] ?? '').toString().toUpperCase();
+    if (corr.startsWith('F')) return TipoComprobante.factura;
+    if (corr.startsWith('NV')) return TipoComprobante.notaVenta;
+    return TipoComprobante.boleta;
+  }
+
+  static String _resolveSerie(Map<String, dynamic> map, TipoComprobante tipo) {
+    final explicit = map['serie']?.toString().trim();
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    final corr = (map['correlativo'] ?? '').toString().toUpperCase();
+    if (tipo == TipoComprobante.factura || corr.startsWith('F')) return 'F001';
+    if (tipo == TipoComprobante.notaVenta || corr.startsWith('NV')) {
+      return 'NV01';
+    }
+    return 'B001';
   }
 
   Venta copyWith({
@@ -181,6 +214,8 @@ class Venta {
     bool? synced,
     String? hashCpb,
     String? orderListId,
+    String? idempotencyKey,
+    String? aliasVendedor,
   }) {
     return Venta(
       id: id ?? this.id,
@@ -202,6 +237,8 @@ class Venta {
       synced: synced ?? this.synced,
       hashCpb: hashCpb ?? this.hashCpb,
       orderListId: orderListId ?? this.orderListId,
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      aliasVendedor: aliasVendedor ?? this.aliasVendedor,
     );
   }
 }

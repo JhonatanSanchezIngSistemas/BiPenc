@@ -27,7 +27,7 @@ class ServicioVentasSupabase {
     try {
       final res = await _client
           .from('venta_items')
-          .select()
+          .select('id, venta_id, producto_id, descripcion, cantidad, precio_unitario, subtotal, descuento, sku')
           .eq('venta_id', ventaId);
       return (res as List).cast<Map<String, dynamic>>();
     } catch (e) {

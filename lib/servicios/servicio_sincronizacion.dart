@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:bipenc/servicios/cola_impresion.dart';
+import 'package:bipenc/servicios/impresion/cola_impresion_remota.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
+import 'package:bipenc/servicios/servicio_seguridad.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -38,6 +40,7 @@ class ServicioSincronizacion {
   Future<void> Function()? limpiarSyncQueueV2Override;
   Duration Function(int attempt)? retryBackoffOverride;
   Future<bool> Function()? internetCheckOverride;
+  Future<bool> Function()? verificacionAutorizacionOverride;
 
   bool get isRunning => _isRunning;
   bool get isSyncing => _isSyncing;
@@ -124,6 +127,15 @@ class ServicioSincronizacion {
         return result;
       }
 
+      // 1.5 Verificar autorizacion del dispositivo / perfil (Diagrama 15)
+      final autorizado = await _verificarAutorizacionDispositivo();
+      if (!autorizado) {
+        result.skipped = true;
+        result.reason = 'Dispositivo revocado remotamente';
+        stop();
+        return result;
+      }
+
       // 2. PUSH: Subir ventas pendientes
       try {
         await _runWithRetry(
@@ -140,6 +152,9 @@ class ServicioSincronizacion {
       // 2.5 PUSH: Reintentar cola de impresión cuando hay conectividad
       try {
         await (procesarColaImpresionOverride ?? ColaImpresion.procesarCola)();
+        if (procesarColaImpresionOverride == null) {
+          await ColaImpresionRemota.procesarSiguienteRemoto();
+        }
       } catch (e) {
         RegistroApp.error('Error procesando cola de impresión', tag: 'SYNC_BG', error: e);
       }
@@ -233,6 +248,29 @@ class ServicioSincronizacion {
     return raw == '1' || raw == 'true' || raw == 'yes';
   }
 
+  Future<bool> _verificarAutorizacionDispositivo() async {
+    if (verificacionAutorizacionOverride != null) {
+      return await verificacionAutorizacionOverride!();
+    }
+    try {
+      final perfil = await ServicioBackend.obtenerPerfil();
+      if (perfil != null && perfil.estado.toUpperCase() != 'ACTIVO') {
+        RegistroApp.critical(
+          'Perfil o dispositivo revocado. Ejecutando protocolo de seguridad.',
+          tag: 'SYNC_BG',
+        );
+        await ServicioSeguridad().ejecutarRevocacionRemota();
+        await ServicioBackend.cerrarSesion();
+        return false;
+      }
+      return true;
+    } catch (e, st) {
+      RegistroApp.warn('No se pudo verificar estado de autorizacion',
+          tag: 'SYNC_BG', error: e, stackTrace: st);
+      return true;
+    }
+  }
+
   /// Restablece overrides inyectados para pruebas.
   void resetTestingOverrides() {
     connectivityCheckOverride = null;
@@ -242,6 +280,7 @@ class ServicioSincronizacion {
     procesarColaImpresionOverride = null;
     limpiarSyncQueueV2Override = null;
     retryBackoffOverride = null;
+    verificacionAutorizacionOverride = null;
   }
 }
 

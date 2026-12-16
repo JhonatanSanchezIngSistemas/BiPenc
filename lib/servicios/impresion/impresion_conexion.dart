@@ -1,29 +1,67 @@
 part of '../servicio_impresion.dart';
 
 mixin _ConexionImpresion on _ImpresionBase {
+  static const MethodChannel _btChannel =
+      MethodChannel('com.jhonatan.bipenc/bluetooth');
+  bool _promptedEnableOnBoot = false;
+
   // ── INIT ─────────────────────────────────────────────────────────────────
   void _initAutoConnect() {
     if (!_isPrintSupported()) return;
-    intentarReconectar();
+    Future<void>(() async {
+      await solicitarActivarBluetooth(soloSiNoPreguntado: true);
+    });
     _startWatchdog();
+  }
+
+  /// Solicita permisos y pide al sistema encender el Bluetooth si está apagado.
+  Future<bool> solicitarActivarBluetooth({
+    bool soloSiNoPreguntado = false,
+    bool abrirAjustesSiBloqueado = false,
+  }) async {
+    if (!_isPrintSupported()) return false;
+    if (soloSiNoPreguntado && _promptedEnableOnBoot) return _estaConectado;
+    if (soloSiNoPreguntado) _promptedEnableOnBoot = true;
+
+    final hasPerms = await _ensureBluetoothPermissions(
+      abrirAjustesSiBloqueado: abrirAjustesSiBloqueado,
+    );
+    if (!hasPerms) return false;
+
+    var enabled = await PrintBluetoothThermal.bluetoothEnabled;
+    if (!enabled && Platform.isAndroid) {
+      try {
+        final ok =
+            await _btChannel.invokeMethod<bool>('requestEnableBluetooth');
+        enabled = ok == true || await PrintBluetoothThermal.bluetoothEnabled;
+      } catch (e) {
+        RegistroApp.warn('No se pudo solicitar activar BT: $e', tag: 'BT');
+      }
+    }
+    if (enabled) {
+      await intentarReconectar();
+    }
+    return enabled;
   }
 
   void _startWatchdog() {
     if (!_isPrintSupported()) return;
     _watchdogTimer?.cancel();
-    _watchdogTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
+    _watchdogTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
       final stillConnected = await PrintBluetoothThermal.connectionStatus;
-      if (!stillConnected && _estaConectado) {
-        _estaConectado = false;
-        _connectionController.add(false);
-        RegistroApp.warn('Watchdog: BT desconectado. Reconectando...', tag: 'BT');
+      if (stillConnected != _estaConectado) {
+        _actualizarConectado(stillConnected);
+      }
+      if (!stillConnected) {
         await intentarReconectar();
       }
     });
   }
 
   // ── RECONEXIÓN ───────────────────────────────────────────────────────────
-  Future<bool> _ensureBluetoothPermissions() async {
+  Future<bool> _ensureBluetoothPermissions({
+    bool abrirAjustesSiBloqueado = false,
+  }) async {
     if (!Platform.isAndroid) return true;
 
     final scanStatus = await Permission.bluetoothScan.status;
@@ -36,11 +74,17 @@ mixin _ConexionImpresion on _ImpresionBase {
       Permission.bluetoothConnect,
     ].request();
 
-    final granted = statuses[Permission.bluetoothScan]?.isGranted == true &&
-        statuses[Permission.bluetoothConnect]?.isGranted == true;
+    final scanRes = statuses[Permission.bluetoothScan];
+    final connectRes = statuses[Permission.bluetoothConnect];
+    final granted = scanRes?.isGranted == true && connectRes?.isGranted == true;
 
     if (!granted) {
       RegistroApp.warn('Permisos Bluetooth denegados', tag: 'BT');
+      if (abrirAjustesSiBloqueado &&
+          (scanRes?.isPermanentlyDenied == true ||
+              connectRes?.isPermanentlyDenied == true)) {
+        await openAppSettings();
+      }
       try {
         scaffoldMessengerKey.currentState?.showSnackBar(
           const SnackBar(
@@ -97,25 +141,38 @@ mixin _ConexionImpresion on _ImpresionBase {
         prefs.getString('bluetooth_mac');
     final macToConnect = (savedMac != null && savedMac.isNotEmpty)
         ? savedMac
-        : ServicioImpresion.whitelistedMacFallback;
+        : null;
 
     final paired = await PrintBluetoothThermal.pairedBluetooths;
     final printer = paired.firstWhere(
-      (d) => d.macAdress == macToConnect,
+      (d) => macToConnect != null && d.macAdress == macToConnect,
       orElse: () {
         final guessed = paired.where((d) {
           final name = d.name.toLowerCase();
-          return name.contains('pt-') ||
+          return name.contains('e802') ||
+              name.contains('80mm') ||
+              name.contains('pt-') ||
               name.contains('pt210') ||
+              name.contains('xprinter') ||
+              name.contains('xp-') ||
+              name.contains('rpp') ||
+              name.contains('mtp') ||
+              name.contains('inner') ||
+              name.contains('bt-') ||
               name.contains('thermal') ||
-              name.contains('printer');
+              name.contains('printer') ||
+              name.contains('pos');
         }).toList();
         if (guessed.isNotEmpty) return guessed.first;
         return BluetoothInfo(name: 'NONE', macAdress: '');
       },
     );
 
-    if (printer.macAdress.isEmpty) {
+    final macTarget = printer.macAdress.isNotEmpty
+        ? printer.macAdress
+        : (savedMac == null || savedMac.isEmpty ? '04:7F:0E:4D:18:0F' : '');
+
+    if (macTarget.isEmpty) {
       _actualizarConectado(false);
       if (savedMac != null) _notificarNecesidadEmparejamiento();
       return false;
@@ -124,10 +181,11 @@ mixin _ConexionImpresion on _ImpresionBase {
     for (int i = 0; i < maxIntentos; i++) {
       try {
         final res = await PrintBluetoothThermal.connect(
-          macPrinterAddress: printer.macAdress,
+          macPrinterAddress: macTarget,
         );
 
         if (res) {
+          await prefs.setString('printer_mac', macTarget);
           _actualizarConectado(true);
           RegistroApp.info('BT reconectado en intento ${i + 1}', tag: 'BT');
           _reconnectTimer?.cancel();
@@ -150,17 +208,8 @@ mixin _ConexionImpresion on _ImpresionBase {
 
     _actualizarConectado(false);
     _failedReconnectCount++;
-
-    if (_failedReconnectCount > 3) {
-      RegistroApp.error('Impresora sin respuesta. Reintento en 30 min',
-          tag: 'BT');
-      _reconnectTimer?.cancel();
-      _reconnectTimer = Timer(const Duration(minutes: 30), () {
-        _failedReconnectCount = 0;
-        intentarReconectar();
-      });
-    }
-
+    RegistroApp.warn('Impresora BT sin respuesta (intento $_failedReconnectCount)',
+        tag: 'BT');
     return false;
   }
 

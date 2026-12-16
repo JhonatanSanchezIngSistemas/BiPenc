@@ -2,21 +2,26 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:image/image.dart' as img;
+import 'package:qr/qr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:bipenc/servicios/servicio_configuracion.dart';
+import 'impresion/cola_impresion_remota.dart';
 import 'package:bipenc/utilidades/fiscal.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/base/llaves.dart';
 import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
+import 'package:bipenc/datos/modelos/pedido.dart';
 import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/servicios/cola_impresion.dart';
+import 'package:bipenc/servicios/sunat/generador_qr_sunat.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
 part 'impresion/impresion_conexion.dart';
@@ -41,12 +46,11 @@ class ServicioImpresion extends _ImpresionBase
     _initAutoConnect();
   }
 
-  // ── HARDWARE CONFIG (PT-210) ─────────────────────────────────────────────
-  static const String whitelistedMacFallback = '04:7F:0E:4D:18:0F';
+  // ── HARDWARE CONFIG ───────────────────────────────────────────────────────
   static const int _lineChars58 = 32;
   static const int _lineChars80 = 48;
   static const String _forcedCodePage = 'CP1252';
-  static const bool _disableQrOnThermal = true;
+  static const bool _disableQrOnThermal = false;
 
   // ── ESTADO ──────────────────────────────────────────────────────────────
   Stream<bool> get connectionStream => _connectionController.stream;
@@ -203,8 +207,12 @@ class ServicioImpresion extends _ImpresionBase
       sb.writeln('Vuelto: ${vueltoCalc.toStringAsFixed(2)}');
     }
     sb.writeln('TOTAL: ${total.toStringAsFixed(2)}');
-    if (correlativoFinal.contains('-')) {
+    final esNotaVenta = tipo.toUpperCase().contains('NOTA');
+    if (correlativoFinal.contains('-') && !esNotaVenta) {
       sb.writeln('QR: SI');
+    }
+    if (esNotaVenta) {
+      sb.writeln('ESTE DOCUMENTO NO TIENE VALIDEZ TRIBUTARIA');
     }
     return sb.toString();
   }
@@ -383,6 +391,10 @@ class ServicioImpresion extends _ImpresionBase
       lineWidth: lineWidth,
     );
   }
+
+  @visibleForTesting
+  static List<int> empaquetarGsV0(img.Image mono) =>
+      _ImpresionImagen.empaquetarGsV0(mono);
 
   @visibleForTesting
   static List<String> wrapForTicket(String text, int width) {

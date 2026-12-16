@@ -5,7 +5,7 @@ class MigracionesDbLocal {
     final dbPath = p.join(await getDatabasesPath(), 'bipenc_local.db');
     return openDatabase(
       dbPath,
-      version: 24,
+      version: 25,
       onOpen: (db) async {
         await ensureSchemaCompatibility(db);
         await ensureIndexes(db);
@@ -273,6 +273,9 @@ class MigracionesDbLocal {
             )
           ''');
         }
+        if (oldVersion < 25) {
+          await ensureSchemaCompatibility(db);
+        }
         await ensureIndexes(db);
       },
       onCreate: (db, version) async {
@@ -315,11 +318,20 @@ class MigracionesDbLocal {
       'INTEGER NOT NULL DEFAULT 0',
     );
     await ensureColumn('productos_cache', 'sync_hash', 'TEXT');
+    await ensureColumn('productos_cache', 'piso_almacen', 'TEXT');
+    await ensureColumn('productos_cache', 'caja_contenedor', 'TEXT');
+    await ensureColumn('productos_cache', 'campana_temporada', 'TEXT');
+    await ensureColumn(
+      'productos_cache',
+      'stock_actual',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
     await ensureColumn(
         'ventas_pendientes', 'anulado', 'INTEGER NOT NULL DEFAULT 0');
     await ensureColumn('ventas_pendientes', 'anulado_motivo', 'TEXT');
     await ensureColumn('ventas_pendientes', 'anulado_at', 'TEXT');
     await ensureColumn('ventas_pendientes', 'anulado_por', 'TEXT');
+    await ensureColumn('ventas_pendientes', 'idempotency_key', 'TEXT');
     await db.execute('''
       CREATE TABLE IF NOT EXISTS document_cache (
         numero TEXT PRIMARY KEY,
@@ -711,7 +723,11 @@ class MigracionesDbLocal {
         creado_at TEXT NOT NULL,
         last_sync_timestamp TEXT,
         local_version INTEGER NOT NULL DEFAULT 0,
-        sync_hash TEXT
+        sync_hash TEXT,
+        piso_almacen TEXT,
+        caja_contenedor TEXT,
+        campana_temporada TEXT,
+        stock_actual INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -751,7 +767,8 @@ class MigracionesDbLocal {
         anulado INTEGER NOT NULL DEFAULT 0,
         anulado_motivo TEXT,
         anulado_at TEXT,
-        anulado_por TEXT
+        anulado_por TEXT,
+        idempotency_key TEXT
       )
     ''');
 
@@ -959,6 +976,7 @@ class MigracionesDbLocal {
       await txn.delete('clientes_cache');
       await txn.delete('stock_depositos');
       await txn.delete('paquetes_abiertos');
+      await txn.delete('config_correlativos');
     });
     RegistroApp.info('Hard Reset ejecutado: DB local limpia', tag: 'LOCAL_DB');
   }

@@ -1,6 +1,10 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
+import 'dart:math';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart' as p;
 import '../datos/modelos/producto.dart';
 import '../datos/modelos/presentacion.dart';
@@ -66,7 +70,15 @@ class ServicioDbLocal {
     return sha256.convert(utf8.encode(cleaned)).toString();
   }
 
+  static void _asegurarFactoryFfi() {
+    if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+  }
+
   static Future<Database> _inicializar() async {
+    _asegurarFactoryFfi();
     return MigracionesDbLocal.inicializar();
   }
 
@@ -217,6 +229,7 @@ class ServicioDbLocal {
   static Future<void> seedIfEmpty() async =>
       RepositorioProductosLocal.seedIfEmpty();
 
+  /// Persiste una venta pendiente de forma atómica con correlativo e idempotencia.
   static Future<({int ventaId, String correlativo})>
       guardarVentaPendienteAtomica({
     required List<ItemCarrito> items,
@@ -232,6 +245,7 @@ class ServicioDbLocal {
     String metodoPago = 'EFECTIVO',
     bool estaSincronizado = false,
     String? orderListId,
+    String? idempotencyKey,
   }) async {
     return RepositorioVentasLocal.guardarVentaPendienteAtomica(
       items: items,
@@ -247,6 +261,7 @@ class ServicioDbLocal {
       metodoPago: metodoPago,
       estaSincronizado: estaSincronizado,
       orderListId: orderListId,
+      idempotencyKey: idempotencyKey,
     );
   }
 

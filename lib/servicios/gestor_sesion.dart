@@ -2,7 +2,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_cifrado.dart';
+import 'package:bipenc/servicios/servicio_seguridad.dart';
+import 'package:bipenc/servicios/servicio_sesion.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Constitución BiPenc — Artículo 1:
 /// Gestión del bloqueo de sesión por inactividad de 15 minutos.
@@ -71,25 +75,25 @@ class GestorSesion extends ChangeNotifier {
     }
   }
 
-  /// Verifica si ya pasaron 60 min desde el último uso (ej: app matada y reabierta).
+  /// Verifica si ya pasaron 15 min desde el último uso (aplica a todos los roles).
   Future<void> _checkInactivity() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_kLastActivityKey);
-    // Compatibilidad: intentar con int antiguo si string no existe
     if (raw == null) {
-      // Primera vez: no bloquear; guardar timestamp ahora.
       _bloqueado = false;
       await _guardarTimestamp();
       notifyListeners();
       return;
     }
     try {
-      int lastTs;
-      if (ServicioCifrado().isInitialized && raw.contains('.')) {
-        lastTs = int.parse(ServicioCifrado().desencriptar(raw));
-      } else {
-        lastTs = int.parse(raw);
+      if (ServicioCifrado().isInitialized && !raw.contains('.')) {
+        _bloqueado = true;
+        notifyListeners();
+        return;
       }
+      final lastTs = ServicioCifrado().isInitialized && raw.contains('.')
+          ? int.parse(ServicioCifrado().desencriptar(raw))
+          : int.parse(raw);
       final elapsed = DateTime.now().millisecondsSinceEpoch - lastTs;
       if (elapsed >= _inactivityMinutes * 60 * 1000) {
         _bloqueado = true;
@@ -135,16 +139,47 @@ class GestorSesion extends ChangeNotifier {
     }
   }
 
-  /// Desbloquea la sesión validando contra el PIN o contraseña del administrador.
+  /// Desbloquea la sesión validando PIN administrativo remoto/local o PIN BCrypt de usuario.
   Future<bool> desbloquearConPin(String pin) async {
-    final ok = await ServicioCifrado().validarClaveAdminInterna(pin);
-    if (ok) {
-      _bloqueado = false;
-      registrarActividad();
-      notifyListeners();
-      debugPrint('[GestorSesion] Desbloqueado con PIN correctamente');
-    }
+    final clean = pin.trim();
+    if (clean.isEmpty) return false;
+    final sesion = ServicioSesion();
+    final perfil = sesion.perfil;
+    final esAdmin = perfil == null || sesion.rol == RolesApp.admin;
+    final ok = esAdmin
+        ? await _desbloquearAdminConPin(clean)
+        : await _desbloquearUsuarioConPin(perfil.id, clean);
+    if (ok) _completarDesbloqueo();
     return ok;
+  }
+
+  Future<bool> _desbloquearAdminConPin(String pin) async {
+    final remoto = await ServicioBackend.verificarPinAdmin(pin);
+    if (remoto == true) {
+      await ServicioSeguridad().cambiarClaveAdministrador(pin);
+      return true;
+    }
+    if (remoto == false || ServicioSeguridad().requiereConfiguracionInicial) {
+      return false;
+    }
+    return ServicioCifrado().validarClaveAdminInterna(pin);
+  }
+
+  Future<bool> _desbloquearUsuarioConPin(String userId, String pin) async {
+    final seguridad = ServicioSeguridad();
+    final tienePin = await seguridad.tienePinUsuarioLocal(userId);
+    if (!tienePin) {
+      if (pin.length < 6) return false;
+      return seguridad.guardarPinUsuarioLocal(userId, pin);
+    }
+    return seguridad.validarPinUsuarioLocal(userId, pin);
+  }
+
+  void _completarDesbloqueo() {
+    _bloqueado = false;
+    registrarActividad();
+    notifyListeners();
+    RegistroApp.info('Sesión desbloqueada con PIN', tag: 'SESSION');
   }
 
   bool _biometriaSoportada() {

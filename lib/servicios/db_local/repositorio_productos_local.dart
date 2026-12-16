@@ -27,6 +27,10 @@ class RepositorioProductosLocal {
           'last_sync_timestamp': producto.lastSyncTimestamp?.toIso8601String(),
           'local_version': producto.localVersion,
           'sync_hash': producto.syncHash,
+          'piso_almacen': producto.pisoAlmacen,
+          'caja_contenedor': producto.cajaContenedor,
+          'campana_temporada': producto.campanaTemporada,
+          'stock_actual': producto.stockActual,
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
@@ -84,6 +88,10 @@ class RepositorioProductosLocal {
             'last_sync_timestamp': p.lastSyncTimestamp?.toIso8601String(),
             'local_version': p.localVersion,
             'sync_hash': p.syncHash,
+            'piso_almacen': p.pisoAlmacen,
+            'caja_contenedor': p.cajaContenedor,
+            'campana_temporada': p.campanaTemporada,
+            'stock_actual': p.stockActual,
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
@@ -127,8 +135,8 @@ class RepositorioProductosLocal {
     final rows = await db.query(
       'productos_cache',
       where:
-          'LOWER(nombre) LIKE ? OR LOWER(marca) LIKE ? OR LOWER(sku) LIKE ? OR LOWER(categoria) LIKE ? OR LOWER(id) LIKE ?',
-      whereArgs: [q, q, q, q, q],
+          "LOWER(nombre) LIKE ? OR LOWER(marca) LIKE ? OR LOWER(sku) LIKE ? OR LOWER(categoria) LIKE ? OR LOWER(id) LIKE ? OR LOWER(COALESCE(caja_contenedor, '')) LIKE ? OR LOWER(COALESCE(campana_temporada, '')) LIKE ? OR LOWER(COALESCE(piso_almacen, '')) LIKE ?",
+      whereArgs: [q, q, q, q, q, q, q, q],
       orderBy: 'contador_ventas DESC',
     );
 
@@ -402,6 +410,10 @@ class RepositorioProductosLocal {
       imagenPath: row['imagen_url'] as String?,
       estado: row['estado'] as String? ?? 'VERIFICADO',
       precioPropuesto: (row['precio_propuesto'] ?? 0.0).toDouble(),
+      pisoAlmacen: row['piso_almacen'] as String?,
+      cajaContenedor: row['caja_contenedor'] as String?,
+      campanaTemporada: row['campana_temporada'] as String?,
+      stockActual: (row['stock_actual'] as int?) ?? 0,
       updatedAt: row['creado_at'] != null
           ? DateTime.tryParse(row['creado_at'] as String)
           : null,

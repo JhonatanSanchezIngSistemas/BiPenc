@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../datos/modelos/perfil.dart';
 import '../utilidades/registro_app.dart';
 import 'servicio_backend.dart';
@@ -13,6 +15,7 @@ class ServicioSesion extends ChangeNotifier {
   factory ServicioSesion() => _instance;
   ServicioSesion._();
 
+  static const String _cachePerfilKey = 'cached_perfil_v1';
   Perfil? _perfil;
   bool _isLoading = false;
 
@@ -29,6 +32,12 @@ class ServicioSesion extends ChangeNotifier {
   /// ¿Puede acceder a módulo de auditoría?
   bool get puedeAuditaria => rol == RolesApp.admin;
 
+  /// ¿Puede anular comprobantes? (ADMIN, CAJERO o permiso delegado por ADMIN)
+  bool get puedeAnularVentas =>
+      rol == RolesApp.admin ||
+      rol == 'CAJERO' ||
+      (_perfil?.puedeAnular ?? false);
+
   /// ¿Puede ver ventas?
   bool get puedeVender => true; // todos los roles pueden vender
 
@@ -43,13 +52,23 @@ class ServicioSesion extends ChangeNotifier {
     try {
       Perfil? p = await ServicioBackend.obtenerPerfil();
 
-      // Si no existe perfil, intento recuperación automática (Constitución Art 3)
+      // Si falló red/DNS, usar perfil cacheado antes de intentar recuperación lenta
       if (p == null) {
+        final cached = await _leerPerfilCacheado();
+        if (cached != null) {
+          RegistroApp.warn(
+            'Usando perfil cacheado offline (${cached.alias} / ${cached.rol})',
+            tag: 'SESSION',
+          );
+          _perfil = cached;
+          return _perfil;
+        }
         RegistroApp.warning('Perfil no encontrado, activando modo auto-creación',
             tag: 'SESSION');
         p = await ServicioBackend.crearPerfilDeRecuperacion();
       }
 
+      await _purgarPinLocalResidual();
       if (p != null) {
         final estado = p.estado.toUpperCase();
         if (estado != 'ACTIVO') {
@@ -70,7 +89,14 @@ class ServicioSesion extends ChangeNotifier {
           rol: _normalizeRole(p.rol),
           estado: p.estado,
           deviceId: p.deviceId,
+          dni: p.dni,
+          fechaNacimiento: p.fechaNacimiento,
+          telefono: p.telefono,
+          perfilCompletado: p.perfilCompletado,
+          puedeAnular: p.puedeAnular,
+          requiereCambioPassword: p.requiereCambioPassword,
         );
+        unawaited(_guardarPerfilCacheado(_perfil!));
         unawaited(ServicioDbLocal.logAudit(
           accion: 'LOGIN',
           usuario: _perfil?.alias,
@@ -106,6 +132,7 @@ class ServicioSesion extends ChangeNotifier {
       RegistroApp.error('Error cerrando sesión en backend', error: e);
     } finally {
       _perfil = null;
+      unawaited(_limpiarPerfilCacheado());
       notifyListeners();
       RegistroApp.info('Sesión y estado limpiados permanentemente', tag: 'SESSION');
       unawaited(ServicioDbLocal.logAudit(
@@ -116,11 +143,68 @@ class ServicioSesion extends ChangeNotifier {
     }
   }
 
+  Future<void> _purgarPinLocalResidual() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final legacyKey = ['perfil', 'pin', 'acceso', 'cifrado'].join('_');
+      await prefs.remove(legacyKey);
+    } catch (e) {
+      RegistroApp.warn(
+        'No se pudo purgar caché residual de PIN local',
+        tag: 'SESSION',
+        error: e,
+      );
+    }
+  }
+
   /// Limpia la sesión (al hacer sign out).
   void limpiarSesion() {
     _perfil = null;
+    unawaited(_limpiarPerfilCacheado());
+    unawaited(_purgarPinLocalResidual());
     notifyListeners();
     RegistroApp.info('Sesión limpiada localmente', tag: 'SESSION');
+  }
+
+  Future<void> _guardarPerfilCacheado(Perfil perfil) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cachePerfilKey, jsonEncode(perfil.toMap()));
+    } catch (_) {}
+  }
+
+  Future<Perfil?> _leerPerfilCacheado() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cachePerfilKey);
+      if (raw == null || raw.isEmpty) return null;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final p = Perfil.fromMap(map);
+      return p.id.isEmpty ? null : p;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _limpiarPerfilCacheado() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cachePerfilKey);
+    } catch (_) {}
+  }
+
+  /// Establece un perfil administrativo local para acceso offline o maestro.
+  void establecerPerfilLocalAdmin() {
+    _perfil = const Perfil(
+      id: 'local_admin',
+      nombre: 'Administrador',
+      apellido: 'Master',
+      alias: 'ADMIN',
+      rol: RolesApp.admin,
+      estado: 'ACTIVO',
+    );
+    notifyListeners();
+    RegistroApp.info('Perfil de Administrador local establecido', tag: 'SESSION');
   }
 
   String _normalizeRole(String raw) {

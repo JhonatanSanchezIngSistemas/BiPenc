@@ -734,4 +734,83 @@ class ServicioProcesamientoImagen {
     }
     return out;
   }
+
+  /// Optimiza la imagen de producto redimensionando a un máximo de [maxDimension]x[maxDimension]
+  /// y comprimiendo en formato WebP con un peso objetivo < [maxKiloBytes] KB.
+  ///
+  /// Conforme a BPMN 14 (Activity_OptimizarCompresionWebP).
+  Future<File> optimizarProductoWebP(
+    File input, {
+    int maxDimension = 800,
+    int maxKiloBytes = 100,
+  }) async {
+    final bytes = await input.readAsBytes();
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return input;
+
+    final redim = _redimensionarProporcional(decoded, maxDimension);
+    final tempDir = await getTemporaryDirectory();
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final targetPath = '${tempDir.path}/prod_opt_$timestamp.webp';
+
+    final comprimido = await _intentarCompresionWebP(
+      redim,
+      targetPath,
+      maxKiloBytes,
+    );
+    if (comprimido != null && await comprimido.exists()) {
+      return comprimido;
+    }
+    return _guardarFallbackRgba(redim, targetPath);
+  }
+
+  img.Image _redimensionarProporcional(img.Image original, int maxDim) {
+    if (original.width <= maxDim && original.height <= maxDim) return original;
+    final esAnchoMayor = original.width >= original.height;
+    final w = esAnchoMayor
+        ? maxDim
+        : (original.width * maxDim / original.height).round();
+    final h = esAnchoMayor
+        ? (original.height * maxDim / original.width).round()
+        : maxDim;
+    return img.copyResize(
+      original,
+      width: w,
+      height: h,
+      interpolation: img.Interpolation.linear,
+    );
+  }
+
+  Future<File?> _intentarCompresionWebP(
+    img.Image image,
+    String targetPath,
+    int maxKb,
+  ) async {
+    try {
+      final pngBytes = Uint8List.fromList(img.encodePng(image));
+      final maxBytes = maxKb * 1024;
+      for (final calidad in [85, 75, 65, 50]) {
+        final res = await FlutterImageCompress.compressWithList(
+          pngBytes,
+          quality: calidad,
+          format: CompressFormat.webp,
+        );
+        if (res.isNotEmpty &&
+            (res.lengthInBytes <= maxBytes || calidad == 50)) {
+          final f = File(targetPath);
+          await f.writeAsBytes(res);
+          return f;
+        }
+      }
+    } catch (e) {
+      debugPrint('[ImgService] Fallback de compresión WebP: $e');
+    }
+    return null;
+  }
+
+  Future<File> _guardarFallbackRgba(img.Image image, String targetPath) async {
+    final f = File(targetPath);
+    await f.writeAsBytes(img.encodePng(image));
+    return f;
+  }
 }

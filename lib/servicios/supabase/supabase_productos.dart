@@ -10,14 +10,17 @@ Future<bool> _upsertProducto(
   final normalizedSku =
       p.skuCode.trim().isNotEmpty ? p.skuCode.trim().toUpperCase() : p.id;
   try {
+    final numericId = int.tryParse(p.id.trim());
     final Map<String, dynamic> data = {
-      'id': p.id,
+      if (numericId != null) 'id': numericId,
       'sku': normalizedSku,
       'nombre': p.nombre,
       'marca': p.marca,
       'categoria': p.categoria,
       'presentaciones': p.presentaciones.map((pres) => pres.toJson()).toList(),
+      'precio': p.precioBase,
       'precio_base': p.precioBase,
+      'precio_docena': p.precioMayorista > 0 ? p.precioMayorista : null,
       'precio_mayorista': p.precioMayorista,
       'precio_caja_12': p.getPrecioPresentacion('c12'),
       'precio_caja_72': p.getPrecioPresentacion('c72'),
@@ -26,14 +29,23 @@ Future<bool> _upsertProducto(
       'creado_por': userAlias,
       'descripcion': p.descripcion,
       'updated_at': DateTime.now().toIso8601String(),
-      'estado': isAdmin ? 'VERIFICADO' : 'PENDIENTE',
+      'estado': isAdmin
+          ? 'VERIFICADO'
+          : (p.precioBase > 0 ? 'VERIFICADO' : 'PENDIENTE'),
+      'disponible': p.precioBase > 0,
+      'piso_almacen': p.pisoAlmacen,
+      'caja_contenedor': p.cajaContenedor,
+      'campana_temporada': p.campanaTemporada,
+      'stock_actual': p.stockActual,
     };
 
     if (isUpdate) {
-      await ServicioSupabase.client
-          .from('productos')
-          .update(data)
-          .eq('sku', normalizedSku);
+      final query = ServicioSupabase.client.from('productos').update(data);
+      if (numericId != null) {
+        await query.eq('id', numericId);
+      } else {
+        await query.eq('sku', normalizedSku);
+      }
     } else {
       await ServicioSupabase.client.from('productos').insert(data);
     }
@@ -53,9 +65,10 @@ Future<List<Producto>> _buscarProductos(String query) async {
   try {
     final response = await ServicioSupabase.client
         .from('productos')
-        .select()
-        .or('sku.ilike.%$query%,nombre.ilike.%$query%,marca.ilike.%$query%,categoria.ilike.%$query%')
-        .order('nombre');
+        .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial, piso_almacen, caja_contenedor, campana_temporada, stock_actual')
+        .or('sku.ilike.%$query%,nombre.ilike.%$query%,marca.ilike.%$query%,categoria.ilike.%$query%,caja_contenedor.ilike.%$query%,campana_temporada.ilike.%$query%')
+        .order('nombre')
+        .limit(50);
 
     final List<dynamic> responseList = response as List;
     return responseList
@@ -82,7 +95,7 @@ Future<List<Producto>> _buscarPorCodigoRemoto(String codigo) async {
     if (skus.isEmpty) return [];
     final productoRows = await ServicioSupabase.client
         .from('productos')
-        .select()
+        .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial, piso_almacen, caja_contenedor, campana_temporada, stock_actual')
         .inFilter('sku', skus);
     return (productoRows as List)
         .map<Producto>((d) =>
@@ -134,9 +147,10 @@ Future<List<Producto>> _obtenerProductosParaAuditoria() async {
   try {
     final response = await ServicioSupabase.client
         .from('productos')
-        .select()
+        .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial, piso_almacen, caja_contenedor, campana_temporada, stock_actual')
         .eq('estado', 'PENDIENTE')
-        .order('updated_at', ascending: false);
+        .order('updated_at', ascending: false)
+        .limit(100);
 
     final List<dynamic> responseList = response as List;
     return responseList
@@ -191,8 +205,12 @@ Producto _mapToProducto(Map<String, dynamic> data) {
 
   // Fallback a columnas individuales si presentaciones está vacío
   if (presentations.isEmpty) {
-    final precioBase = (data['precio_base'] ?? data['precio'] ?? 0).toDouble();
-    final precioMayorista = (data['precio_mayorista'] ?? 0).toDouble();
+    final rawBase = (data['precio_base'] ?? 0).toDouble();
+    final rawPrecio = (data['precio'] ?? 0).toDouble();
+    final precioBase = rawBase > 0 ? rawBase : rawPrecio;
+    final rawMayo = (data['precio_mayorista'] ?? 0).toDouble();
+    final rawDocena = (data['precio_docena'] ?? 0).toDouble();
+    final precioMayorista = rawMayo > 0 ? rawMayo : rawDocena;
     presentations = [
       Presentacion(
           id: 'unid',
@@ -260,5 +278,9 @@ Producto _mapToProducto(Map<String, dynamic> data) {
         : null,
     localVersion: data['local_version'] as int? ?? 0,
     syncHash: data['sync_hash']?.toString(),
+    pisoAlmacen: data['piso_almacen']?.toString(),
+    cajaContenedor: data['caja_contenedor']?.toString(),
+    campanaTemporada: data['campana_temporada']?.toString(),
+    stockActual: (data['stock_actual'] as num?)?.toInt() ?? 0,
   );
 }

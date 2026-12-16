@@ -22,6 +22,10 @@ class Producto {
   final int localVersion;
   final String? syncHash;
   final String stockStatus; // 'DISPONIBLE', 'BAJOSTOCK', 'AGOTADO'
+  final String? pisoAlmacen; // ej. 'Piso 3', 'Piso 1 - Tienda'
+  final String? cajaContenedor; // ej. 'Caja #12', 'Caja #04'
+  final String? campanaTemporada; // ej. 'Halloween', 'Navidad', 'Escolar'
+  final int stockActual; // Conteo de unidades físicas
 
   Producto({
     required this.id,
@@ -42,6 +46,10 @@ class Producto {
     this.localVersion = 0,
     this.syncHash,
     this.stockStatus = 'DISPONIBLE',
+    this.pisoAlmacen,
+    this.cajaContenedor,
+    this.campanaTemporada,
+    this.stockActual = 0,
   });
 
   /// Factory from JSON/Supabase
@@ -75,6 +83,10 @@ class Producto {
       localVersion: json['local_version'] ?? 0,
       syncHash: json['sync_hash'],
       stockStatus: json['stock_status'] ?? 'DISPONIBLE',
+      pisoAlmacen: json['piso_almacen']?.toString(),
+      cajaContenedor: json['caja_contenedor']?.toString(),
+      campanaTemporada: json['campana_temporada']?.toString(),
+      stockActual: (json['stock_actual'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -98,6 +110,10 @@ class Producto {
         'local_version': localVersion,
         'sync_hash': syncHash,
         'stock_status': stockStatus,
+        if (pisoAlmacen != null) 'piso_almacen': pisoAlmacen,
+        if (cajaContenedor != null) 'caja_contenedor': cajaContenedor,
+        if (campanaTemporada != null) 'campana_temporada': campanaTemporada,
+        'stock_actual': stockActual,
       };
 
   Producto copyWith({
@@ -119,6 +135,10 @@ class Producto {
     int? localVersion,
     String? syncHash,
     String? stockStatus,
+    String? pisoAlmacen,
+    String? cajaContenedor,
+    String? campanaTemporada,
+    int? stockActual,
   }) {
     return Producto(
       id: id ?? this.id,
@@ -139,7 +159,26 @@ class Producto {
       localVersion: localVersion ?? this.localVersion,
       syncHash: syncHash ?? this.syncHash,
       stockStatus: stockStatus ?? this.stockStatus,
+      pisoAlmacen: pisoAlmacen ?? this.pisoAlmacen,
+      cajaContenedor: cajaContenedor ?? this.cajaContenedor,
+      campanaTemporada: campanaTemporada ?? this.campanaTemporada,
+      stockActual: stockActual ?? this.stockActual,
     );
+  }
+
+  /// Texto legible de la ubicación física en tienda y almacén
+  String get ubicacionDisplay {
+    final partes = <String>[];
+    if (pisoAlmacen != null && pisoAlmacen!.trim().isNotEmpty) {
+      partes.add(pisoAlmacen!.trim());
+    }
+    if (cajaContenedor != null && cajaContenedor!.trim().isNotEmpty) {
+      partes.add(cajaContenedor!.trim());
+    }
+    if (campanaTemporada != null && campanaTemporada!.trim().isNotEmpty) {
+      partes.add('[${campanaTemporada!.trim()}]');
+    }
+    return partes.isEmpty ? 'Sin ubicación asignada' : partes.join(' > ');
   }
 
   // Helpers para lógica de precio
@@ -272,6 +311,7 @@ class ItemCarrito {
         'producto_nombre': producto.nombre,
         'presentacion_id': presentacion.id,
         'presentacion_nombre': presentacion.name,
+        'conversion_factor': presentacion.conversionFactor,
         'cantidad': cantidad,
         'precio_normal': presentacion.getPriceByType('NORMAL'),
         'precio_override': manualPriceOverride,
@@ -281,6 +321,37 @@ class ItemCarrito {
         'added_at': addedAt?.toIso8601String(),
         'afectacion_igv': afectacionIgv,
       };
+
+  static double _parseConversionFactor(Map<String, dynamic> json, int cant) {
+    final rawFactor = json['conversion_factor'] ?? json['factor_conversion'];
+    if (rawFactor is num && rawFactor.toDouble() > 0) {
+      return rawFactor.toDouble();
+    }
+    if (rawFactor != null) {
+      final parsed = double.tryParse(rawFactor.toString());
+      if (parsed != null && parsed > 0) return parsed;
+    }
+    final unidades = json['unidades_totales'];
+    if (unidades is num && cant > 0) {
+      final derived = unidades.toDouble() / cant;
+      if (derived > 0) return derived;
+    }
+    return 1.0;
+  }
+
+  static double _parseDouble(dynamic value, {double fallback = 0.0}) {
+    if (value is num) return value.toDouble();
+    if (value != null) {
+      return double.tryParse(value.toString()) ?? fallback;
+    }
+    return fallback;
+  }
+
+  static double? _parseNullableDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString());
+  }
 
   /// Factory from stored JSON (requires separate Producto instance)
   factory ItemCarrito.fromJson(Map<String, dynamic> json) {
@@ -303,11 +374,14 @@ class ItemCarrito {
             'Unitario')
         .toString()
         .trim();
-    final normalPrice =
-        (json['precio_normal'] ?? json['precio'] ?? json['price'] ?? 0.0);
+    final rawCant = json['cantidad'] ?? 1;
+    final cant =
+        rawCant is num ? rawCant.toInt() : (int.tryParse('$rawCant') ?? 1);
+    final normalPrice = _parseDouble(
+      json['precio_normal'] ?? json['precio'] ?? json['price'],
+    );
+    final conversionFactor = _parseConversionFactor(json, cant);
 
-    // This constructor is called when we don't have the full Producto object
-    // Create a minimal stub producto for compatibility
     final stubProducto = Producto(
       id: productoId,
       skuCode: productoId,
@@ -316,24 +390,24 @@ class ItemCarrito {
     );
 
     final stubPresentacion = Presentacion(
-      id: json['presentacion_id'] ?? 'unid',
+      id: (json['presentacion_id'] ?? 'unid').toString(),
       skuCode: productoId,
       name: presentacionNombre.isEmpty ? 'Unitario' : presentacionNombre,
-      conversionFactor: 1.0,
-      prices: [
-        PuntoPrecio(type: 'NORMAL', amount: (normalPrice as num).toDouble())
-      ],
+      conversionFactor: conversionFactor,
+      prices: [PuntoPrecio(type: 'NORMAL', amount: normalPrice)],
     );
 
     return ItemCarrito(
       producto: stubProducto,
       presentacion: stubPresentacion,
-      cantidad: json['cantidad'] ?? 1,
-      manualPriceOverride: json['precio_override']?.toDouble(),
+      cantidad: cant,
+      manualPriceOverride: _parseNullableDouble(json['precio_override']),
       manualPriceLocked: json['precio_lock_manual'] == true,
-      despachado: json['despachado'] ?? false,
-      addedAt:
-          json['added_at'] != null ? DateTime.parse(json['added_at']) : null,
+      despachado: json['despachado'] == true,
+      addedAt: json['added_at'] != null
+          ? DateTime.tryParse(json['added_at'].toString())
+          : null,
+      afectacionIgv: (json['afectacion_igv'] ?? '10').toString(),
     );
   }
 

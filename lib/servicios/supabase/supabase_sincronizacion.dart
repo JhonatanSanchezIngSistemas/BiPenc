@@ -67,21 +67,35 @@ Future<bool> _sincronizarProductos() async {
 }
 
 Future<bool> _fullSyncProductos() async {
-  final response =
-      await ServicioSupabase.client.from('productos').select().order('nombre');
-  final lista = response as List;
+  const selectCols =
+      'id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial, piso_almacen, caja_contenedor, campana_temporada, stock_actual';
+  final List<Producto> productos = [];
+  var offset = 0;
 
-  if (lista.isEmpty) {
+  while (true) {
+    final response = await ServicioSupabase.client
+        .from('productos')
+        .select(selectCols)
+        .order('id', ascending: true)
+        .range(offset, offset + ServicioSupabase._productosPageSize - 1);
+    final lista = response as List;
+    if (lista.isEmpty) break;
+    productos.addAll(
+      lista
+          .map<Producto>(
+              (row) => ServicioSupabase.mapToProducto(row as Map<String, dynamic>))
+          .where((p) => p.id.isNotEmpty),
+    );
+    if (lista.length < ServicioSupabase._productosPageSize) break;
+    offset += ServicioSupabase._productosPageSize;
+  }
+
+  if (productos.isEmpty) {
     RegistroApp.info(
         'sincronizarProductos: tabla "productos" sin filas (catálogo vacío)',
         tag: 'SYNC');
     return true;
   }
-
-  final List<Producto> productos = lista
-      .map<Producto>((row) => ServicioSupabase.mapToProducto(row as Map<String, dynamic>))
-      .where((p) => p.id.isNotEmpty)
-      .toList();
 
   try {
     await ServicioDbLocal.upsertProductos(productos);
@@ -114,7 +128,7 @@ Future<({bool ok, DateTime? maxUpdated, int fetched})> _deltaSyncProductos(
   while (true) {
     final data = await ServicioSupabase.client
         .from('productos')
-        .select()
+        .select('id, sku, nombre, marca, categoria, presentaciones, imagen_url, estado, creado_por, descripcion, updated_at, last_sync_timestamp, local_version, sync_hash, precio_base, precio, precio_mayorista, precio_caja_12, precio_caja_72, precio_especial, piso_almacen, caja_contenedor, campana_temporada, stock_actual')
         .gt('updated_at', sinceIso)
         .order('updated_at', ascending: true)
         .range(offset, offset + ServicioSupabase._productosPageSize - 1)
@@ -175,7 +189,9 @@ Future<void> _resolverConflictosSync() async {
           continue;
         }
 
-        final cloudTs = DateTime.parse(cloudRow['last_sync_timestamp']);
+        final rawCloudTs = cloudRow['last_sync_timestamp']?.toString();
+        final cloudTs = (rawCloudTs != null ? DateTime.tryParse(rawCloudTs) : null) ??
+            DateTime.fromMillisecondsSinceEpoch(0);
         final localTs =
             local.lastSyncTimestamp ?? DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -186,19 +202,30 @@ Future<void> _resolverConflictosSync() async {
               tag: 'SYNC_T1_2');
           await ServicioSupabase.client.from('productos').update({
             'last_sync_timestamp': localTs.toIso8601String(),
-            'local_version': local.localVersion,
-            'presentations':
+            'local_version': 0,
+            'nombre': local.nombre,
+            'marca': local.marca,
+            'categoria': local.categoria,
+            'precio_base': local.precioBase,
+            'precio_mayorista': local.precioMayorista,
+            'piso_almacen': local.pisoAlmacen,
+            'caja_contenedor': local.cajaContenedor,
+            'campana_temporada': local.campanaTemporada,
+            'stock_actual': local.stockActual,
+            'presentaciones':
                 local.presentaciones.map((p) => p.toJson()).toList(),
-            // ... otros campos críticos ...
-          }).eq('id', local.id);
+          }).eq('sku', local.skuCode);
 
           // Registrar éxito de resolución
           await ServicioSupabase.client.from('sync_conflicts').insert({
-            'tabla': 'productos',
-            'registro_id': local.id,
-            'version_local': local.localVersion,
-            'version_servidor': cloudRow['local_version'],
-            'resultado': 'LocalWins',
+            'entidad': 'productos',
+            'entidad_id': local.id,
+            'payload': {
+              'version_local': local.localVersion,
+              'version_servidor': cloudRow['local_version'],
+              'sku_code': local.skuCode,
+            },
+            'motivo': 'LocalWins',
           });
         } else {
           // Nube es más reciente -> LOCAL cede (el Pull normal lo sobreescribirá)
@@ -207,11 +234,14 @@ Future<void> _resolverConflictosSync() async {
               tag: 'SYNC_T1_2');
 
           await ServicioSupabase.client.from('sync_conflicts').insert({
-            'tabla': 'productos',
-            'registro_id': local.id,
-            'version_local': local.localVersion,
-            'version_servidor': cloudRow['local_version'],
-            'resultado': 'ServerWins',
+            'entidad': 'productos',
+            'entidad_id': local.id,
+            'payload': {
+              'version_local': local.localVersion,
+              'version_servidor': cloudRow['local_version'],
+              'sku_code': local.skuCode,
+            },
+            'motivo': 'ServerWins',
           });
         }
       } catch (itemError) {

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'servicio_db_local.dart';
 import 'servicio_backend.dart';
@@ -228,12 +229,69 @@ class ServicioBusquedaDocumento {
 
   DateTime _expiryForTipo(String tipo) => DateTime.now().add(_ttl(tipo));
 
+  Future<ResultadoBusquedaDocumento?> _fetchViaEdgeFunction(
+    String numero,
+    String tipo,
+    int timeoutSecs,
+  ) async {
+    final stopwatch = Stopwatch()..start();
+    var exito = false;
+    try {
+      final res = await Supabase.instance.client.functions
+          .invoke('consultar-documento', body: {'numero': numero})
+          .timeout(Duration(seconds: timeoutSecs));
+      final raw = res.data;
+      final Map<String, dynamic>? data = raw is Map<String, dynamic>
+          ? raw
+          : (raw is String ? jsonDecode(raw) as Map<String, dynamic>? : null);
+      if (data == null || data['error'] != null) return null;
+
+      final nombre = (data['nombre_razon_social'] ??
+                  data['razon_social'] ??
+                  data['nombre'] ??
+                  '')
+              .toString()
+              .trim();
+      if (nombre.isEmpty) return null;
+
+      final dirRaw = data['direccion']?.toString().trim();
+      exito = true;
+      RegistroApp.info(
+        'Edge consultar-documento (${data['fuente'] ?? 'edge'}) OK para $numero',
+        tag: 'DOC_LOOKUP',
+      );
+      return ResultadoBusquedaDocumento(
+        numero: numero,
+        nombre: nombre,
+        direccion: (dirRaw != null && dirRaw.isNotEmpty) ? dirRaw : null,
+        tipo: tipo,
+      );
+    } catch (e) {
+      RegistroApp.warn('Edge consultar-documento falló para $numero: $e',
+          tag: 'DOC_LOOKUP');
+      return null;
+    } finally {
+      if (stopwatch.isRunning) stopwatch.stop();
+      unawaited(ServicioDbLocal.registrarMetricaAPI(
+        metodo: 'EDGE_CONSULTAR_DOC',
+        latencia: stopwatch.elapsedMilliseconds / 1000.0,
+        exito: exito,
+      ));
+    }
+  }
+
   Future<ResultadoBusquedaDocumento?> _fetchRemote(String numero, String tipo) async {
+    final timeoutStr = _envString('API_TIMEOUT_SECONDS');
+    final timeoutSecs = int.tryParse(timeoutStr) ?? 10;
+
+    final edgeResult = await _fetchViaEdgeFunction(numero, tipo, timeoutSecs);
+    if (edgeResult != null) return edgeResult;
+
     final token = _envString('APIS_NET_PE_TOKEN');
 
     if (token.isEmpty) {
       RegistroApp.warn(
-        'APIS_NET_PE_TOKEN no configurado; lookup remoto deshabilitado',
+        'Edge consultar-documento sin resultado y APIS_NET_PE_TOKEN no configurado',
         tag: 'DOC_LOOKUP',
       );
       return null;
@@ -247,9 +305,6 @@ class ServicioBusquedaDocumento {
     final stopwatch = Stopwatch()..start();
     try {
       RegistroApp.debug('Requesting remote: $uri', tag: 'DOC_LOOKUP');
-      
-      final timeoutStr = _envString('API_TIMEOUT_SECONDS');
-      final timeoutSecs = int.tryParse(timeoutStr) ?? 10;
       
       final resp = await http.get(uri, headers: {
         'Authorization': 'Bearer $token'
