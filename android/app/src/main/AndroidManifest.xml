@@ -78,10 +78,10 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- Listener de notificaciones (Yape) -->
+        <!-- Listener nativo de notificaciones (Yape y Yape Audio) -->
         <service
-            android:name="notification.listener.service.NotificationListenerService"
-            android:label="BiPenc Notificaciones"
+            android:name=".YapeNotificationService"
+            android:label="BiPenc Receptor Yape"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>

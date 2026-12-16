@@ -25,3 +25,9 @@
 -dontwarn io.flutter.embedding.engine.deferredcomponents.**
 -keep class com.google.android.play.core.** { *; }
 
+# ML Kit Text Recognition (idiomas opcionales no incluidos)
+-dontwarn com.google.mlkit.vision.text.chinese.**
+-dontwarn com.google.mlkit.vision.text.devanagari.**
+-dontwarn com.google.mlkit.vision.text.japanese.**
+-dontwarn com.google.mlkit.vision.text.korean.**
+
