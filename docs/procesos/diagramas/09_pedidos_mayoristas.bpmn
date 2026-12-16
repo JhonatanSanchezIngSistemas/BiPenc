@@ -1,77 +1,75 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
-                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
-                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
-                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                  id="Definitions_Pedidos"
-                  targetNamespace="http://bpmn.io/schema/bpmn">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_Pedidos" targetNamespace="http://bpmn.io/schema/bpmn" exporter="BiPenc Architecture Model" exporterVersion="2.0">
   <bpmn:collaboration id="Collaboration_Pedidos">
-    <bpmn:participant id="Participant_Pedidos" name="P-09: Gestión de Pedidos Mayoristas (Order Lists) y Liquidación en Caja" processRef="Process_Pedidos" />
+    <bpmn:participant id="Participant_Pedidos" name="P-09: Gestion de Pedidos Mayoristas / Pre-Venta Volante y Cobro en Caja" processRef="Process_Pedidos" />
   </bpmn:collaboration>
 
   <bpmn:process id="Process_Pedidos" isExecutable="false">
     <bpmn:laneSet id="LaneSet_Pedidos">
-      <bpmn:lane id="Lane_Preventa" name="Preventista / Almacenero">
+      <bpmn:lane id="Lane_Preventa" name="Experiencia Vendedor Volante (Pre-Venta en Movil)">
         <bpmn:flowNodeRef>Start_NuevoPedido</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_ArmarListaItems</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_ConfirmarPedido</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_PrepararMercaderia</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_CajeroLiquidador" name="Cajero en Mostrador">
+
+      <bpmn:lane id="Lane_CajeroLiquidador" name="Experiencia Cobro (Vendedor / Monocaja)">
         <bpmn:flowNodeRef>Activity_ImportarACaja</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_CobrarPedido</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>End_PedidoFinalizado</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_SupabaseOrders" name="Supabase Cloud (order_lists &amp; Triggers)">
+
+      <bpmn:lane id="Lane_SupabaseOrders" name="Logica de Sistema / Engine (Order Lists &amp; Supabase Cloud)">
         <bpmn:flowNodeRef>Activity_InsertOrderLists</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_TriggerCompletado</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
 
-    <bpmn:startEvent id="Start_NuevoPedido" name="Solicitud Mayorista">
+    <!-- NODOS DEL PROCESO -->
+    <bpmn:startEvent id="Start_NuevoPedido" name="Solicitud Mayorista / Pre-Venta">
       <bpmn:outgoing>Flow_O1</bpmn:outgoing>
     </bpmn:startEvent>
 
-    <bpmn:task id="Activity_ArmarListaItems" name="Crear Pedido: Agregar Productos, Presentaciones y Cantidades">
+    <bpmn:task id="Activity_ArmarListaItems" name="Seleccionar Productos, Presentaciones y Cantidades en Movil">
       <bpmn:incoming>Flow_O1</bpmn:incoming>
       <bpmn:outgoing>Flow_O2</bpmn:outgoing>
     </bpmn:task>
 
-    <bpmn:task id="Activity_ConfirmarPedido" name="Asignar Cliente y Marcar Estado = PENDIENTE">
+    <bpmn:task id="Activity_ConfirmarPedido" name="Asignar Cliente y Generar Pre-Pedido (Estado = Pendiente)">
       <bpmn:incoming>Flow_O2</bpmn:incoming>
       <bpmn:outgoing>Flow_O3</bpmn:outgoing>
     </bpmn:task>
 
-    <bpmn:serviceTask id="Activity_InsertOrderLists" name="Insertar en Supabase: public.order_lists (status = PENDING)">
+    <bpmn:serviceTask id="Activity_InsertOrderLists" name="Guardar Pre-Pedido en Servidor (Order Lists en Pendiente)">
       <bpmn:incoming>Flow_O3</bpmn:incoming>
       <bpmn:outgoing>Flow_O4</bpmn:outgoing>
     </bpmn:serviceTask>
 
-    <bpmn:task id="Activity_PrepararMercaderia" name="Almacén Prepara Mercadería y Despacha hacia Mostrador">
+    <bpmn:task id="Activity_PrepararMercaderia" name="Almacenero Junta Productos y Despacha Hacia el Cliente">
       <bpmn:incoming>Flow_O4</bpmn:incoming>
       <bpmn:outgoing>Flow_O5</bpmn:outgoing>
     </bpmn:task>
 
-    <bpmn:task id="Activity_ImportarACaja" name="Cajero Abre PantallaListaPedidos y Presiona 'Cobrar en Caja'">
+    <bpmn:task id="Activity_ImportarACaja" name="Abrir Pre-Pedido en Pantalla de Caja y Seleccionar Cobrar">
       <bpmn:incoming>Flow_O5</bpmn:incoming>
       <bpmn:outgoing>Flow_O6</bpmn:outgoing>
     </bpmn:task>
 
-    <bpmn:task id="Activity_CobrarPedido" name="Liquidar Venta en POS (Asocia order_list_id)">
+    <bpmn:serviceTask id="Activity_CobrarPedido" name="Efectuar Cobro (Monocaja), Emitir Ticket y Marcar Pedido = Completado">
       <bpmn:incoming>Flow_O6</bpmn:incoming>
       <bpmn:outgoing>Flow_O7</bpmn:outgoing>
-    </bpmn:task>
+    </bpmn:serviceTask>
 
-    <bpmn:serviceTask id="Activity_TriggerCompletado" name="Trigger DB (trg_mark_order_completed): order_lists.status = COMPLETED">
+    <bpmn:serviceTask id="Activity_TriggerCompletado" name="Actualizar Estado en Servidor y Liquidar Stock Definitivo">
       <bpmn:incoming>Flow_O7</bpmn:incoming>
       <bpmn:outgoing>Flow_O8</bpmn:outgoing>
     </bpmn:serviceTask>
 
-    <bpmn:endEvent id="End_PedidoFinalizado" name="Pedido Entregado y Cobrado">
+    <bpmn:endEvent id="End_PedidoFinalizado" name="Pedido Mayorista Cobrado y Entregado">
       <bpmn:incoming>Flow_O8</bpmn:incoming>
     </bpmn:endEvent>
 
+    <!-- SECUENCIAS -->
     <bpmn:sequenceFlow id="Flow_O1" sourceRef="Start_NuevoPedido" targetRef="Activity_ArmarListaItems" />
     <bpmn:sequenceFlow id="Flow_O2" sourceRef="Activity_ArmarListaItems" targetRef="Activity_ConfirmarPedido" />
     <bpmn:sequenceFlow id="Flow_O3" sourceRef="Activity_ConfirmarPedido" targetRef="Activity_InsertOrderLists" />
@@ -82,84 +80,118 @@
     <bpmn:sequenceFlow id="Flow_O8" sourceRef="Activity_TriggerCompletado" targetRef="End_PedidoFinalizado" />
   </bpmn:process>
 
+  <!-- DIAGRAMA VISUAL (BPMNDI) CON ESTRUCTURA DUAL UI vs LOGICA -->
   <bpmndi:BPMNDiagram id="BPMNDiagram_Pedidos">
     <bpmndi:BPMNPlane id="BPMNPlane_Pedidos" bpmnElement="Collaboration_Pedidos">
       <bpmndi:BPMNShape id="Participant_Pedidos_di" bpmnElement="Participant_Pedidos" isHorizontal="true">
-        <dc:Bounds x="160" y="80" width="1380" height="580" />
+        <dc:Bounds x="100" y="80" width="1850" height="570" />
       </bpmndi:BPMNShape>
+
+      <!-- CARRILES SEPARADOS -->
       <bpmndi:BPMNShape id="Lane_Preventa_di" bpmnElement="Lane_Preventa" isHorizontal="true">
-        <dc:Bounds x="190" y="80" width="1350" height="190" />
+        <dc:Bounds x="130" y="80" width="1820" height="200" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_CajeroLiquidador_di" bpmnElement="Lane_CajeroLiquidador" isHorizontal="true">
-        <dc:Bounds x="190" y="270" width="1350" height="190" />
+        <dc:Bounds x="130" y="280" width="1820" height="200" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_SupabaseOrders_di" bpmnElement="Lane_SupabaseOrders" isHorizontal="true">
-        <dc:Bounds x="190" y="460" width="1350" height="200" />
+        <dc:Bounds x="130" y="480" width="1820" height="170" />
       </bpmndi:BPMNShape>
 
+      <!-- C=0: Start (Lane Preventa UI) -->
       <bpmndi:BPMNShape id="Start_NuevoPedido_di" bpmnElement="Start_NuevoPedido">
-        <dc:Bounds x="230" y="150" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_ArmarListaItems_di" bpmnElement="Activity_ArmarListaItems">
-        <dc:Bounds x="300" y="128" width="150" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_ConfirmarPedido_di" bpmnElement="Activity_ConfirmarPedido">
-        <dc:Bounds x="480" y="128" width="150" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_InsertOrderLists_di" bpmnElement="Activity_InsertOrderLists">
-        <dc:Bounds x="480" y="520" width="150" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_PrepararMercaderia_di" bpmnElement="Activity_PrepararMercaderia">
-        <dc:Bounds x="670" y="128" width="160" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_ImportarACaja_di" bpmnElement="Activity_ImportarACaja">
-        <dc:Bounds x="670" y="325" width="160" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_CobrarPedido_di" bpmnElement="Activity_CobrarPedido">
-        <dc:Bounds x="870" y="325" width="160" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_TriggerCompletado_di" bpmnElement="Activity_TriggerCompletado">
-        <dc:Bounds x="1070" y="520" width="160" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_PedidoFinalizado_di" bpmnElement="End_PedidoFinalizado">
-        <dc:Bounds x="1272" y="347" width="36" height="36" />
+        <dc:Bounds x="180" y="162" width="36" height="36" />
       </bpmndi:BPMNShape>
 
+      <!-- C=1: ArmarListaItems (Lane Preventa UI) -->
+      <bpmndi:BPMNShape id="Activity_ArmarListaItems_di" bpmnElement="Activity_ArmarListaItems">
+        <dc:Bounds x="270" y="130" width="140" height="95" />
+      </bpmndi:BPMNShape>
+
+      <!-- C=2: ConfirmarPedido (Lane Preventa UI) -->
+      <bpmndi:BPMNShape id="Activity_ConfirmarPedido_di" bpmnElement="Activity_ConfirmarPedido">
+        <dc:Bounds x="460" y="130" width="140" height="95" />
+      </bpmndi:BPMNShape>
+
+      <!-- C=3: InsertOrderLists (Lane Engine) -->
+      <bpmndi:BPMNShape id="Activity_InsertOrderLists_di" bpmnElement="Activity_InsertOrderLists">
+        <dc:Bounds x="650" y="525" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <!-- C=4: PrepararMercaderia (Lane Preventa UI) -->
+      <bpmndi:BPMNShape id="Activity_PrepararMercaderia_di" bpmnElement="Activity_PrepararMercaderia">
+        <dc:Bounds x="850" y="130" width="140" height="95" />
+      </bpmndi:BPMNShape>
+
+      <!-- C=5: ImportarACaja (Lane Cobro UI) -->
+      <bpmndi:BPMNShape id="Activity_ImportarACaja_di" bpmnElement="Activity_ImportarACaja">
+        <dc:Bounds x="1050" y="330" width="140" height="95" />
+      </bpmndi:BPMNShape>
+
+      <!-- C=6: CobrarPedido (Lane Cobro UI) -->
+      <bpmndi:BPMNShape id="Activity_CobrarPedido_di" bpmnElement="Activity_CobrarPedido">
+        <dc:Bounds x="1250" y="330" width="140" height="95" />
+      </bpmndi:BPMNShape>
+
+      <!-- C=7: TriggerCompletado (Lane Engine) -->
+      <bpmndi:BPMNShape id="Activity_TriggerCompletado_di" bpmnElement="Activity_TriggerCompletado">
+        <dc:Bounds x="1450" y="525" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <!-- C=8: End PedidoFinalizado (Lane Cobro UI) -->
+      <bpmndi:BPMNShape id="End_PedidoFinalizado_di" bpmnElement="End_PedidoFinalizado">
+        <dc:Bounds x="1680" y="360" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <!-- EDGES ORTOGONALES -->
       <bpmndi:BPMNEdge id="Flow_O1_di" bpmnElement="Flow_O1">
-        <di:waypoint x="266" y="168" />
-        <di:waypoint x="300" y="168" />
+        <di:waypoint x="216" y="180" />
+        <di:waypoint x="270" y="180" />
       </bpmndi:BPMNEdge>
+
       <bpmndi:BPMNEdge id="Flow_O2_di" bpmnElement="Flow_O2">
-        <di:waypoint x="450" y="168" />
-        <di:waypoint x="480" y="168" />
+        <di:waypoint x="410" y="180" />
+        <di:waypoint x="460" y="180" />
       </bpmndi:BPMNEdge>
+
       <bpmndi:BPMNEdge id="Flow_O3_di" bpmnElement="Flow_O3">
-        <di:waypoint x="555" y="208" />
-        <di:waypoint x="555" y="520" />
+        <di:waypoint x="600" y="180" />
+        <di:waypoint x="625" y="180" />
+        <di:waypoint x="625" y="565" />
+        <di:waypoint x="650" y="565" />
       </bpmndi:BPMNEdge>
+
       <bpmndi:BPMNEdge id="Flow_O4_di" bpmnElement="Flow_O4">
-        <di:waypoint x="630" y="560" />
-        <di:waypoint x="750" y="560" />
-        <di:waypoint x="750" y="208" />
+        <di:waypoint x="790" y="565" />
+        <di:waypoint x="820" y="565" />
+        <di:waypoint x="820" y="180" />
+        <di:waypoint x="850" y="180" />
       </bpmndi:BPMNEdge>
+
       <bpmndi:BPMNEdge id="Flow_O5_di" bpmnElement="Flow_O5">
-        <di:waypoint x="750" y="208" />
-        <di:waypoint x="750" y="325" />
+        <di:waypoint x="990" y="180" />
+        <di:waypoint x="1020" y="180" />
+        <di:waypoint x="1020" y="380" />
+        <di:waypoint x="1050" y="380" />
       </bpmndi:BPMNEdge>
+
       <bpmndi:BPMNEdge id="Flow_O6_di" bpmnElement="Flow_O6">
-        <di:waypoint x="830" y="365" />
-        <di:waypoint x="870" y="365" />
+        <di:waypoint x="1190" y="380" />
+        <di:waypoint x="1250" y="380" />
       </bpmndi:BPMNEdge>
+
       <bpmndi:BPMNEdge id="Flow_O7_di" bpmnElement="Flow_O7">
-        <di:waypoint x="950" y="405" />
-        <di:waypoint x="950" y="560" />
-        <di:waypoint x="1070" y="560" />
+        <di:waypoint x="1390" y="380" />
+        <di:waypoint x="1420" y="380" />
+        <di:waypoint x="1420" y="565" />
+        <di:waypoint x="1450" y="565" />
       </bpmndi:BPMNEdge>
+
       <bpmndi:BPMNEdge id="Flow_O8_di" bpmnElement="Flow_O8">
-        <di:waypoint x="1230" y="560" />
-        <di:waypoint x="1250" y="560" />
-        <di:waypoint x="1250" y="365" />
-        <di:waypoint x="1272" y="365" />
+        <di:waypoint x="1590" y="565" />
+        <di:waypoint x="1635" y="565" />
+        <di:waypoint x="1635" y="380" />
+        <di:waypoint x="1680" y="380" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

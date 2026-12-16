@@ -1,7 +1,7 @@
 name: bipenc
 description: "BiPenc - Sistema Experto de Inventario y POS. Desarrollado por Jhonatan (Ing. de Sistemas)."
 publish_to: 'none'
-version: 1.0.2+3
+version: 1.0.6+8
 
 environment:
   sdk: ^3.5.0
@@ -26,6 +26,7 @@ dependencies:
 
   # Imagen — recorte local de fondo
   image: 4.2.0
+  qr: ^3.0.2
   flutter_image_compress: ^2.3.0
 
   # Impresión Térmica
@@ -39,6 +40,7 @@ dependencies:
   # Backend / Persistencia
   supabase_flutter: ^2.9.0
   sqflite: ^2.3.3+1
+  sqflite_common_ffi: ^2.3.4
   connectivity_plus: 6.1.3
   permission_handler: ^11.3.1
   shared_preferences: ^2.3.3
@@ -75,7 +77,6 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   path_provider_platform_interface: ^2.1.2
   plugin_platform_interface: ^2.1.8
-  sqflite_common_ffi: ^2.3.4
 
 flutter_launcher_icons:
   android: "launcher_icon"

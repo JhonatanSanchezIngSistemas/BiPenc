@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_ProcesamientoIA"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="BiPenc Architecture Model"
+                  exporterVersion="3.0">
+  <bpmn:collaboration id="Collaboration_ProcesamientoIA">
+    <bpmn:participant id="Participant_ProcesamientoIA" name="P-14: Procesamiento de Imágenes de Productos con IA (Remoción de Fondo &amp; Compresión WebP)" processRef="Process_ProcesamientoIA" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_ProcesamientoIA" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_ProcesamientoIA">
+      <bpmn:lane id="Lane_UI_Camara" name="UI Dispositivo (Cámara Smartphone / Galería PC)">
+        <bpmn:flowNodeRef>Start_CapturaFoto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_TomarFotoGalería</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_PrevisualizarResultado</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_FotoProcesadaGuardada</bpmn:flowNodeRef>
+      </bpmn:lane>
+
+      <bpmn:lane id="Lane_Motor_IA" name="Motor de Inteligencia Artificial (Remover Fondo Edge / Cloud API)">
+        <bpmn:flowNodeRef>Activity_DetectarObjetoRemoverFondo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_OptimizarCompresionWebP</bpmn:flowNodeRef>
+      </bpmn:lane>
+
+      <bpmn:lane id="Lane_Storage_Cloud" name="Almacenamiento Supabase Storage (Bucket 'productos')">
+        <bpmn:flowNodeRef>Activity_SubirBucketProductos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_VinculacionSQLiteCloud</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_CapturaFoto" name="Presionar Agregar Foto de Producto">
+      <bpmn:outgoing>Flow_I1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_TomarFotoGalería" name="Capturar Foto con Cámara Móvil o Seleccionar de Archivos">
+      <bpmn:incoming>Flow_I1</bpmn:incoming>
+      <bpmn:outgoing>Flow_I2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_DetectarObjetoRemoverFondo" name="Ejecutar Segmentación de Objeto con IA (Remover Fondo a Transparente / Blanco)">
+      <bpmn:incoming>Flow_I2</bpmn:incoming>
+      <bpmn:outgoing>Flow_I3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_OptimizarCompresionWebP" name="Comprimir Imagen a WebP 800x800 (&lt; 100 KB)">
+      <bpmn:incoming>Flow_I3</bpmn:incoming>
+      <bpmn:outgoing>Flow_I4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:task id="Activity_PrevisualizarResultado" name="Mostrar Previsualización al Usuario y Confirmar">
+      <bpmn:incoming>Flow_I4</bpmn:incoming>
+      <bpmn:outgoing>Flow_I5</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_SubirBucketProductos" name="Subir Archivo .webp a Supabase Storage (Bucket productos)">
+      <bpmn:incoming>Flow_I5</bpmn:incoming>
+      <bpmn:outgoing>Flow_I6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_VinculacionSQLiteCloud" name="Guardar URL Pública / Local en SQLite (imagen_url)">
+      <bpmn:incoming>Flow_I6</bpmn:incoming>
+      <bpmn:outgoing>Flow_I7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_FotoProcesadaGuardada" name="Imagen Limpia Asociada al Producto">
+      <bpmn:incoming>Flow_I7</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_I1" sourceRef="Start_CapturaFoto" targetRef="Activity_TomarFotoGalería" />
+    <bpmn:sequenceFlow id="Flow_I2" sourceRef="Activity_TomarFotoGalería" targetRef="Activity_DetectarObjetoRemoverFondo" />
+    <bpmn:sequenceFlow id="Flow_I3" sourceRef="Activity_DetectarObjetoRemoverFondo" targetRef="Activity_OptimizarCompresionWebP" />
+    <bpmn:sequenceFlow id="Flow_I4" sourceRef="Activity_OptimizarCompresionWebP" targetRef="Activity_PrevisualizarResultado" />
+    <bpmn:sequenceFlow id="Flow_I5" sourceRef="Activity_PrevisualizarResultado" targetRef="Activity_SubirBucketProductos" />
+    <bpmn:sequenceFlow id="Flow_I6" sourceRef="Activity_SubirBucketProductos" targetRef="Activity_VinculacionSQLiteCloud" />
+    <bpmn:sequenceFlow id="Flow_I7" sourceRef="Activity_VinculacionSQLiteCloud" targetRef="End_FotoProcesadaGuardada" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_ProcesamientoIA">
+    <bpmndi:BPMNPlane id="BPMNPlane_ProcesamientoIA" bpmnElement="Collaboration_ProcesamientoIA">
+      <bpmndi:BPMNShape id="Participant_ProcesamientoIA_di" bpmnElement="Participant_ProcesamientoIA" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1200" height="550" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Lane_UI_Camara_di" bpmnElement="Lane_UI_Camara" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1170" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Motor_IA_di" bpmnElement="Lane_Motor_IA" isHorizontal="true">
+        <dc:Bounds x="190" y="260" width="1170" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Storage_Cloud_di" bpmnElement="Lane_Storage_Cloud" isHorizontal="true">
+        <dc:Bounds x="190" y="440" width="1170" height="190" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_CapturaFoto_di" bpmnElement="Start_CapturaFoto">
+        <dc:Bounds x="230" y="140" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_TomarFotoGalería_di" bpmnElement="Activity_TomarFotoGalería">
+        <dc:Bounds x="310" y="125" width="130" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_DetectarObjetoRemoverFondo_di" bpmnElement="Activity_DetectarObjetoRemoverFondo">
+        <dc:Bounds x="310" y="315" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_OptimizarCompresionWebP_di" bpmnElement="Activity_OptimizarCompresionWebP">
+        <dc:Bounds x="490" y="315" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_PrevisualizarResultado_di" bpmnElement="Activity_PrevisualizarResultado">
+        <dc:Bounds x="670" y="125" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_SubirBucketProductos_di" bpmnElement="Activity_SubirBucketProductos">
+        <dc:Bounds x="670" y="495" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_VinculacionSQLiteCloud_di" bpmnElement="Activity_VinculacionSQLiteCloud">
+        <dc:Bounds x="850" y="495" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="End_FotoProcesadaGuardada_di" bpmnElement="End_FotoProcesadaGuardada">
+        <dc:Bounds x="1050" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_I1_di" bpmnElement="Flow_I1">
+        <di:waypoint x="266" y="158" />
+        <di:waypoint x="310" y="158" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_I2_di" bpmnElement="Flow_I2">
+        <di:waypoint x="380" y="195" />
+        <di:waypoint x="380" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_I3_di" bpmnElement="Flow_I3">
+        <di:waypoint x="450" y="350" />
+        <di:waypoint x="490" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_I4_di" bpmnElement="Flow_I4">
+        <di:waypoint x="630" y="350" />
+        <di:waypoint x="740" y="350" />
+        <di:waypoint x="740" y="195" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_I5_di" bpmnElement="Flow_I5">
+        <di:waypoint x="740" y="195" />
+        <di:waypoint x="740" y="495" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_I6_di" bpmnElement="Flow_I6">
+        <di:waypoint x="810" y="530" />
+        <di:waypoint x="850" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_I7_di" bpmnElement="Flow_I7">
+        <di:waypoint x="990" y="530" />
+        <di:waypoint x="1068" y="530" />
+        <di:waypoint x="1068" y="178" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

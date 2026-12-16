@@ -66,4 +66,6 @@ test_output.txt
 # Editor and task tracking
 .vscode/
 task.md
+**/.obsidian/workspace.json
+
 

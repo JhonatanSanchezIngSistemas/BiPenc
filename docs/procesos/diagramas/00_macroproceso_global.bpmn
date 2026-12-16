@@ -1,202 +1,196 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_BiPenc_Macro" targetNamespace="http://bpmn.io/schema/bpmn" exporter="BiPenc Architecture Model" exporterVersion="1.0">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_BiPenc_Macro" targetNamespace="http://bpmn.io/schema/bpmn" exporter="BiPenc Architecture Model" exporterVersion="2.1">
   <bpmn:collaboration id="Collaboration_Macro">
-    <bpmn:participant id="Participant_BiPenc" name="BiPenc POS &#38; Inventario — Ciclo Integral de Operación" processRef="Process_BiPenc_Macro" />
+    <bpmn:participant id="Participant_BiPenc" name="BiPenc POS — Macroproceso de Operacion y Flujo Humano" processRef="Process_BiPenc_Macro" />
   </bpmn:collaboration>
   <bpmn:process id="Process_BiPenc_Macro" isExecutable="false">
     <bpmn:laneSet id="LaneSet_Macro">
-      <bpmn:lane id="Lane_Usuario" name="Cajero / Operador">
-        <bpmn:flowNodeRef>StartEvent_Jornada</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_Login</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_AbrirTurno</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_OperacionPOS</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_CerrarTurno</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>EndEvent_Jornada</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_Admin" name="Administrador">
+        <bpmn:flowNodeRef>Activity_AperturaCajaAdmin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Start_Jornada</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ArqueoCierreAdmin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Jornada</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_Sistema" name="Terminal BiPenc (Core / SQLite)">
-        <bpmn:flowNodeRef>Gateway_TurnoActivo</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_ValidarSesion</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_ProcesarVentaLocal</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_ConciliarArqueo</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_Cloud" name="Supabase Cloud (Sync / Backup)">
-        <bpmn:flowNodeRef>Activity_SyncDaemon</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_Vendedor" name="Vendedor / Operador de Caja">
+        <bpmn:flowNodeRef>Activity_VerificacionDiariaPIN</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Identificado</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_IdentificacionInicialDNI</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_VerificaTurno</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_BloqueoSeguridad</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SubProcess_VentasMostrador</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="StartEvent_Jornada" name="Inicio de Jornada Laboral">
-      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    <bpmn:task id="Activity_AperturaCajaAdmin" name="Apertura de Monocaja y Registro de Saldo Inicial (Admin)">
+      <bpmn:incoming>Flow_M1</bpmn:incoming>
+      <bpmn:outgoing>Flow_M2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:sequenceFlow id="Flow_M1" sourceRef="Start_Jornada" targetRef="Activity_AperturaCajaAdmin" />
+    <bpmn:sequenceFlow id="Flow_M2" sourceRef="Activity_AperturaCajaAdmin" targetRef="Gateway_Identificado" />
+    <bpmn:sequenceFlow id="Flow_IdentNo" name="No (Vinculacion Inicial)" sourceRef="Gateway_Identificado" targetRef="Activity_IdentificacionInicialDNI" />
+    <bpmn:sequenceFlow id="Flow_IdentSi" name="Si (Sesion Activa)" sourceRef="Gateway_Identificado" targetRef="Activity_VerificacionDiariaPIN" />
+    <bpmn:sequenceFlow id="Flow_PostIdentific" sourceRef="Activity_IdentificacionInicialDNI" targetRef="Activity_VerificacionDiariaPIN" />
+    <bpmn:sequenceFlow id="Flow_M3" sourceRef="Activity_VerificacionDiariaPIN" targetRef="Gateway_VerificaTurno" />
+    <bpmn:sequenceFlow id="Flow_CajaSi" name="Si (Caja Lista)" sourceRef="Gateway_VerificaTurno" targetRef="SubProcess_VentasMostrador" />
+    <bpmn:sequenceFlow id="Flow_CajaNo" name="No (Pendiente)" sourceRef="Gateway_VerificaTurno" targetRef="Activity_BloqueoSeguridad" />
+    <bpmn:sequenceFlow id="Flow_M4" sourceRef="SubProcess_VentasMostrador" targetRef="Activity_ArqueoCierreAdmin" />
+    <bpmn:sequenceFlow id="Flow_M5" sourceRef="Activity_ArqueoCierreAdmin" targetRef="End_Jornada" />
+    <bpmn:startEvent id="Start_Jornada" name="Inicio de Jornada Diaria">
+      <bpmn:outgoing>Flow_M1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:task id="Activity_Login" name="Ingresar Credenciales (Email / Contraseña)">
-      <bpmn:incoming>Flow_1</bpmn:incoming>
-      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    <bpmn:task id="Activity_VerificacionDiariaPIN" name="Verificacion Rapida por PIN o Huella Digital">
+      <bpmn:incoming>Flow_IdentSi</bpmn:incoming>
+      <bpmn:incoming>Flow_PostIdentific</bpmn:incoming>
+      <bpmn:outgoing>Flow_M3</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:serviceTask id="Activity_ValidarSesion" name="Validar Sesión y Cargar Perfil de Usuario">
-      <bpmn:incoming>Flow_2</bpmn:incoming>
-      <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:exclusiveGateway id="Gateway_TurnoActivo" name="¿Existe Turno de Caja Abierto?">
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:outgoing>Flow_TurnoNo</bpmn:outgoing>
-      <bpmn:outgoing>Flow_TurnoSi</bpmn:outgoing>
+    <bpmn:exclusiveGateway id="Gateway_Identificado" name="¿Sesion Vinculada en Dispositivo?">
+      <bpmn:incoming>Flow_M2</bpmn:incoming>
+      <bpmn:outgoing>Flow_IdentNo</bpmn:outgoing>
+      <bpmn:outgoing>Flow_IdentSi</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:task id="Activity_AbrirTurno" name="Registrar Monto de Apertura (Sencillo)">
-      <bpmn:incoming>Flow_TurnoNo</bpmn:incoming>
-      <bpmn:outgoing>Flow_TurnoIniciado</bpmn:outgoing>
+    <bpmn:task id="Activity_IdentificacionInicialDNI" name="Identificacion Inicial por DNI y Clave (Primera Vez)">
+      <bpmn:incoming>Flow_IdentNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_PostIdentific</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:subProcess id="Activity_OperacionPOS" name="Subproceso: Operación de Ventas en Mostrador">
-      <bpmn:incoming>Flow_TurnoSi</bpmn:incoming>
-      <bpmn:incoming>Flow_TurnoIniciado</bpmn:incoming>
-      <bpmn:outgoing>Flow_FinVentas</bpmn:outgoing>
+    <bpmn:exclusiveGateway id="Gateway_VerificaTurno" name="¿Caja Abierta por Admin?">
+      <bpmn:incoming>Flow_M3</bpmn:incoming>
+      <bpmn:outgoing>Flow_CajaSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_CajaNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Activity_BloqueoSeguridad" name="Espera de Habilitacion / Pantalla de Bloqueo">
+      <bpmn:incoming>Flow_CajaNo</bpmn:incoming>
+    </bpmn:task>
+    <bpmn:subProcess id="SubProcess_VentasMostrador" name="Subproceso: Operacion de Ventas en Mostrador (Ver Diagrama 06)">
+      <bpmn:incoming>Flow_CajaSi</bpmn:incoming>
+      <bpmn:outgoing>Flow_M4</bpmn:outgoing>
+      <bpmn:startEvent id="Start_SubVenta" name="Inicio Venta" />
+      <bpmn:task id="Activity_EscaneoItem" name="Escanear Producto o Seleccionar de Catalogo" />
+      <bpmn:task id="Activity_SeleccionPago" name="Seleccionar Tipo de Comprobante y Medio de Pago" />
+      <bpmn:task id="Activity_EmisionComprobante" name="Emitir Boleta/Factura y Procesar Cobro" />
+      <bpmn:endEvent id="End_SubVenta" name="Venta Completada" />
     </bpmn:subProcess>
-    <bpmn:serviceTask id="Activity_ProcesarVentaLocal" name="Persistencia Atómica en SQLite &#38; Descuento Stock">
-      <bpmn:incoming>Flow_FinVentas</bpmn:incoming>
-      <bpmn:outgoing>Flow_HaciaSync</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:serviceTask id="Activity_SyncDaemon" name="Sincronización Silenciosa con Supabase (Offline-First)">
-      <bpmn:incoming>Flow_HaciaSync</bpmn:incoming>
-      <bpmn:outgoing>Flow_HaciaCierre</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:task id="Activity_CerrarTurno" name="Realizar Conteo Físico y Declarar Arqueo">
-      <bpmn:incoming>Flow_HaciaCierre</bpmn:incoming>
-      <bpmn:outgoing>Flow_VerificarArqueo</bpmn:outgoing>
+    <bpmn:task id="Activity_ArqueoCierreAdmin" name="Arqueo Final de Monocaja, Retiro de Dinero y Cierre (Admin)">
+      <bpmn:incoming>Flow_M4</bpmn:incoming>
+      <bpmn:outgoing>Flow_M5</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:serviceTask id="Activity_ConciliarArqueo" name="Comparar Teórico vs Real &#38; Registrar Auditoría">
-      <bpmn:incoming>Flow_VerificarArqueo</bpmn:incoming>
-      <bpmn:outgoing>Flow_FinJornada</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:endEvent id="EndEvent_Jornada" name="Fin de Turno / Caja Cerrada">
-      <bpmn:incoming>Flow_FinJornada</bpmn:incoming>
+    <bpmn:endEvent id="End_Jornada" name="Fin de Jornada Laboral">
+      <bpmn:incoming>Flow_M5</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Jornada" targetRef="Activity_Login" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_Login" targetRef="Activity_ValidarSesion" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_ValidarSesion" targetRef="Gateway_TurnoActivo" />
-    <bpmn:sequenceFlow id="Flow_TurnoNo" name="No" sourceRef="Gateway_TurnoActivo" targetRef="Activity_AbrirTurno" />
-    <bpmn:sequenceFlow id="Flow_TurnoSi" name="Sí" sourceRef="Gateway_TurnoActivo" targetRef="Activity_OperacionPOS" />
-    <bpmn:sequenceFlow id="Flow_TurnoIniciado" sourceRef="Activity_AbrirTurno" targetRef="Activity_OperacionPOS" />
-    <bpmn:sequenceFlow id="Flow_FinVentas" sourceRef="Activity_OperacionPOS" targetRef="Activity_ProcesarVentaLocal" />
-    <bpmn:sequenceFlow id="Flow_HaciaSync" sourceRef="Activity_ProcesarVentaLocal" targetRef="Activity_SyncDaemon" />
-    <bpmn:sequenceFlow id="Flow_HaciaCierre" sourceRef="Activity_SyncDaemon" targetRef="Activity_CerrarTurno" />
-    <bpmn:sequenceFlow id="Flow_VerificarArqueo" sourceRef="Activity_CerrarTurno" targetRef="Activity_ConciliarArqueo" />
-    <bpmn:sequenceFlow id="Flow_FinJornada" sourceRef="Activity_ConciliarArqueo" targetRef="EndEvent_Jornada" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_Macro">
     <bpmndi:BPMNPlane id="BPMNPlane_Macro" bpmnElement="Collaboration_Macro">
       <bpmndi:BPMNShape id="Participant_BiPenc_di" bpmnElement="Participant_BiPenc" isHorizontal="true">
-        <dc:Bounds x="160" y="80" width="1380" height="620" />
+        <dc:Bounds x="100" y="80" width="1540" height="420" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_Cloud_di" bpmnElement="Lane_Cloud" isHorizontal="true">
-        <dc:Bounds x="190" y="530" width="1350" height="170" />
+      <bpmndi:BPMNShape id="Lane_Vendedor_di" bpmnElement="Lane_Vendedor" isHorizontal="true">
+        <dc:Bounds x="130" y="260" width="1510" height="240" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_Sistema_di" bpmnElement="Lane_Sistema" isHorizontal="true">
-        <dc:Bounds x="190" y="300" width="1350" height="230" />
+      <bpmndi:BPMNShape id="Lane_Admin_di" bpmnElement="Lane_Admin" isHorizontal="true">
+        <dc:Bounds x="130" y="80" width="1510" height="180" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_Usuario_di" bpmnElement="Lane_Usuario" isHorizontal="true">
-        <dc:Bounds x="190" y="80" width="1350" height="220" />
+      <bpmndi:BPMNShape id="Activity_AperturaCajaAdmin_di" bpmnElement="Activity_AperturaCajaAdmin">
+        <dc:Bounds x="330" y="140" width="140" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="StartEvent_Jornada_di" bpmnElement="StartEvent_Jornada">
-        <dc:Bounds x="240" y="160" width="36" height="36" />
+      <bpmndi:BPMNShape id="Start_Jornada_di" bpmnElement="Start_Jornada">
+        <dc:Bounds x="212" y="162" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="218" y="203" width="81" height="27" />
+          <dc:Bounds x="188" y="198" width="84" height="27" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_Login_di" bpmnElement="Activity_Login">
-        <dc:Bounds x="330" y="138" width="120" height="80" />
+      <bpmndi:BPMNShape id="Activity_VerificacionDiariaPIN_di" bpmnElement="Activity_VerificacionDiariaPIN">
+        <dc:Bounds x="825" y="407" width="130" height="65" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_ValidarSesion_di" bpmnElement="Activity_ValidarSesion">
-        <dc:Bounds x="330" y="360" width="120" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_TurnoActivo_di" bpmnElement="Gateway_TurnoActivo" isMarkerVisible="true">
-        <dc:Bounds x="515" y="375" width="50" height="50" />
+      <bpmndi:BPMNShape id="Gateway_Identificado_di" bpmnElement="Gateway_Identificado" isMarkerVisible="true">
+        <dc:Bounds x="535" y="325" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="502" y="432" width="76" height="27" />
+          <dc:Bounds x="446" y="376" width="92" height="27" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_AbrirTurno_di" bpmnElement="Activity_AbrirTurno">
-        <dc:Bounds x="480" y="138" width="120" height="80" />
+      <bpmndi:BPMNShape id="Activity_IdentificacionInicialDNI_di" bpmnElement="Activity_IdentificacionInicialDNI">
+        <dc:Bounds x="825" y="277" width="130" height="65" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_OperacionPOS_di" bpmnElement="Activity_OperacionPOS">
-        <dc:Bounds x="670" y="138" width="140" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_ProcesarVentaLocal_di" bpmnElement="Activity_ProcesarVentaLocal">
-        <dc:Bounds x="670" y="360" width="140" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_SyncDaemon_di" bpmnElement="Activity_SyncDaemon">
-        <dc:Bounds x="870" y="575" width="140" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_CerrarTurno_di" bpmnElement="Activity_CerrarTurno">
-        <dc:Bounds x="1080" y="138" width="130" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_ConciliarArqueo_di" bpmnElement="Activity_ConciliarArqueo">
-        <dc:Bounds x="1080" y="360" width="130" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="EndEvent_Jornada_di" bpmnElement="EndEvent_Jornada">
-        <dc:Bounds x="1290" y="160" width="36" height="36" />
+      <bpmndi:BPMNShape id="Gateway_VerificaTurno_di" bpmnElement="Gateway_VerificaTurno" isMarkerVisible="true">
+        <dc:Bounds x="1075" y="355" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1271" y="203" width="75" height="27" />
+          <dc:Bounds x="976" y="348" width="87" height="27" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="276" y="178" />
-        <di:waypoint x="330" y="178" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="390" y="218" />
-        <di:waypoint x="390" y="360" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="450" y="400" />
-        <di:waypoint x="515" y="400" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_TurnoNo_di" bpmnElement="Flow_TurnoNo">
-        <di:waypoint x="540" y="375" />
-        <di:waypoint x="540" y="218" />
+      <bpmndi:BPMNShape id="Activity_BloqueoSeguridad_di" bpmnElement="Activity_BloqueoSeguridad">
+        <dc:Bounds x="1200" y="407" width="120" height="65" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ArqueoCierreAdmin_di" bpmnElement="Activity_ArqueoCierreAdmin">
+        <dc:Bounds x="1390" y="140" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Jornada_di" bpmnElement="End_Jornada">
+        <dc:Bounds x="1562" y="162" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="512" y="353" width="15" height="14" />
+          <dc:Bounds x="1543" y="198" width="74" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SubProcess_VentasMostrador_di" bpmnElement="SubProcess_VentasMostrador" isExpanded="true">
+        <dc:Bounds x="1190" y="270" width="140" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_M1_di" bpmnElement="Flow_M1">
+        <di:waypoint x="248" y="180" />
+        <di:waypoint x="330" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_M2_di" bpmnElement="Flow_M2">
+        <di:waypoint x="470" y="180" />
+        <di:waypoint x="510" y="180" />
+        <di:waypoint x="510" y="350" />
+        <di:waypoint x="535" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_IdentNo_di" bpmnElement="Flow_IdentNo">
+        <di:waypoint x="560" y="325" />
+        <di:waypoint x="560" y="309" />
+        <di:waypoint x="825" y="309" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="588" y="315" width="77" height="27" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_TurnoSi_di" bpmnElement="Flow_TurnoSi">
-        <di:waypoint x="565" y="400" />
-        <di:waypoint x="620" y="400" />
-        <di:waypoint x="620" y="178" />
-        <di:waypoint x="670" y="178" />
+      <bpmndi:BPMNEdge id="Flow_IdentSi_di" bpmnElement="Flow_IdentSi">
+        <di:waypoint x="560" y="375" />
+        <di:waypoint x="560" y="439" />
+        <di:waypoint x="825" y="439" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="594" y="413" width="11" height="14" />
+          <dc:Bounds x="583" y="413" width="87" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_TurnoIniciado_di" bpmnElement="Flow_TurnoIniciado">
-        <di:waypoint x="540" y="138" />
-        <di:waypoint x="540" y="110" />
-        <di:waypoint x="740" y="110" />
-        <di:waypoint x="740" y="138" />
+      <bpmndi:BPMNEdge id="Flow_PostIdentific_di" bpmnElement="Flow_PostIdentific">
+        <di:waypoint x="890" y="342" />
+        <di:waypoint x="890" y="407" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_FinVentas_di" bpmnElement="Flow_FinVentas">
-        <di:waypoint x="740" y="218" />
-        <di:waypoint x="740" y="360" />
+      <bpmndi:BPMNEdge id="Flow_M3_di" bpmnElement="Flow_M3">
+        <di:waypoint x="955" y="440" />
+        <di:waypoint x="980" y="440" />
+        <di:waypoint x="980" y="380" />
+        <di:waypoint x="1075" y="380" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_HaciaSync_di" bpmnElement="Flow_HaciaSync">
-        <di:waypoint x="740" y="440" />
-        <di:waypoint x="740" y="615" />
-        <di:waypoint x="870" y="615" />
+      <bpmndi:BPMNEdge id="Flow_CajaSi_di" bpmnElement="Flow_CajaSi">
+        <di:waypoint x="1100" y="355" />
+        <di:waypoint x="1100" y="330" />
+        <di:waypoint x="1190" y="330" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1111" y="305" width="70" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_HaciaCierre_di" bpmnElement="Flow_HaciaCierre">
-        <di:waypoint x="1010" y="615" />
-        <di:waypoint x="1040" y="615" />
-        <di:waypoint x="1040" y="178" />
-        <di:waypoint x="1080" y="178" />
+      <bpmndi:BPMNEdge id="Flow_CajaNo_di" bpmnElement="Flow_CajaNo">
+        <di:waypoint x="1100" y="405" />
+        <di:waypoint x="1100" y="440" />
+        <di:waypoint x="1200" y="440" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1101" y="453" width="74" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_VerificarArqueo_di" bpmnElement="Flow_VerificarArqueo">
-        <di:waypoint x="1145" y="218" />
-        <di:waypoint x="1145" y="360" />
+      <bpmndi:BPMNEdge id="Flow_M4_di" bpmnElement="Flow_M4">
+        <di:waypoint x="1330" y="326" />
+        <di:waypoint x="1360" y="326" />
+        <di:waypoint x="1360" y="180" />
+        <di:waypoint x="1390" y="180" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_FinJornada_di" bpmnElement="Flow_FinJornada">
-        <di:waypoint x="1210" y="400" />
-        <di:waypoint x="1250" y="400" />
-        <di:waypoint x="1250" y="178" />
-        <di:waypoint x="1290" y="178" />
+      <bpmndi:BPMNEdge id="Flow_M5_di" bpmnElement="Flow_M5">
+        <di:waypoint x="1530" y="180" />
+        <di:waypoint x="1562" y="180" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
-  </bpmndi:BPMNDiagram>
-  <bpmndi:BPMNDiagram>
-    <bpmndi:BPMNPlane bpmnElement="Activity_OperacionPOS" />
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>

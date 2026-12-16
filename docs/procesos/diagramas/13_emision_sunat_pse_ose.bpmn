@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_EmisionSUNAT"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="BiPenc Architecture Model"
+                  exporterVersion="3.0">
+  <bpmn:collaboration id="Collaboration_EmisionSUNAT">
+    <bpmn:participant id="Participant_EmisionSUNAT" name="P-13: Integracion Emision Electronica SUNAT / OSE / PSE (Facturas, Boletas y Contingencia Offline)" processRef="Process_EmisionSUNAT" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_EmisionSUNAT" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_EmisionSUNAT">
+      <bpmn:lane id="Lane_UI_Cajero" name="Experiencia Cajero (UI Smartphone / Tablet / Desktop)">
+        <bpmn:flowNodeRef>Start_EmisionSolicitada</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ConsultarRucDniOnline</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_MostrarPDF_QR_Imprimir</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ComprobanteEmitido</bpmn:flowNodeRef>
+      </bpmn:lane>
+
+      <bpmn:lane id="Lane_Engine_XML" name="Motor Fiscal (Generacion UBL 2.1 &amp; Firma Digital PFX)">
+        <bpmn:flowNodeRef>Activity_ConstruirUBL21</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_FirmarXML</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_VerificarConexion</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_GuardarContingenciaLocal</bpmn:flowNodeRef>
+      </bpmn:lane>
+
+      <bpmn:lane id="Lane_SUNAT_OSE" name="Servicio SUNAT / OSE (Validacion Sincronica / Asincronica)">
+        <bpmn:flowNodeRef>Activity_EnviarFacturaOSE</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_RespuestaSUNAT</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ProcesarCDR</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ManejarRechazoError</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_EmisionSolicitada" name="Cobro Confirmado (Factura / Boleta Expresa)">
+      <bpmn:outgoing>Flow_S1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_ConsultarRucDniOnline" name="Validar RUC / DNI en API SUNAT/RENIEC (o Cache Local)">
+      <bpmn:incoming>Flow_S1</bpmn:incoming>
+      <bpmn:outgoing>Flow_S2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_ConstruirUBL21" name="Construir Estructura XML UBL 2.1 (Catalogos 01, 06, 15, Impuestos IGV)">
+      <bpmn:incoming>Flow_S2</bpmn:incoming>
+      <bpmn:outgoing>Flow_S3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_FirmarXML" name="Firmar XML con Certificado Digital PFX (DigestValue &amp; SignatureValue)">
+      <bpmn:incoming>Flow_S3</bpmn:incoming>
+      <bpmn:outgoing>Flow_S4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_VerificarConexion" name="¿Hay Conexion a Internet / OSE?">
+      <bpmn:incoming>Flow_S4</bpmn:incoming>
+      <bpmn:outgoing>Flow_ConexionSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ConexionNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_GuardarContingenciaLocal" name="Almacenar XML Firmado en SQLite Local (Marca Pendiente_Sync_72h)">
+      <bpmn:incoming>Flow_ConexionNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_ContingenciaOK</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_EnviarFacturaOSE" name="Transmitir SOAP/REST a OSE / SUNAT (sendBill / sendSummary)">
+      <bpmn:incoming>Flow_ConexionSi</bpmn:incoming>
+      <bpmn:outgoing>Flow_S5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_RespuestaSUNAT" name="¿Respuesta de OSE / SUNAT?">
+      <bpmn:incoming>Flow_S5</bpmn:incoming>
+      <bpmn:outgoing>Flow_SUNAT_Aceptado</bpmn:outgoing>
+      <bpmn:outgoing>Flow_SUNAT_Rechazado</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Activity_ProcesarCDR" name="Extraer CDR (Constancia Recepcion), Codigo Respuesta (0) y Hash QR">
+      <bpmn:incoming>Flow_SUNAT_Aceptado</bpmn:incoming>
+      <bpmn:outgoing>Flow_S6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_ManejarRechazoError" name="Registrar Codigo de Error SUNAT (2000-3999) y Notificar a Pantalla">
+      <bpmn:incoming>Flow_SUNAT_Rechazado</bpmn:incoming>
+      <bpmn:outgoing>Flow_SError</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:task id="Activity_MostrarPDF_QR_Imprimir" name="Generar Representacion Impresa (PDF / ESC-POS con QR 8 Campos)">
+      <bpmn:incoming>Flow_S6</bpmn:incoming>
+      <bpmn:incoming>Flow_ContingenciaOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_S7</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:endEvent id="End_ComprobanteEmitido" name="Comprobante Emitido e Impreso">
+      <bpmn:incoming>Flow_S7</bpmn:incoming>
+      <bpmn:incoming>Flow_SError</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_S1" sourceRef="Start_EmisionSolicitada" targetRef="Activity_ConsultarRucDniOnline" />
+    <bpmn:sequenceFlow id="Flow_S2" sourceRef="Activity_ConsultarRucDniOnline" targetRef="Activity_ConstruirUBL21" />
+    <bpmn:sequenceFlow id="Flow_S3" sourceRef="Activity_ConstruirUBL21" targetRef="Activity_FirmarXML" />
+    <bpmn:sequenceFlow id="Flow_S4" sourceRef="Activity_FirmarXML" targetRef="Gateway_VerificarConexion" />
+    <bpmn:sequenceFlow id="Flow_ConexionSi" name="Si (Online)" sourceRef="Gateway_VerificarConexion" targetRef="Activity_EnviarFacturaOSE" />
+    <bpmn:sequenceFlow id="Flow_ConexionNo" name="No (Offline Contingencia)" sourceRef="Gateway_VerificarConexion" targetRef="Activity_GuardarContingenciaLocal" />
+    <bpmn:sequenceFlow id="Flow_S5" sourceRef="Activity_EnviarFacturaOSE" targetRef="Gateway_RespuestaSUNAT" />
+    <bpmn:sequenceFlow id="Flow_SUNAT_Aceptado" name="Aceptado (CDR Codigo 0)" sourceRef="Gateway_RespuestaSUNAT" targetRef="Activity_ProcesarCDR" />
+    <bpmn:sequenceFlow id="Flow_SUNAT_Rechazado" name="Rechazado / Observado" sourceRef="Gateway_RespuestaSUNAT" targetRef="Activity_ManejarRechazoError" />
+    <bpmn:sequenceFlow id="Flow_S6" sourceRef="Activity_ProcesarCDR" targetRef="Activity_MostrarPDF_QR_Imprimir" />
+    <bpmn:sequenceFlow id="Flow_ContingenciaOK" sourceRef="Activity_GuardarContingenciaLocal" targetRef="Activity_MostrarPDF_QR_Imprimir" />
+    <bpmn:sequenceFlow id="Flow_S7" sourceRef="Activity_MostrarPDF_QR_Imprimir" targetRef="End_ComprobanteEmitido" />
+    <bpmn:sequenceFlow id="Flow_SError" sourceRef="Activity_ManejarRechazoError" targetRef="End_ComprobanteEmitido" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_EmisionSUNAT">
+    <bpmndi:BPMNPlane id="BPMNPlane_EmisionSUNAT" bpmnElement="Collaboration_EmisionSUNAT">
+      <bpmndi:BPMNShape id="Participant_EmisionSUNAT_di" bpmnElement="Participant_EmisionSUNAT" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1400" height="650" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Lane_UI_Cajero_di" bpmnElement="Lane_UI_Cajero" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1370" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Engine_XML_di" bpmnElement="Lane_Engine_XML" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="1370" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_SUNAT_OSE_di" bpmnElement="Lane_SUNAT_OSE" isHorizontal="true">
+        <dc:Bounds x="190" y="480" width="1370" height="250" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_EmisionSolicitada_di" bpmnElement="Start_EmisionSolicitada">
+        <dc:Bounds x="230" y="150" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="210" y="193" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_ConsultarRucDniOnline_di" bpmnElement="Activity_ConsultarRucDniOnline">
+        <dc:Bounds x="310" y="130" width="130" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_MostrarPDF_QR_Imprimir_di" bpmnElement="Activity_MostrarPDF_QR_Imprimir">
+        <dc:Bounds x="1200" y="130" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="End_ComprobanteEmitido_di" bpmnElement="End_ComprobanteEmitido">
+        <dc:Bounds x="1400" y="147" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1380" y="190" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_ConstruirUBL21_di" bpmnElement="Activity_ConstruirUBL21">
+        <dc:Bounds x="310" y="340" width="130" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_FirmarXML_di" bpmnElement="Activity_FirmarXML">
+        <dc:Bounds x="480" y="340" width="130" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_VerificarConexion_di" bpmnElement="Gateway_VerificarConexion" isMarkerVisible="true">
+        <dc:Bounds x="660" y="350" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="310" width="80" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_GuardarContingenciaLocal_di" bpmnElement="Activity_GuardarContingenciaLocal">
+        <dc:Bounds x="770" y="340" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_EnviarFacturaOSE_di" bpmnElement="Activity_EnviarFacturaOSE">
+        <dc:Bounds x="620" y="560" width="130" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_RespuestaSUNAT_di" bpmnElement="Gateway_RespuestaSUNAT" isMarkerVisible="true">
+        <dc:Bounds x="800" y="570" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="785" y="530" width="80" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_ProcesarCDR_di" bpmnElement="Activity_ProcesarCDR">
+        <dc:Bounds x="930" y="560" width="130" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_ManejarRechazoError_di" bpmnElement="Activity_ManejarRechazoError">
+        <dc:Bounds x="930" y="650" width="130" height="60" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_S1_di" bpmnElement="Flow_S1">
+        <di:waypoint x="266" y="168" />
+        <di:waypoint x="310" y="168" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S2_di" bpmnElement="Flow_S2">
+        <di:waypoint x="375" y="200" />
+        <di:waypoint x="375" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S3_di" bpmnElement="Flow_S3">
+        <di:waypoint x="440" y="375" />
+        <di:waypoint x="480" y="375" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S4_di" bpmnElement="Flow_S4">
+        <di:waypoint x="610" y="375" />
+        <di:waypoint x="660" y="375" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ConexionSi_di" bpmnElement="Flow_ConexionSi">
+        <di:waypoint x="685" y="400" />
+        <di:waypoint x="685" y="560" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ConexionNo_di" bpmnElement="Flow_ConexionNo">
+        <di:waypoint x="710" y="375" />
+        <di:waypoint x="770" y="375" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S5_di" bpmnElement="Flow_S5">
+        <di:waypoint x="750" y="595" />
+        <di:waypoint x="800" y="595" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SUNAT_Aceptado_di" bpmnElement="Flow_SUNAT_Aceptado">
+        <di:waypoint x="850" y="595" />
+        <di:waypoint x="930" y="595" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SUNAT_Rechazado_di" bpmnElement="Flow_SUNAT_Rechazado">
+        <di:waypoint x="825" y="620" />
+        <di:waypoint x="825" y="680" />
+        <di:waypoint x="930" y="680" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S6_di" bpmnElement="Flow_S6">
+        <di:waypoint x="1060" y="595" />
+        <di:waypoint x="1270" y="595" />
+        <di:waypoint x="1270" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ContingenciaOK_di" bpmnElement="Flow_ContingenciaOK">
+        <di:waypoint x="910" y="375" />
+        <di:waypoint x="1270" y="375" />
+        <di:waypoint x="1270" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S7_di" bpmnElement="Flow_S7">
+        <di:waypoint x="1340" y="165" />
+        <di:waypoint x="1400" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SError_di" bpmnElement="Flow_SError">
+        <di:waypoint x="1060" y="680" />
+        <di:waypoint x="1418" y="680" />
+        <di:waypoint x="1418" y="183" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

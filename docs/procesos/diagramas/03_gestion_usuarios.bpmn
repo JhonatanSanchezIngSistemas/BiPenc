@@ -1,184 +1,263 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
-                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
-                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
-                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                  id="Definitions_Usuarios"
-                  targetNamespace="http://bpmn.io/schema/bpmn">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_Usuarios" targetNamespace="http://bpmn.io/schema/bpmn" exporter="BiPenc Architecture Model" exporterVersion="2.3">
   <bpmn:collaboration id="Collaboration_Usuarios">
-    <bpmn:participant id="Participant_Usuarios" name="P-03: Creación, Invitación y Gestión de Usuarios" processRef="Process_Usuarios" />
+    <bpmn:participant id="Participant_Usuarios" name="P-03: Modulo de Administracion — Gestion Integral de Usuarios (Lista Activos/Inactivos, RENIEC, Alta y Edicion)" processRef="Process_Usuarios" />
   </bpmn:collaboration>
-
   <bpmn:process id="Process_Usuarios" isExecutable="false">
     <bpmn:laneSet id="LaneSet_Usuarios">
-      <bpmn:lane id="Lane_Admin" name="Administrador">
-        <bpmn:flowNodeRef>Start_CrearUser</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_FormularioUser</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_ConfirmarInvitacion</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>End_UserCreado</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_Admin" name="Experiencia Administrador (UI / Modulo Usuarios)">
+        <bpmn:flowNodeRef>Start_GestionUser</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_VerListaPestanas</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_SeleccionAccion</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_RevisarDatosRENIEC</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_EvaluacionRespuesta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_FormularioDNI</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ConfirmarExitoUI</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_UserGuardado</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_MostrarErrorUI</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_AppAdmin" name="BiPenc Tablero Admin">
-        <bpmn:flowNodeRef>Activity_ValidarFormato</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_LlamarEdgeFunction</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_AppAdmin" name="Logica de Sistema / Engine (BiPenc App)">
+        <bpmn:flowNodeRef>Gateway_EvaluacionRespuesta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_ConsultaAPIRENIEC</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_PeticionSupabase</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_SupabaseEdge" name="Supabase Cloud (Edge Functions &amp; DB)">
+      <bpmn:lane id="Lane_SupabaseEdge" name="Supabase Cloud (Auth, Edge Function &#38; DB)">
+        <bpmn:flowNodeRef>Activity_ProcesarAltaEdicion</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_IsAdmin</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_InviteAuth</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_InsertPerfil</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_RejectForbidden</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-
-    <bpmn:startEvent id="Start_CrearUser" name="Solicitar Alta de Empleado">
+    <bpmn:startEvent id="Start_GestionUser" name="Abrir Modulo de Usuarios">
       <bpmn:outgoing>Flow_U1</bpmn:outgoing>
     </bpmn:startEvent>
-
-    <bpmn:task id="Activity_FormularioUser" name="Ingresar Email, Nombre Completo y Seleccionar Rol (ADMIN/CAJERO)">
+    <bpmn:task id="Activity_VerListaPestanas" name="Visualizar Lista de Usuarios (Pestanas: Activos / Inactivos)">
       <bpmn:incoming>Flow_U1</bpmn:incoming>
       <bpmn:outgoing>Flow_U2</bpmn:outgoing>
     </bpmn:task>
-
-    <bpmn:serviceTask id="Activity_ValidarFormato" name="Validar Formato de Correo y Campos Obligatorios">
+    <bpmn:exclusiveGateway id="Gateway_SeleccionAccion" name="¿Que Accion Realiza el Admin?">
       <bpmn:incoming>Flow_U2</bpmn:incoming>
-      <bpmn:outgoing>Flow_U3</bpmn:outgoing>
-    </bpmn:serviceTask>
-
-    <bpmn:serviceTask id="Activity_LlamarEdgeFunction" name="POST /admin_invitar_usuario con Bearer Token">
-      <bpmn:incoming>Flow_U3</bpmn:incoming>
-      <bpmn:outgoing>Flow_U4</bpmn:outgoing>
-    </bpmn:serviceTask>
-
-    <bpmn:exclusiveGateway id="Gateway_IsAdmin" name="¿El Solicitante es ADMIN?">
-      <bpmn:incoming>Flow_U4</bpmn:incoming>
-      <bpmn:outgoing>Flow_AdminSi</bpmn:outgoing>
-      <bpmn:outgoing>Flow_AdminNo</bpmn:outgoing>
+      <bpmn:outgoing>Flow_CrearNuevo</bpmn:outgoing>
+      <bpmn:outgoing>Flow_EditarExistente</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-
-    <bpmn:serviceTask id="Activity_RejectForbidden" name="Retornar 403 Forbidden">
-      <bpmn:incoming>Flow_AdminNo</bpmn:incoming>
-      <bpmn:outgoing>Flow_Rechazo</bpmn:outgoing>
-    </bpmn:serviceTask>
-
-    <bpmn:serviceTask id="Activity_InviteAuth" name="Ejecutar auth.admin.inviteUserByEmail() con Service Role">
-      <bpmn:incoming>Flow_AdminSi</bpmn:incoming>
+    <bpmn:task id="Activity_RevisarDatosRENIEC" name="Revisar / Modificar Datos (Clave, Rol, Estado Activo/Inactivo)">
+      <bpmn:incoming>Flow_FromRENIEC</bpmn:incoming>
+      <bpmn:incoming>Flow_EditarExistente</bpmn:incoming>
       <bpmn:outgoing>Flow_U5</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:serviceTask id="Activity_ProcesarAltaEdicion" name="Guardar/Actualizar en Auth.Users y Perfiles (Soft Delete via activo: false)">
+      <bpmn:incoming>Flow_AdminSi</bpmn:incoming>
+      <bpmn:outgoing>Flow_DBOK</bpmn:outgoing>
     </bpmn:serviceTask>
-
-    <bpmn:serviceTask id="Activity_InsertPerfil" name="Upsert en public.perfiles (id, rol, nombre, email)">
+    <bpmn:exclusiveGateway id="Gateway_EvaluacionRespuesta" name="¿Operacion Exitosa en Cloud?">
+      <bpmn:incoming>Flow_DBOK</bpmn:incoming>
+      <bpmn:incoming>Flow_Err403</bpmn:incoming>
+      <bpmn:outgoing>Flow_RespuestaOK</bpmn:outgoing>
+      <bpmn:outgoing>Flow_RespuestaErr</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_U1" sourceRef="Start_GestionUser" targetRef="Activity_VerListaPestanas" />
+    <bpmn:sequenceFlow id="Flow_U2" sourceRef="Activity_VerListaPestanas" targetRef="Gateway_SeleccionAccion" />
+    <bpmn:sequenceFlow id="Flow_CrearNuevo" name="Boton &#39;+ Nuevo&#39;" sourceRef="Gateway_SeleccionAccion" targetRef="Activity_FormularioDNI" />
+    <bpmn:sequenceFlow id="Flow_EditarExistente" name="Clic en Usuario Existente" sourceRef="Gateway_SeleccionAccion" targetRef="Activity_RevisarDatosRENIEC" />
+    <bpmn:sequenceFlow id="Flow_ToRENIEC" sourceRef="Activity_FormularioDNI" targetRef="Activity_ConsultaAPIRENIEC" />
+    <bpmn:sequenceFlow id="Flow_FromRENIEC" sourceRef="Activity_ConsultaAPIRENIEC" targetRef="Activity_RevisarDatosRENIEC" />
+    <bpmn:sequenceFlow id="Flow_U5" sourceRef="Activity_RevisarDatosRENIEC" targetRef="Activity_PeticionSupabase" />
+    <bpmn:sequenceFlow id="Flow_U6" sourceRef="Activity_PeticionSupabase" targetRef="Gateway_IsAdmin" />
+    <bpmn:sequenceFlow id="Flow_AdminSi" name="Si (Admin OK)" sourceRef="Gateway_IsAdmin" targetRef="Activity_ProcesarAltaEdicion" />
+    <bpmn:sequenceFlow id="Flow_AdminNo" name="No (Rechazado)" sourceRef="Gateway_IsAdmin" targetRef="Activity_RejectForbidden" />
+    <bpmn:sequenceFlow id="Flow_DBOK" sourceRef="Activity_ProcesarAltaEdicion" targetRef="Gateway_EvaluacionRespuesta" />
+    <bpmn:sequenceFlow id="Flow_Err403" sourceRef="Activity_RejectForbidden" targetRef="Gateway_EvaluacionRespuesta" />
+    <bpmn:sequenceFlow id="Flow_RespuestaOK" name="Si (Exito)" sourceRef="Gateway_EvaluacionRespuesta" targetRef="Activity_ConfirmarExitoUI" />
+    <bpmn:sequenceFlow id="Flow_RespuestaErr" name="No (Error)" sourceRef="Gateway_EvaluacionRespuesta" targetRef="Activity_MostrarErrorUI" />
+    <bpmn:sequenceFlow id="Flow_U7" sourceRef="Activity_ConfirmarExitoUI" targetRef="End_UserGuardado" />
+    <bpmn:task id="Activity_FormularioDNI" name="Boton &#39;+ Nuevo Usuario&#39;: Ingresar DNI a Registrar">
+      <bpmn:incoming>Flow_CrearNuevo</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToRENIEC</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:serviceTask id="Activity_ConsultaAPIRENIEC" name="Consultar API RENIEC por DNI (Extraer Nombres Completo)">
+      <bpmn:incoming>Flow_ToRENIEC</bpmn:incoming>
+      <bpmn:outgoing>Flow_FromRENIEC</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_PeticionSupabase" name="Enviar Peticion de Alta / Modificacion a Supabase Cloud">
       <bpmn:incoming>Flow_U5</bpmn:incoming>
       <bpmn:outgoing>Flow_U6</bpmn:outgoing>
     </bpmn:serviceTask>
-
-    <bpmn:task id="Activity_ConfirmarInvitacion" name="Visualizar Notificación de Invitación Enviada">
+    <bpmn:exclusiveGateway id="Gateway_IsAdmin" name="¿Token Valido de Admin?">
       <bpmn:incoming>Flow_U6</bpmn:incoming>
+      <bpmn:outgoing>Flow_AdminSi</bpmn:outgoing>
+      <bpmn:outgoing>Flow_AdminNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Activity_RejectForbidden" name="Retornar Error: Acceso Denegado (403 Forbidden)">
+      <bpmn:incoming>Flow_AdminNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_Err403</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:task id="Activity_ConfirmarExitoUI" name="Mostrar Mensaje y Actualizar Lista (Mover a Pestana segun Estado)">
+      <bpmn:incoming>Flow_RespuestaOK</bpmn:incoming>
       <bpmn:outgoing>Flow_U7</bpmn:outgoing>
     </bpmn:task>
-
-    <bpmn:endEvent id="End_UserCreado" name="Usuario Creado y Notificado">
+    <bpmn:endEvent id="End_UserGuardado" name="Cambio Reflejado en Lista">
       <bpmn:incoming>Flow_U7</bpmn:incoming>
     </bpmn:endEvent>
-
-    <bpmn:sequenceFlow id="Flow_U1" sourceRef="Start_CrearUser" targetRef="Activity_FormularioUser" />
-    <bpmn:sequenceFlow id="Flow_U2" sourceRef="Activity_FormularioUser" targetRef="Activity_ValidarFormato" />
-    <bpmn:sequenceFlow id="Flow_U3" sourceRef="Activity_ValidarFormato" targetRef="Activity_LlamarEdgeFunction" />
-    <bpmn:sequenceFlow id="Flow_U4" sourceRef="Activity_LlamarEdgeFunction" targetRef="Gateway_IsAdmin" />
-    <bpmn:sequenceFlow id="Flow_AdminNo" name="No" sourceRef="Gateway_IsAdmin" targetRef="Activity_RejectForbidden" />
-    <bpmn:sequenceFlow id="Flow_AdminSi" name="Sí" sourceRef="Gateway_IsAdmin" targetRef="Activity_InviteAuth" />
-    <bpmn:sequenceFlow id="Flow_U5" sourceRef="Activity_InviteAuth" targetRef="Activity_InsertPerfil" />
-    <bpmn:sequenceFlow id="Flow_U6" sourceRef="Activity_InsertPerfil" targetRef="Activity_ConfirmarInvitacion" />
-    <bpmn:sequenceFlow id="Flow_U7" sourceRef="Activity_ConfirmarInvitacion" targetRef="End_UserCreado" />
-    <bpmn:sequenceFlow id="Flow_Rechazo" sourceRef="Activity_RejectForbidden" targetRef="Activity_FormularioUser" />
+    <bpmn:task id="Activity_MostrarErrorUI" name="Mostrar Alerta: Error al Procesar (Permiso Insuficiente / Falla)">
+      <bpmn:incoming>Flow_RespuestaErr</bpmn:incoming>
+    </bpmn:task>
   </bpmn:process>
-
   <bpmndi:BPMNDiagram id="BPMNDiagram_Usuarios">
     <bpmndi:BPMNPlane id="BPMNPlane_Usuarios" bpmnElement="Collaboration_Usuarios">
       <bpmndi:BPMNShape id="Participant_Usuarios_di" bpmnElement="Participant_Usuarios" isHorizontal="true">
-        <dc:Bounds x="160" y="80" width="1280" height="550" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_Admin_di" bpmnElement="Lane_Admin" isHorizontal="true">
-        <dc:Bounds x="190" y="80" width="1250" height="180" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_AppAdmin_di" bpmnElement="Lane_AppAdmin" isHorizontal="true">
-        <dc:Bounds x="190" y="260" width="1250" height="170" />
+        <dc:Bounds x="100" y="80" width="2050" height="600" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_SupabaseEdge_di" bpmnElement="Lane_SupabaseEdge" isHorizontal="true">
-        <dc:Bounds x="190" y="430" width="1250" height="200" />
+        <dc:Bounds x="130" y="480" width="2020" height="200" />
       </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Start_CrearUser_di" bpmnElement="Start_CrearUser">
-        <dc:Bounds x="230" y="150" width="36" height="36" />
+      <bpmndi:BPMNShape id="Lane_AppAdmin_di" bpmnElement="Lane_AppAdmin" isHorizontal="true">
+        <dc:Bounds x="130" y="340" width="2020" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_FormularioUser_di" bpmnElement="Activity_FormularioUser">
-        <dc:Bounds x="310" y="128" width="160" height="80" />
+      <bpmndi:BPMNShape id="Lane_Admin_di" bpmnElement="Lane_Admin" isHorizontal="true">
+        <dc:Bounds x="130" y="80" width="2020" height="260" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_ValidarFormato_di" bpmnElement="Activity_ValidarFormato">
-        <dc:Bounds x="310" y="300" width="160" height="80" />
+      <bpmndi:BPMNShape id="Start_GestionUser_di" bpmnElement="Start_GestionUser">
+        <dc:Bounds x="180" y="162" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_LlamarEdgeFunction_di" bpmnElement="Activity_LlamarEdgeFunction">
-        <dc:Bounds x="520" y="300" width="150" height="80" />
+      <bpmndi:BPMNShape id="Activity_VerListaPestanas_di" bpmnElement="Activity_VerListaPestanas">
+        <dc:Bounds x="270" y="140" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_SeleccionAccion_di" bpmnElement="Gateway_SeleccionAccion" isMarkerVisible="true">
+        <dc:Bounds x="465" y="155" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="440" y="115" width="100" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_RevisarDatosRENIEC_di" bpmnElement="Activity_RevisarDatosRENIEC">
+        <dc:Bounds x="930" y="130" width="140" height="95" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ProcesarAltaEdicion_di" bpmnElement="Activity_ProcesarAltaEdicion">
+        <dc:Bounds x="1480" y="525" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_EvaluacionRespuesta_di" bpmnElement="Gateway_EvaluacionRespuesta" isMarkerVisible="true">
+        <dc:Bounds x="1665" y="355" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1557.5" y="376" width="97" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_FormularioDNI_di" bpmnElement="Activity_FormularioDNI">
+        <dc:Bounds x="645" y="140" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ConsultaAPIRENIEC_di" bpmnElement="Activity_ConsultaAPIRENIEC">
+        <dc:Bounds x="740" y="370" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_PeticionSupabase_di" bpmnElement="Activity_PeticionSupabase">
+        <dc:Bounds x="940" y="370" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_IsAdmin_di" bpmnElement="Gateway_IsAdmin" isMarkerVisible="true">
-        <dc:Bounds x="570" y="495" width="50" height="50" />
+        <dc:Bounds x="1155" y="540" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1138" y="500" width="85" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_RejectForbidden_di" bpmnElement="Activity_RejectForbidden">
-        <dc:Bounds x="420" y="480" width="120" height="80" />
+        <dc:Bounds x="1300" y="605" width="140" height="45" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_InviteAuth_di" bpmnElement="Activity_InviteAuth">
-        <dc:Bounds x="670" y="480" width="160" height="80" />
+      <bpmndi:BPMNShape id="Activity_ConfirmarExitoUI_di" bpmnElement="Activity_ConfirmarExitoUI">
+        <dc:Bounds x="1810" y="140" width="140" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_InsertPerfil_di" bpmnElement="Activity_InsertPerfil">
-        <dc:Bounds x="870" y="480" width="150" height="80" />
+      <bpmndi:BPMNShape id="End_UserGuardado_di" bpmnElement="End_UserGuardado">
+        <dc:Bounds x="1992" y="162" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1966" y="198" width="88" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_ConfirmarInvitacion_di" bpmnElement="Activity_ConfirmarInvitacion">
-        <dc:Bounds x="1070" y="128" width="150" height="80" />
+      <bpmndi:BPMNShape id="Activity_MostrarErrorUI_di" bpmnElement="Activity_MostrarErrorUI">
+        <dc:Bounds x="1630" y="192" width="120" height="55" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_UserCreado_di" bpmnElement="End_UserCreado">
-        <dc:Bounds x="1272" y="150" width="36" height="36" />
-      </bpmndi:BPMNShape>
-
       <bpmndi:BPMNEdge id="Flow_U1_di" bpmnElement="Flow_U1">
-        <di:waypoint x="266" y="168" />
-        <di:waypoint x="310" y="168" />
+        <di:waypoint x="216" y="180" />
+        <di:waypoint x="270" y="180" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_U2_di" bpmnElement="Flow_U2">
-        <di:waypoint x="390" y="208" />
-        <di:waypoint x="390" y="300" />
+        <di:waypoint x="410" y="180" />
+        <di:waypoint x="465" y="180" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_U3_di" bpmnElement="Flow_U3">
-        <di:waypoint x="470" y="340" />
-        <di:waypoint x="520" y="340" />
+      <bpmndi:BPMNEdge id="Flow_CrearNuevo_di" bpmnElement="Flow_CrearNuevo">
+        <di:waypoint x="515" y="180" />
+        <di:waypoint x="645" y="180" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="542" y="155" width="78" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_U4_di" bpmnElement="Flow_U4">
-        <di:waypoint x="595" y="380" />
-        <di:waypoint x="595" y="495" />
+      <bpmndi:BPMNEdge id="Flow_EditarExistente_di" bpmnElement="Flow_EditarExistente">
+        <di:waypoint x="490" y="205" />
+        <di:waypoint x="490" y="270" />
+        <di:waypoint x="860" y="270" />
+        <di:waypoint x="860" y="160" />
+        <di:waypoint x="930" y="160" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="492" y="236" width="75" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_AdminNo_di" bpmnElement="Flow_AdminNo">
-        <di:waypoint x="570" y="520" />
-        <di:waypoint x="540" y="520" />
+      <bpmndi:BPMNEdge id="Flow_ToRENIEC_di" bpmnElement="Flow_ToRENIEC">
+        <di:waypoint x="710" y="220" />
+        <di:waypoint x="710" y="410" />
+        <di:waypoint x="740" y="410" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_AdminSi_di" bpmnElement="Flow_AdminSi">
-        <di:waypoint x="620" y="520" />
-        <di:waypoint x="670" y="520" />
+      <bpmndi:BPMNEdge id="Flow_FromRENIEC_di" bpmnElement="Flow_FromRENIEC">
+        <di:waypoint x="880" y="410" />
+        <di:waypoint x="905" y="410" />
+        <di:waypoint x="905" y="180" />
+        <di:waypoint x="930" y="180" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_U5_di" bpmnElement="Flow_U5">
-        <di:waypoint x="830" y="520" />
-        <di:waypoint x="870" y="520" />
+        <di:waypoint x="1000" y="225" />
+        <di:waypoint x="1000" y="370" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_U6_di" bpmnElement="Flow_U6">
-        <di:waypoint x="1020" y="520" />
-        <di:waypoint x="1145" y="520" />
-        <di:waypoint x="1145" y="208" />
+        <di:waypoint x="1080" y="410" />
+        <di:waypoint x="1110" y="410" />
+        <di:waypoint x="1110" y="565" />
+        <di:waypoint x="1155" y="565" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AdminSi_di" bpmnElement="Flow_AdminSi">
+        <di:waypoint x="1205" y="565" />
+        <di:waypoint x="1480" y="565" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1308" y="540" width="71" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AdminNo_di" bpmnElement="Flow_AdminNo">
+        <di:waypoint x="1180" y="590" />
+        <di:waypoint x="1180" y="628" />
+        <di:waypoint x="1300" y="628" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1189" y="596" width="81" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DBOK_di" bpmnElement="Flow_DBOK">
+        <di:waypoint x="1620" y="565" />
+        <di:waypoint x="1690" y="565" />
+        <di:waypoint x="1690" y="405" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Err403_di" bpmnElement="Flow_Err403">
+        <di:waypoint x="1440" y="627" />
+        <di:waypoint x="1690" y="627" />
+        <di:waypoint x="1690" y="405" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RespuestaOK_di" bpmnElement="Flow_RespuestaOK">
+        <di:waypoint x="1715" y="380" />
+        <di:waypoint x="1880" y="380" />
+        <di:waypoint x="1880" y="220" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1873" y="291" width="45" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RespuestaErr_di" bpmnElement="Flow_RespuestaErr">
+        <di:waypoint x="1690" y="355" />
+        <di:waypoint x="1690" y="247" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1695" y="291" width="49" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_U7_di" bpmnElement="Flow_U7">
-        <di:waypoint x="1220" y="168" />
-        <di:waypoint x="1272" y="168" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_Rechazo_di" bpmnElement="Flow_Rechazo">
-        <di:waypoint x="420" y="520" />
-        <di:waypoint x="280" y="520" />
-        <di:waypoint x="280" y="168" />
-        <di:waypoint x="310" y="168" />
+        <di:waypoint x="1950" y="180" />
+        <di:waypoint x="1992" y="180" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

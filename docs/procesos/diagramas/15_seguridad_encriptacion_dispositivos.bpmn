@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_SeguridadDispositivos"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="BiPenc Architecture Model"
+                  exporterVersion="3.0">
+  <bpmn:collaboration id="Collaboration_SeguridadDispositivos">
+    <bpmn:participant id="Participant_SeguridadDispositivos" name="P-15: Ciberseguridad, Encriptación SQLCipher y Desvinculación Remota de Dispositivos" processRef="Process_SeguridadDispositivos" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_SeguridadDispositivos" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_SeguridadDispositivos">
+      <bpmn:lane id="Lane_Admin_Laptop" name="Administrador General (Laptop / PC Dashboard)">
+        <bpmn:flowNodeRef>Start_DetalleDispositivo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_SolicitarDesvinculacionRemota</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_DispositivoRevocado</bpmn:flowNodeRef>
+      </bpmn:lane>
+
+      <bpmn:lane id="Lane_Supabase_Auth" name="Supabase Cloud (Auth RLS, JWT &amp; Dispositivos Activos)">
+        <bpmn:flowNodeRef>Activity_RevocarRefreshTokenCloud</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_MarcarDispositivoRevocadoBD</bpmn:flowNodeRef>
+      </bpmn:lane>
+
+      <bpmn:lane id="Lane_Smartphone_Local" name="Smartphone Vendedor / SQLite Encrypted (SQLCipher AES-256)">
+        <bpmn:flowNodeRef>Activity_RecibirSignalRevocacion</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_PurgarClavesCachéLocal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_BloquearAppRedirigirLogin</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_DetalleDispositivo" name="Detectar Celular Perdido / Robado en Tienda">
+      <bpmn:outgoing>Flow_SEC1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:task id="Activity_SolicitarDesvinculacionRemota" name="Presionar 'Revocar Acceso y Desvincular' en Tablero Admin">
+      <bpmn:incoming>Flow_SEC1</bpmn:incoming>
+      <bpmn:outgoing>Flow_SEC2</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:serviceTask id="Activity_RevocarRefreshTokenCloud" name="Invalidar JWT Refresh Token en Supabase Auth">
+      <bpmn:incoming>Flow_SEC2</bpmn:incoming>
+      <bpmn:outgoing>Flow_SEC3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_MarcarDispositivoRevocadoBD" name="Update public.dispositivos SET activo = false, revocado_at = NOW()">
+      <bpmn:incoming>Flow_SEC3</bpmn:incoming>
+      <bpmn:outgoing>Flow_SEC4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_RecibirSignalRevocacion" name="Detectar Token Inválido o Signal Realtime (WebSocket / Daemon Sync)">
+      <bpmn:incoming>Flow_SEC4</bpmn:incoming>
+      <bpmn:outgoing>Flow_SEC5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Activity_PurgarClavesCachéLocal" name="Destruir Clave AES-256 de SQLCipher en Flutter Secure Storage">
+      <bpmn:incoming>Flow_SEC5</bpmn:incoming>
+      <bpmn:outgoing>Flow_SEC6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:task id="Activity_BloquearAppRedirigirLogin" name="Cerrar Sesión Inmediatamente y Redirigir a Pantalla de Bloqueo">
+      <bpmn:incoming>Flow_SEC6</bpmn:incoming>
+      <bpmn:outgoing>Flow_SEC7</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:endEvent id="End_DispositivoRevocado" name="Dispositivo Inaccesible y Datos Protegidos">
+      <bpmn:incoming>Flow_SEC7</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_SEC1" sourceRef="Start_DetalleDispositivo" targetRef="Activity_SolicitarDesvinculacionRemota" />
+    <bpmn:sequenceFlow id="Flow_SEC2" sourceRef="Activity_SolicitarDesvinculacionRemota" targetRef="Activity_RevocarRefreshTokenCloud" />
+    <bpmn:sequenceFlow id="Flow_SEC3" sourceRef="Activity_RevocarRefreshTokenCloud" targetRef="Activity_MarcarDispositivoRevocadoBD" />
+    <bpmn:sequenceFlow id="Flow_SEC4" sourceRef="Activity_MarcarDispositivoRevocadoBD" targetRef="Activity_RecibirSignalRevocacion" />
+    <bpmn:sequenceFlow id="Flow_SEC5" sourceRef="Activity_RecibirSignalRevocacion" targetRef="Activity_PurgarClavesCachéLocal" />
+    <bpmn:sequenceFlow id="Flow_SEC6" sourceRef="Activity_PurgarClavesCachéLocal" targetRef="Activity_BloquearAppRedirigirLogin" />
+    <bpmn:sequenceFlow id="Flow_SEC7" sourceRef="Activity_BloquearAppRedirigirLogin" targetRef="End_DispositivoRevocado" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_SeguridadDispositivos">
+    <bpmndi:BPMNPlane id="BPMNPlane_SeguridadDispositivos" bpmnElement="Collaboration_SeguridadDispositivos">
+      <bpmndi:BPMNShape id="Participant_SeguridadDispositivos_di" bpmnElement="Participant_SeguridadDispositivos" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1200" height="550" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Lane_Admin_Laptop_di" bpmnElement="Lane_Admin_Laptop" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1170" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Supabase_Auth_di" bpmnElement="Lane_Supabase_Auth" isHorizontal="true">
+        <dc:Bounds x="190" y="260" width="1170" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Smartphone_Local_di" bpmnElement="Lane_Smartphone_Local" isHorizontal="true">
+        <dc:Bounds x="190" y="440" width="1170" height="190" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Start_DetalleDispositivo_di" bpmnElement="Start_DetalleDispositivo">
+        <dc:Bounds x="230" y="140" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_SolicitarDesvinculacionRemota_di" bpmnElement="Activity_SolicitarDesvinculacionRemota">
+        <dc:Bounds x="310" y="125" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_RevocarRefreshTokenCloud_di" bpmnElement="Activity_RevocarRefreshTokenCloud">
+        <dc:Bounds x="310" y="315" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_MarcarDispositivoRevocadoBD_di" bpmnElement="Activity_MarcarDispositivoRevocadoBD">
+        <dc:Bounds x="490" y="315" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_RecibirSignalRevocacion_di" bpmnElement="Activity_RecibirSignalRevocacion">
+        <dc:Bounds x="490" y="495" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_PurgarClavesCachéLocal_di" bpmnElement="Activity_PurgarClavesCachéLocal">
+        <dc:Bounds x="670" y="495" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Activity_BloquearAppRedirigirLogin_di" bpmnElement="Activity_BloquearAppRedirigirLogin">
+        <dc:Bounds x="850" y="495" width="140" height="70" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="End_DispositivoRevocado_di" bpmnElement="End_DispositivoRevocado">
+        <dc:Bounds x="1050" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_SEC1_di" bpmnElement="Flow_SEC1">
+        <di:waypoint x="266" y="158" />
+        <di:waypoint x="310" y="158" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SEC2_di" bpmnElement="Flow_SEC2">
+        <di:waypoint x="380" y="195" />
+        <di:waypoint x="380" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SEC3_di" bpmnElement="Flow_SEC3">
+        <di:waypoint x="450" y="350" />
+        <di:waypoint x="490" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SEC4_di" bpmnElement="Flow_SEC4">
+        <di:waypoint x="560" y="385" />
+        <di:waypoint x="560" y="495" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SEC5_di" bpmnElement="Flow_SEC5">
+        <di:waypoint x="630" y="530" />
+        <di:waypoint x="670" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SEC6_di" bpmnElement="Flow_SEC6">
+        <di:waypoint x="810" y="530" />
+        <di:waypoint x="850" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SEC7_di" bpmnElement="Flow_SEC7">
+        <di:waypoint x="990" y="530" />
+        <di:waypoint x="1068" y="530" />
+        <di:waypoint x="1068" y="178" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

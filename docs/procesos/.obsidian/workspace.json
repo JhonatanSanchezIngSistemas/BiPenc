@@ -11,12 +11,14 @@
             "id": "7d058af41deac1f7",
             "type": "leaf",
             "state": {
-              "type": "bpmn-view",
+              "type": "markdown",
               "state": {
-                "file": "diagramas/02_autenticacion_sesion.bpmn"
+                "file": "file:/home/jhonataningesis/Documentos/Proyectos/Exclusividades Jean Claudio/basura/README.md",
+                "mode": "source",
+                "source": false
               },
               "icon": "lucide-file",
-              "title": "02_autenticacion_sesion"
+              "title": "README"
             }
           }
         ]
@@ -217,16 +219,17 @@
   },
   "active": "7d058af41deac1f7",
   "lastOpenFiles": [
-    "diagramas/01_arranque_sistema.bpmn",
-    "diagramas/00_macroproceso_global.bpmn",
-    "diagramas/02_autenticacion_sesion.bpmn",
-    "diagramas/04_turnos_caja.bpmn",
-    "diagramas/08_sincronizacion_offline.bpmn",
-    "diagramas/12_configuracion_empresa.bpmn",
+    "diagramas/15_seguridad_encriptacion_dispositivos.bpmn",
+    "diagramas/14_procesamiento_imagenes_ia.bpmn",
+    "diagramas/13_emision_sunat_pse_ose.bpmn",
     "diagramas/11_configuracion_hardware.bpmn",
     "diagramas/10_comprobantes_anulacion.bpmn",
+    "diagramas/09_pedidos_mayoristas.bpmn",
+    "diagramas/08_sincronizacion_offline.bpmn",
     "diagramas/07_cobro_facturacion.bpmn",
     "diagramas/06_venta_mostrador.bpmn",
+    "diagramas/05_registro_productos.bpmn",
+    "diagramas/04_turnos_caja.bpmn",
     "dashboard_arquitectura.md",
     "BiPenc_Arquitectura.canvas",
     "conceptos/entidad_sincronizacion_offline.md",
@@ -234,7 +237,6 @@
     "conceptos/entidad_producto_presentacion.md",
     "conceptos/entidad_venta.md",
     "conceptos/entidad_caja_turno.md",
-    "conceptos",
     "logica_negocio_y_roadmap.md",
     "00_macroproceso_global.md",
     "12_configuracion_empresa.md",
