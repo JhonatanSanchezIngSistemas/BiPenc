@@ -1,210 +1,369 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../servicios/servicio_sesion.dart';
 import '../../datos/modelos/perfil.dart';
-import '../diseno/tokens.dart';
+import '../../servicios/servicio_sesion.dart';
 import '../diseno/componentes_base.dart';
+import '../diseno/tokens.dart';
 
+/// Menú lateral único de navegación de BiPenc.
+///
+/// En modo permanente (`isPermanent: true`, Tablet/Laptop `width >= 800`)
+/// muestra todas las vistas operativas en orden y una tarjeta de usuario en
+/// el pie que navega a `/settings/profile`.
+/// En modo Drawer (`isPermanent: false`, Celular `width < 800`) muestra
+/// únicamente las rutas secundarias que no están en la barra inferior.
 class MenuLateral extends StatelessWidget {
   final bool isPermanent;
+
+  /// Crea el menú lateral permanente o de cajón móvil.
   const MenuLateral({super.key, this.isPermanent = false});
 
   String _obtenerRutaActual(BuildContext context) {
     try {
-      return GoRouter.of(context).routeInformationProvider.value.uri.path;
+      return GoRouterState.of(context).uri.path;
     } catch (_) {
-      return '';
+      try {
+        return GoRouter.of(context).routeInformationProvider.value.uri.path;
+      } catch (_) {
+        return '';
+      }
     }
+  }
+
+  void _navegar(BuildContext context, String ruta) {
+    if (!isPermanent && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+    context.go(ruta);
+  }
+
+  Future<void> _confirmarCerrarSesion(
+    BuildContext context,
+    ServicioSesion sesion,
+  ) async {
+    final scheme = Theme.of(context).colorScheme;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cerrar Sesión'),
+        content: const Text('¿Estás seguro de que deseas salir?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Salir', style: TextStyle(color: scheme.error)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await sesion.logoutCompleto();
+      if (context.mounted) context.go('/login');
+    }
+  }
+
+  List<Widget> _buildMenuItems(
+    BuildContext context,
+    String currentPath,
+    bool isAdmin,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final dividerColor = scheme.outline.withValues(alpha: 0.25);
+
+    return [
+      if (isPermanent) ...[
+        _DrawerItem(
+          icon: Icons.point_of_sale_outlined,
+          label: 'Caja (POS)',
+          isActive: currentPath.startsWith('/pos'),
+          onTap: () => _navegar(context, '/pos'),
+        ),
+        _DrawerItem(
+          icon: Icons.home_outlined,
+          label: 'Inicio',
+          isActive: currentPath == '/',
+          onTap: () => _navegar(context, '/'),
+        ),
+        _DrawerItem(
+          icon: Icons.inventory_2_outlined,
+          label: 'Inventario',
+          isActive: currentPath.startsWith('/inventario'),
+          onTap: () => _navegar(context, '/inventario'),
+        ),
+        _DrawerItem(
+          icon: Icons.receipt_long_outlined,
+          label: 'Pedidos',
+          isActive: currentPath.startsWith('/pedidos'),
+          onTap: () => _navegar(context, '/pedidos'),
+        ),
+        Divider(color: dividerColor, indent: 16, endIndent: 16),
+      ],
+      _DrawerItem(
+        icon: Icons.description_outlined,
+        label: 'Boletas y SUNAT',
+        isActive: currentPath.startsWith('/boletas'),
+        onTap: () => _navegar(context, '/boletas'),
+      ),
+      _DrawerItem(
+        icon: Icons.lock_clock_outlined,
+        label: 'Cierre de Caja',
+        isActive: currentPath.startsWith('/cierre_caja'),
+        onTap: () => _navegar(context, '/cierre_caja'),
+      ),
+      if (isAdmin) ...[
+        Divider(color: dividerColor, indent: 16, endIndent: 16),
+        Padding(
+          padding: const EdgeInsets.only(left: 16, top: 8, bottom: 4),
+          child: Text(
+            'ADMINISTRACIÓN',
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.1,
+            ),
+          ),
+        ),
+        _DrawerItem(
+          icon: Icons.admin_panel_settings_outlined,
+          label: 'Tablero Admin',
+          isActive: currentPath.startsWith('/admin/dashboard'),
+          onTap: () => _navegar(context, '/admin/dashboard'),
+        ),
+        _DrawerItem(
+          icon: Icons.settings_outlined,
+          label: 'Configuración',
+          isActive: currentPath.startsWith('/config_dashboard'),
+          onTap: () => _navegar(context, '/config_dashboard'),
+        ),
+      ],
+      if (!isPermanent) ...[
+        Divider(color: dividerColor, indent: 16, endIndent: 16),
+        _DrawerItem(
+          icon: Icons.person_outline_rounded,
+          label: 'Mi Perfil',
+          isActive: currentPath.startsWith('/settings/profile'),
+          onTap: () => _navegar(context, '/settings/profile'),
+        ),
+      ],
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final sesion = ServicioSesion();
     final perfil = sesion.perfil;
     final isAdmin = sesion.rol == RolesApp.admin;
     final currentPath = _obtenerRutaActual(context);
+    final dividerColor = scheme.outline.withValues(alpha: 0.25);
 
     final content = Column(
       children: [
-        _UserHeader(perfil: perfil, isCompact: isPermanent),
+        _SidebarBrandHeader(isPermanent: isPermanent),
         Expanded(
           child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              _DrawerItem(
-                icon: Icons.home_outlined,
-                label: 'Inicio',
-                onTap: () => context.go('/'),
-                isActive: currentPath == '/',
-              ),
-              _DrawerItem(
-                icon: Icons.point_of_sale_outlined,
-                label: 'Punto de Venta',
-                onTap: () => context.go('/pos'),
-                isActive: currentPath.startsWith('/pos'),
-              ),
-              _DrawerItem(
-                icon: Icons.list_alt_outlined,
-                label: 'Pedidos y Listas',
-                onTap: () => context.go('/pedidos'),
-                isActive: currentPath.startsWith('/pedidos'),
-              ),
-              const Divider(color: TokensColor.borde, indent: 20, endIndent: 20),
-              _DrawerItem(
-                icon: Icons.inventory_2_outlined,
-                label: 'Inventario',
-                onTap: () => context.go('/inventario'),
-                isActive: currentPath.startsWith('/inventario'),
-              ),
-              _DrawerItem(
-                icon: Icons.receipt_long_outlined,
-                label: 'Boletas y Reportes',
-                onTap: () => context.go('/boletas'),
-                isActive: currentPath.startsWith('/boletas'),
-              ),
-              if (isAdmin) ...[
-                const Divider(color: TokensColor.borde, indent: 20, endIndent: 20),
-                const Padding(
-                  padding: EdgeInsets.only(left: 20, top: 10, bottom: 5),
-                  child: Text(
-                    'ADMINISTRACIÓN',
-                    style: TextStyle(
-                      color: TokensColor.textoMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-                _DrawerItem(
-                  icon: Icons.admin_panel_settings_outlined,
-                  label: 'Tablero de Control',
-                  onTap: () => context.go('/admin/dashboard'),
-                  isActive: currentPath.startsWith('/admin/dashboard'),
-                ),
-                _DrawerItem(
-                  icon: Icons.fact_check_outlined,
-                  label: 'Logs y Auditoría',
-                  onTap: () => context.go('/admin/logs'),
-                  isActive: currentPath.startsWith('/admin/logs'),
-                ),
-                _DrawerItem(
-                  icon: Icons.settings_outlined,
-                  label: 'Configuración',
-                  onTap: () => context.go('/config_dashboard'),
-                  isActive: currentPath.startsWith('/config_dashboard'),
-                ),
-                _DrawerItem(
-                  icon: Icons.business_outlined,
-                  label: 'Configuración de Empresa',
-                  onTap: () => context.go('/settings/empresa'),
-                  isActive: currentPath.startsWith('/settings/empresa'),
-                ),
-              ],
-            ],
+            padding: const EdgeInsets.symmetric(vertical: TokensEspacio.xs),
+            children: _buildMenuItems(context, currentPath, isAdmin),
           ),
         ),
-        const Divider(color: TokensColor.borde, height: 1),
+        Divider(color: dividerColor, height: 1),
+        if (isPermanent)
+          _UserFooterCard(
+            perfil: perfil,
+            isActive: currentPath.startsWith('/settings/profile'),
+            onTap: () => _navegar(context, '/settings/profile'),
+          ),
         _DrawerItem(
           icon: Icons.logout_rounded,
           label: 'Cerrar Sesión',
-          color: TokensColor.error,
-          onTap: () async {
-            final confirm = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Cerrar Sesión'),
-                content: const Text('¿Estás seguro de que deseas salir?'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-                  TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Salir', style: TextStyle(color: TokensColor.error))),
-                ],
-              ),
-            );
-            if (confirm == true) {
-              await sesion.logoutCompleto();
-              if (context.mounted) context.go('/login');
-            }
-          },
+          color: scheme.error,
+          onTap: () => _confirmarCerrarSesion(context, sesion),
         ),
-        const Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Text(
-            'BiPenc Diamond Edition v1.0.1+2',
-            style: TextStyle(color: TokensColor.textoMuted, fontSize: 10),
-          ),
-        ),
+        const SizedBox(height: TokensEspacio.xs),
       ],
     );
 
     if (isPermanent) {
       return Container(
-        width: 250,
-        decoration: const BoxDecoration(
-          color: TokensColor.fondo,
-          border: Border(right: BorderSide(color: TokensColor.borde)),
+        width: 240,
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border(right: BorderSide(color: dividerColor)),
         ),
-        child: content,
+        child: SafeArea(child: content),
       );
     }
 
     return Drawer(
-      backgroundColor: TokensColor.fondo,
-      child: content,
+      backgroundColor: scheme.surface,
+      child: SafeArea(child: content),
     );
   }
 }
 
-class _UserHeader extends StatelessWidget {
-  final Perfil? perfil;
-  final bool isCompact;
-  const _UserHeader({required this.perfil, this.isCompact = false});
+class _SidebarBrandHeader extends StatelessWidget {
+  final bool isPermanent;
+
+  const _SidebarBrandHeader({required this.isPermanent});
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = perfil?.rol == RolesApp.admin;
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        TokensEspacio.lg,
-        isCompact
-            ? TokensEspacio.lg
-            : MediaQuery.of(context).padding.top + TokensEspacio.md,
-        TokensEspacio.lg,
+        TokensEspacio.md,
+        isPermanent ? TokensEspacio.md : TokensEspacio.sm,
+        TokensEspacio.md,
         TokensEspacio.md,
       ),
-      decoration: const BoxDecoration(
-        color: TokensColor.superficie,
-        border: Border(bottom: BorderSide(color: TokensColor.borde)),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(
+          bottom: BorderSide(color: scheme.outline.withValues(alpha: 0.25)),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: TokensColor.primarioContenedor,
-            child: Text(
-              perfil?.alias.isNotEmpty == true
-                  ? perfil!.alias.substring(0, 1).toUpperCase()
-                  : 'U',
-              style: TokensTipografia.titulo.copyWith(
-                color: TokensColor.primario,
-              ),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              borderRadius: TokensRadio.sm,
+            ),
+            child: Icon(
+              Icons.storefront_rounded,
+              color: scheme.onPrimary,
+              size: 18,
             ),
           ),
-          const SizedBox(height: TokensEspacio.sm),
-          Text(
-            perfil?.alias ?? 'Usuario',
-            style: TokensTipografia.subtitulo,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: TokensEspacio.xxs),
-          InsigniaBiPenc(
-            texto: (perfil?.rol ?? 'CAJERO').toUpperCase(),
-            color: isAdmin ? TokensColor.advertencia : TokensColor.primario,
+          const SizedBox(width: TokensEspacio.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'BiPenc',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                    height: 1.1,
+                  ),
+                ),
+                Text(
+                  'OmniRetail Suite',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _UserFooterCard extends StatelessWidget {
+  final Perfil? perfil;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _UserFooterCard({
+    required this.perfil,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final alias = (perfil?.alias ?? '').trim().isNotEmpty
+        ? perfil!.alias
+        : 'Usuario';
+    final rol = (perfil?.rol ?? RolesApp.ventas).toUpperCase();
+    final isAdmin = perfil?.rol == RolesApp.admin;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        TokensEspacio.xs,
+        TokensEspacio.xs,
+        TokensEspacio.xs,
+        0,
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: TokensRadio.sm,
+        child: Container(
+          padding: const EdgeInsets.all(TokensEspacio.sm),
+          decoration: BoxDecoration(
+            color: isActive
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+            borderRadius: TokensRadio.sm,
+            border: Border.all(
+              color: isActive
+                  ? scheme.primary.withValues(alpha: 0.4)
+                  : scheme.outline.withValues(alpha: 0.2),
+            ),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: scheme.primaryContainer,
+                child: Text(
+                  alias.substring(0, 1).toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: TokensEspacio.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      alias,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    InsigniaBiPenc(
+                      texto: rol,
+                      color: isAdmin ? TokensColor.advertencia : scheme.primary,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -227,29 +386,31 @@ class _DrawerItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = color ?? TokensColor.primario;
+    final scheme = Theme.of(context).colorScheme;
+    final activeColor = color ?? scheme.primary;
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: TokensEspacio.xs,
-        vertical: TokensEspacio.xxs,
+        vertical: 2,
       ),
       child: ListTile(
-        onTap: () {
-          Navigator.pop(context);
-          onTap();
-        },
+        onTap: onTap,
         dense: true,
         shape: const RoundedRectangleBorder(borderRadius: TokensRadio.sm),
         leading: Icon(
           icon,
-          color: isActive ? activeColor : TokensColor.textoSecundario,
+          color: color ?? (isActive ? activeColor : scheme.onSurfaceVariant),
           size: TokensIcono.md,
         ),
         title: Text(
           label,
-          style: TokensTipografia.cuerpo.copyWith(
-            color: isActive ? activeColor : TokensColor.textoPrimario,
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            color: color ?? (isActive ? activeColor : scheme.onSurface),
+            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
         tileColor:

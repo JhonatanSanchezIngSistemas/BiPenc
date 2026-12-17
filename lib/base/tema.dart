@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../ui/diseno/tokens.dart';
 
-/// Configuración central del tema visual Light Mode corporativo de BiPenc
+/// Configuración central del tema visual corporativo de BiPenc (Light y Dark)
 /// basado en los tokens oficiales de Figma (`OmniRetail Suite`).
 class TemaApp {
   // ── Alias de compatibilidad con código existente ──
@@ -21,30 +21,59 @@ class TemaApp {
   /// Color de error y anulación.
   static const Color errorRed = TokensColor.error;
 
-  /// Tema claro oficial de BiPenc (identidad corporativa Figma).
-  static ThemeData get lightTheme => ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        colorScheme: _esquemaColores(),
-        scaffoldBackgroundColor: TokensColor.fondo,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-        appBarTheme: _temaAppBar(),
-        textTheme: _temaTexto(),
-        cardTheme: _temaTarjeta(),
-        filledButtonTheme: _temaBotonPrimario(),
-        outlinedButtonTheme: _temaBotonSecundario(),
-        navigationBarTheme: _temaBarraNavegacion(),
-        inputDecorationTheme: _temaInputs(),
-        dialogTheme: _temaDialogo(),
-        bottomSheetTheme: _temaHojaInferior(),
-        dividerTheme: _temaDivisor(),
-        chipTheme: _temaChip(),
-        tabBarTheme: _temaPestanas(),
-        floatingActionButtonTheme: _temaFab(),
-      );
+  static const _PaletaTema _paletaClara = _PaletaTema(
+    brightness: Brightness.light,
+    fondo: TokensColor.fondo,
+    superficie: TokensColor.superficie,
+    superficieElevada: TokensColor.superficieElevada,
+    primario: TokensColor.primario,
+    onPrimary: Colors.white,
+    primarioContenedor: TokensColor.primarioContenedor,
+    onPrimaryContainer: TokensColor.primario,
+    secundario: TokensColor.dorado,
+    onSecondary: Colors.white,
+    secundarioContenedor: TokensColor.doradoContenedor,
+    onSecondaryContainer: TokensColor.doradoTexto,
+    borde: TokensColor.borde,
+    bordeFoco: TokensColor.bordeFoco,
+    textoPrimario: TokensColor.textoPrimario,
+    textoSecundario: TokensColor.textoSecundario,
+    textoMuted: TokensColor.textoMuted,
+    error: TokensColor.error,
+    onError: Colors.white,
+    errorContenedor: TokensColor.errorContenedor,
+    onErrorContainer: TokensColor.errorTexto,
+  );
 
-  /// Alias compatible hacia [lightTheme] para garantizar consistencia visual.
-  static ThemeData get darkTheme => lightTheme;
+  static const _PaletaTema _paletaOscura = _PaletaTema(
+    brightness: Brightness.dark,
+    fondo: Color(0xFF0B1120),
+    superficie: Color(0xFF151C2C),
+    superficieElevada: Color(0xFF1E293B),
+    primario: Color(0xFF3B82F6),
+    onPrimary: Color(0xFFF8FAFC),
+    primarioContenedor: Color(0xFF1E3A5F),
+    onPrimaryContainer: Color(0xFF93C5FD),
+    secundario: Color(0xFFC89B3C),
+    onSecondary: Color(0xFF0B1120),
+    secundarioContenedor: Color(0xFF3B2F14),
+    onSecondaryContainer: Color(0xFFFDE68A),
+    borde: Color(0xFF2A344A),
+    bordeFoco: Color(0xFF60A5FA),
+    textoPrimario: Color(0xFFF8FAFC),
+    textoSecundario: Color(0xFF94A3B8),
+    textoMuted: Color(0xFF64748B),
+    error: Color(0xFFF87171),
+    onError: Color(0xFF0B1120),
+    errorContenedor: Color(0xFF450A0A),
+    onErrorContainer: Color(0xFFFECACA),
+  );
+
+  /// Tema claro oficial de BiPenc (identidad corporativa Figma).
+  static ThemeData get lightTheme => _construirTema(_paletaClara);
+
+  /// Tema oscuro corporativo de BiPenc con alto contraste y legibilidad.
+  static ThemeData get darkTheme => _construirTema(_paletaOscura);
 
   /// Generador de decoración de inputs para formularios legados.
   static InputDecoration inputDecoration(String label, {IconData? icon}) {
@@ -56,63 +85,85 @@ class TemaApp {
     );
   }
 
-  static ColorScheme _esquemaColores() => const ColorScheme.light(
-        primary: TokensColor.primario,
-        onPrimary: Colors.white,
-        primaryContainer: TokensColor.primarioContenedor,
-        onPrimaryContainer: TokensColor.primario,
-        secondary: TokensColor.dorado,
-        onSecondary: Colors.white,
-        secondaryContainer: TokensColor.doradoContenedor,
-        onSecondaryContainer: TokensColor.doradoTexto,
-        surface: TokensColor.superficie,
-        onSurface: TokensColor.textoPrimario,
-        onSurfaceVariant: TokensColor.textoSecundario,
-        outline: TokensColor.borde,
-        error: TokensColor.error,
-        onError: Colors.white,
-        errorContainer: TokensColor.errorContenedor,
-        onErrorContainer: TokensColor.errorTexto,
+  static ThemeData _construirTema(_PaletaTema p) => ThemeData(
+        useMaterial3: true,
+        brightness: p.brightness,
+        colorScheme: _esquemaColores(p),
+        scaffoldBackgroundColor: p.fondo,
+        visualDensity: VisualDensity.adaptivePlatformDensity,
+        appBarTheme: _temaAppBar(p),
+        textTheme: _temaTexto(p),
+        cardTheme: _temaTarjeta(p),
+        filledButtonTheme: _temaBotonPrimario(p),
+        outlinedButtonTheme: _temaBotonSecundario(p),
+        navigationBarTheme: _temaBarraNavegacion(p),
+        inputDecorationTheme: _temaInputs(p),
+        dialogTheme: _temaDialogo(p),
+        bottomSheetTheme: _temaHojaInferior(p),
+        dividerTheme: _temaDivisor(p),
+        chipTheme: _temaChip(p),
+        tabBarTheme: _temaPestanas(p),
+        floatingActionButtonTheme: _temaFab(p),
       );
 
-  static AppBarTheme _temaAppBar() => const AppBarTheme(
-        backgroundColor: TokensColor.superficie,
-        foregroundColor: TokensColor.textoPrimario,
+  static ColorScheme _esquemaColores(_PaletaTema p) => ColorScheme(
+        brightness: p.brightness,
+        primary: p.primario,
+        onPrimary: p.onPrimary,
+        primaryContainer: p.primarioContenedor,
+        onPrimaryContainer: p.onPrimaryContainer,
+        secondary: p.secundario,
+        onSecondary: p.onSecondary,
+        secondaryContainer: p.secundarioContenedor,
+        onSecondaryContainer: p.onSecondaryContainer,
+        surface: p.superficie,
+        onSurface: p.textoPrimario,
+        onSurfaceVariant: p.textoSecundario,
+        outline: p.borde,
+        error: p.error,
+        onError: p.onError,
+        errorContainer: p.errorContenedor,
+        onErrorContainer: p.onErrorContainer,
+      );
+
+  static AppBarTheme _temaAppBar(_PaletaTema p) => AppBarTheme(
+        backgroundColor: p.superficie,
+        foregroundColor: p.textoPrimario,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0.5,
-        titleTextStyle: TokensTipografia.titulo,
-        iconTheme: IconThemeData(
-          color: TokensColor.textoPrimario,
-          size: TokensIcono.lg,
-        ),
+        titleTextStyle: TokensTipografia.titulo.copyWith(color: p.textoPrimario),
+        iconTheme: IconThemeData(color: p.textoPrimario, size: TokensIcono.lg),
       );
 
-  static TextTheme _temaTexto() => const TextTheme(
-        titleLarge: TokensTipografia.display,
-        titleMedium: TokensTipografia.titulo,
-        titleSmall: TokensTipografia.subtitulo,
-        bodyLarge: TokensTipografia.cuerpo,
-        bodyMedium: TokensTipografia.cuerpoSecundario,
-        labelLarge: TokensTipografia.etiqueta,
+  static TextTheme _temaTexto(_PaletaTema p) => TextTheme(
+        titleLarge: TokensTipografia.display.copyWith(color: p.textoPrimario),
+        titleMedium: TokensTipografia.titulo.copyWith(color: p.textoPrimario),
+        titleSmall: TokensTipografia.subtitulo.copyWith(color: p.textoPrimario),
+        bodyLarge: TokensTipografia.cuerpo.copyWith(color: p.textoPrimario),
+        bodyMedium: TokensTipografia.cuerpoSecundario
+            .copyWith(color: p.textoSecundario),
+        labelLarge: TokensTipografia.etiqueta.copyWith(color: p.textoPrimario),
       );
 
-  static CardThemeData _temaTarjeta() => const CardThemeData(
-        color: TokensColor.superficie,
+  static CardThemeData _temaTarjeta(_PaletaTema p) => CardThemeData(
+        color: p.superficie,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: TokensRadio.md,
-          side: BorderSide(color: TokensColor.borde, width: 1.0),
+          side: BorderSide(color: p.borde, width: 1.0),
         ),
-        margin: EdgeInsets.symmetric(horizontal: 0, vertical: TokensEspacio.xxs),
+        margin:
+            const EdgeInsets.symmetric(horizontal: 0, vertical: TokensEspacio.xxs),
       );
 
-  static FilledButtonThemeData _temaBotonPrimario() => FilledButtonThemeData(
+  static FilledButtonThemeData _temaBotonPrimario(_PaletaTema p) =>
+      FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: TokensColor.primario,
-          foregroundColor: Colors.white,
+          backgroundColor: p.primario,
+          foregroundColor: p.onPrimary,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(
             horizontal: TokensEspacio.md,
@@ -123,13 +174,14 @@ class TemaApp {
         ),
       );
 
-  static OutlinedButtonThemeData _temaBotonSecundario() =>
+  static OutlinedButtonThemeData _temaBotonSecundario(_PaletaTema p) =>
       OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          backgroundColor: TokensColor.superficie,
-          foregroundColor: TokensColor.primario,
+          backgroundColor: p.superficie,
+          foregroundColor:
+              p.brightness == Brightness.dark ? p.onPrimaryContainer : p.primario,
           minimumSize: const Size(48, 48),
-          side: const BorderSide(color: TokensColor.borde),
+          side: BorderSide(color: p.borde),
           shape: const RoundedRectangleBorder(borderRadius: TokensRadio.sm),
           padding: const EdgeInsets.symmetric(
             horizontal: TokensEspacio.md,
@@ -139,93 +191,148 @@ class TemaApp {
         ),
       );
 
-  static NavigationBarThemeData _temaBarraNavegacion() =>
-      NavigationBarThemeData(
-        backgroundColor: TokensColor.superficie,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: TokensColor.primarioContenedor,
-        iconTheme: WidgetStateProperty.resolveWith((estados) {
-          final activo = estados.contains(WidgetState.selected);
-          return IconThemeData(
-            color: activo ? TokensColor.primario : TokensColor.textoSecundario,
-            size: TokensIcono.lg,
-          );
-        }),
-        labelTextStyle: WidgetStateProperty.resolveWith((estados) {
-          final activo = estados.contains(WidgetState.selected);
-          return TokensTipografia.etiqueta.copyWith(
-            color: activo ? TokensColor.primario : TokensColor.textoSecundario,
-          );
-        }),
-      );
+  static NavigationBarThemeData _temaBarraNavegacion(_PaletaTema p) {
+    final colorActivo =
+        p.brightness == Brightness.dark ? p.onPrimaryContainer : p.primario;
+    return NavigationBarThemeData(
+      backgroundColor: p.superficie,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: p.primarioContenedor,
+      iconTheme: WidgetStateProperty.resolveWith((estados) {
+        final activo = estados.contains(WidgetState.selected);
+        return IconThemeData(
+          color: activo ? colorActivo : p.textoSecundario,
+          size: TokensIcono.lg,
+        );
+      }),
+      labelTextStyle: WidgetStateProperty.resolveWith((estados) {
+        final activo = estados.contains(WidgetState.selected);
+        return TokensTipografia.etiqueta.copyWith(
+          color: activo ? colorActivo : p.textoSecundario,
+        );
+      }),
+    );
+  }
 
-  static InputDecorationTheme _temaInputs() => const InputDecorationTheme(
+  static InputDecorationTheme _temaInputs(_PaletaTema p) => InputDecorationTheme(
         filled: true,
-        fillColor: TokensColor.superficie,
-        labelStyle: TextStyle(color: TokensColor.textoSecundario),
-        hintStyle: TextStyle(color: TokensColor.textoMuted),
-        contentPadding: EdgeInsets.symmetric(
+        fillColor: p.superficie,
+        labelStyle: TextStyle(color: p.textoSecundario),
+        hintStyle: TextStyle(color: p.textoMuted),
+        contentPadding: const EdgeInsets.symmetric(
           horizontal: TokensEspacio.md,
           vertical: TokensEspacio.sm,
         ),
         border: OutlineInputBorder(
           borderRadius: TokensRadio.md,
-          borderSide: BorderSide(color: TokensColor.borde),
+          borderSide: BorderSide(color: p.borde),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: TokensRadio.md,
-          borderSide: BorderSide(color: TokensColor.borde),
+          borderSide: BorderSide(color: p.borde),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: TokensRadio.md,
-          borderSide: BorderSide(color: TokensColor.bordeFoco, width: 1.5),
+          borderSide: BorderSide(color: p.bordeFoco, width: 1.5),
         ),
       );
 
-  static DialogThemeData _temaDialogo() => const DialogThemeData(
-        backgroundColor: TokensColor.superficie,
+  static DialogThemeData _temaDialogo(_PaletaTema p) => DialogThemeData(
+        backgroundColor: p.superficie,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: TokensRadio.lg),
-        titleTextStyle: TokensTipografia.titulo,
-        contentTextStyle: TokensTipografia.cuerpo,
+        shape: const RoundedRectangleBorder(borderRadius: TokensRadio.lg),
+        titleTextStyle: TokensTipografia.titulo.copyWith(color: p.textoPrimario),
+        contentTextStyle:
+            TokensTipografia.cuerpo.copyWith(color: p.textoPrimario),
       );
 
-  static BottomSheetThemeData _temaHojaInferior() => const BottomSheetThemeData(
-        backgroundColor: TokensColor.superficie,
+  static BottomSheetThemeData _temaHojaInferior(_PaletaTema p) =>
+      BottomSheetThemeData(
+        backgroundColor: p.superficie,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
         ),
       );
 
-  static DividerThemeData _temaDivisor() => const DividerThemeData(
-        color: TokensColor.borde,
+  static DividerThemeData _temaDivisor(_PaletaTema p) => DividerThemeData(
+        color: p.borde,
         thickness: 1.0,
         space: 1.0,
       );
 
-  static ChipThemeData _temaChip() => ChipThemeData(
-        backgroundColor: TokensColor.superficieElevada,
-        selectedColor: TokensColor.primarioContenedor,
-        side: const BorderSide(color: TokensColor.borde),
+  static ChipThemeData _temaChip(_PaletaTema p) => ChipThemeData(
+        backgroundColor: p.superficieElevada,
+        selectedColor: p.primarioContenedor,
+        side: BorderSide(color: p.borde),
         shape: const RoundedRectangleBorder(borderRadius: TokensRadio.pildora),
-        labelStyle: TokensTipografia.etiqueta.copyWith(
-          color: TokensColor.textoPrimario,
-        ),
+        labelStyle: TokensTipografia.etiqueta.copyWith(color: p.textoPrimario),
       );
 
-  static TabBarThemeData _temaPestanas() => const TabBarThemeData(
-        labelColor: TokensColor.primario,
-        unselectedLabelColor: TokensColor.textoSecundario,
-        indicatorColor: TokensColor.primario,
-        dividerColor: TokensColor.borde,
-      );
+  static TabBarThemeData _temaPestanas(_PaletaTema p) {
+    final colorActivo =
+        p.brightness == Brightness.dark ? p.onPrimaryContainer : p.primario;
+    return TabBarThemeData(
+      labelColor: colorActivo,
+      unselectedLabelColor: p.textoSecundario,
+      indicatorColor: colorActivo,
+      dividerColor: p.borde,
+    );
+  }
 
-  static FloatingActionButtonThemeData _temaFab() =>
-      const FloatingActionButtonThemeData(
-        backgroundColor: TokensColor.primario,
-        foregroundColor: Colors.white,
+  static FloatingActionButtonThemeData _temaFab(_PaletaTema p) =>
+      FloatingActionButtonThemeData(
+        backgroundColor: p.primario,
+        foregroundColor: p.onPrimary,
         elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: TokensRadio.lg),
+        shape: const RoundedRectangleBorder(borderRadius: TokensRadio.lg),
       );
+}
+
+class _PaletaTema {
+  final Brightness brightness;
+  final Color fondo;
+  final Color superficie;
+  final Color superficieElevada;
+  final Color primario;
+  final Color onPrimary;
+  final Color primarioContenedor;
+  final Color onPrimaryContainer;
+  final Color secundario;
+  final Color onSecondary;
+  final Color secundarioContenedor;
+  final Color onSecondaryContainer;
+  final Color borde;
+  final Color bordeFoco;
+  final Color textoPrimario;
+  final Color textoSecundario;
+  final Color textoMuted;
+  final Color error;
+  final Color onError;
+  final Color errorContenedor;
+  final Color onErrorContainer;
+
+  const _PaletaTema({
+    required this.brightness,
+    required this.fondo,
+    required this.superficie,
+    required this.superficieElevada,
+    required this.primario,
+    required this.onPrimary,
+    required this.primarioContenedor,
+    required this.onPrimaryContainer,
+    required this.secundario,
+    required this.onSecondary,
+    required this.secundarioContenedor,
+    required this.onSecondaryContainer,
+    required this.borde,
+    required this.bordeFoco,
+    required this.textoPrimario,
+    required this.textoSecundario,
+    required this.textoMuted,
+    required this.error,
+    required this.onError,
+    required this.errorContenedor,
+    required this.onErrorContainer,
+  });
 }

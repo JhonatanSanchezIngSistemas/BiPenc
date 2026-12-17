@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'base/llaves.dart';
 import 'utilidades/registro_app.dart';
 import 'base/tema.dart';
+import 'base/tema_controller.dart';
 import 'modulos/inicio/pantalla_inicio.dart';
 import 'modulos/autenticacion/pantalla_login.dart';
 import 'modulos/arranque/pantalla_arranque.dart';
@@ -420,15 +421,18 @@ class _AplicacionBiPencState extends State<AplicacionBiPenc> {
         ChangeNotifierProvider(create: (_) => ProveedorCaja()),
         ChangeNotifierProvider(create: (_) => GestorSesion()),
         ChangeNotifierProvider.value(value: ServicioSesion()),
+        ChangeNotifierProvider(create: (_) => TemaController()..cargar()),
       ],
-      child: MaterialApp.router(
-        scaffoldMessengerKey: scaffoldMessengerKey,
-        title: 'BiPenc - Sistema POS',
-        debugShowCheckedModeBanner: false,
-        routerConfig: _router,
-        theme: TemaApp.lightTheme,
-        darkTheme: TemaApp.darkTheme,
-        themeMode: ThemeMode.light,
+      child: Consumer<TemaController>(
+        builder: (context, temaCtrl, _) => MaterialApp.router(
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          title: 'BiPenc - Sistema POS',
+          debugShowCheckedModeBanner: false,
+          routerConfig: _router,
+          theme: TemaApp.lightTheme,
+          darkTheme: TemaApp.darkTheme,
+          themeMode: temaCtrl.themeMode,
+        ),
       ),
     );
   }

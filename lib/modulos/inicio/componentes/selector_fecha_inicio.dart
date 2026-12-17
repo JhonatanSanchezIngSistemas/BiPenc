@@ -77,6 +77,7 @@ class _BotonFlechaFecha extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return InkWell(
       onTap: enabled ? onTap : null,
       borderRadius: TokensRadio.sm,
@@ -84,16 +85,16 @@ class _BotonFlechaFecha extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: TokensColor.superficie,
+          color: scheme.surface,
           borderRadius: TokensRadio.sm,
-          border: Border.all(color: TokensColor.borde),
+          border: Border.all(color: scheme.outline.withValues(alpha: 0.3)),
         ),
         child: Icon(
           icon,
           size: 20,
           color: enabled
-              ? TokensColor.textoPrimario
-              : TokensColor.textoMuted.withValues(alpha: 0.45),
+              ? scheme.onSurface
+              : scheme.onSurfaceVariant.withValues(alpha: 0.45),
         ),
       ),
     );
@@ -113,6 +114,7 @@ class _ChipFecha extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
       borderRadius: TokensRadio.sm,
@@ -120,10 +122,12 @@ class _ChipFecha extends StatelessWidget {
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? TokensColor.primario : TokensColor.superficie,
+          color: isSelected ? scheme.primary : scheme.surface,
           borderRadius: TokensRadio.sm,
           border: Border.all(
-            color: isSelected ? TokensColor.primario : TokensColor.borde,
+            color: isSelected
+                ? scheme.primary
+                : scheme.outline.withValues(alpha: 0.3),
           ),
         ),
         child: Text(
@@ -133,7 +137,7 @@ class _ChipFecha extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: isSelected ? Colors.white : TokensColor.textoSecundario,
+            color: isSelected ? scheme.onPrimary : scheme.onSurfaceVariant,
           ),
         ),
       ),

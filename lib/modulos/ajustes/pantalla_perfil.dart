@@ -2,7 +2,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:bipenc/base/tema_controller.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
@@ -207,28 +209,72 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     super.dispose();
   }
 
+  Widget _tarjetaApariencia(BuildContext context) {
+    final temaCtrl = context.watch<TemaController>();
+    final esquema = Theme.of(context).colorScheme;
+    return Card(
+      color: esquema.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: esquema.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text('Apariencia',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: esquema.onSurface)),
+          ),
+          SwitchListTile(
+            secondary: Icon(
+              temaCtrl.isDarkMode ? Icons.dark_mode : Icons.light_mode,
+              color: esquema.primary,
+            ),
+            title: const Text('Modo Oscuro'),
+            subtitle: Text(
+              temaCtrl.isDarkMode
+                  ? 'Tema oscuro corporativo activo'
+                  : 'Tema claro corporativo activo',
+              style: TextStyle(color: esquema.onSurfaceVariant),
+            ),
+            value: temaCtrl.isDarkMode,
+            onChanged: temaCtrl.setDarkMode,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final esquema = tema.colorScheme;
     if (_loading) {
-      return const Scaffold(
-        backgroundColor: TokensColor.fondo,
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        backgroundColor: tema.scaffoldBackgroundColor,
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
+      backgroundColor: tema.scaffoldBackgroundColor,
       appBar: AppBar(
           title: const Text('Mi Cuenta'),
-          backgroundColor: TokensColor.superficie),
+          backgroundColor: esquema.surface),
       body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _tarjetaApariencia(context),
+            const SizedBox(height: 16),
             Card(
-              color: TokensColor.superficie,
+              color: esquema.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: TokensColor.borde),
+                side: BorderSide(color: esquema.outline),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -323,8 +369,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                             _formatFecha(_fechaNacimiento),
                             style: TextStyle(
                               color: _fechaNacimiento == null
-                                  ? TokensColor.textoMuted
-                                  : TokensColor.textoPrimario,
+                                  ? esquema.onSurfaceVariant
+                                  : esquema.onSurface,
                             ),
                           ),
                         ),
@@ -366,10 +412,10 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             ),
             const SizedBox(height: 16),
             Card(
-              color: TokensColor.superficie,
+              color: esquema.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: TokensColor.borde),
+                side: BorderSide(color: esquema.outline),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),

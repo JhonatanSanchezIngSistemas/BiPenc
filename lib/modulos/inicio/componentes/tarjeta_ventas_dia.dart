@@ -39,15 +39,20 @@ class TarjetaVentasDia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     final conteoTexto = cantidadVentas == 1
         ? '1 venta registrada'
         : '$cantidadVentas ventas registradas';
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: const BoxDecoration(
-        color: TokensColor.primario,
+      decoration: BoxDecoration(
+        color: const Color(0xFF001F5B),
         borderRadius: TokensRadio.lg,
+        border: isDark
+            ? Border.all(color: scheme.outline.withValues(alpha: 0.25))
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

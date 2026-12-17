@@ -3,7 +3,7 @@ import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import '../../../ui/diseno/tokens.dart';
 import '../../../ui/diseno/componentes_base.dart';
 
-/// Barra inferior de acción rápida para el punto de venta móvil.
+/// Barra inferior de acción rápida para el punto de venta.
 class BarraInferiorCaja extends StatelessWidget {
   /// Proveedor de estado de caja.
   final ProveedorCaja pos;
@@ -11,15 +11,20 @@ class BarraInferiorCaja extends StatelessWidget {
   /// Callback para disparar el flujo de cobro.
   final VoidCallback onCobrar;
 
+  /// Muestra el desglose de Subtotal e IGV (ideal para vista de 2 columnas).
+  final bool mostrarDesglose;
+
   /// Constructor estándar.
   const BarraInferiorCaja({
     super.key,
     required this.pos,
     required this.onCobrar,
+    this.mostrarDesglose = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.fromLTRB(
         TokensEspacio.md,
@@ -27,9 +32,9 @@ class BarraInferiorCaja extends StatelessWidget {
         TokensEspacio.md,
         TokensEspacio.md,
       ),
-      decoration: const BoxDecoration(
-        color: TokensColor.superficie,
-        border: Border(top: BorderSide(color: TokensColor.borde)),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(top: BorderSide(color: cs.outline)),
       ),
       child: SafeArea(
         top: false,
@@ -37,47 +42,8 @@ class BarraInferiorCaja extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${pos.cantidadArticulos} artículos',
-                        style: TokensTipografia.cuerpoSecundario,
-                      ),
-                      Text(
-                        'S/. ${pos.totalCobrar.toStringAsFixed(2)}',
-                        style: TokensTipografia.display.copyWith(
-                          color: TokensColor.textoPrimario,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (pos.items.isNotEmpty)
-                  TextButton(
-                    onPressed: () => pos.vaciarCarrito(),
-                    child: Text(
-                      'Limpiar',
-                      style: TokensTipografia.cuerpoSecundario.copyWith(
-                        color: TokensColor.textoMuted,
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: TokensEspacio.xs),
-                BotonBiPenc(
-                  texto: 'COBRAR',
-                  icono: Icons.point_of_sale_rounded,
-                  variante: VarianteBoton.exito,
-                  onPressed: pos.items.isEmpty || !pos.cobroHabilitado
-                      ? null
-                      : onCobrar,
-                ),
-              ],
-            ),
+            if (mostrarDesglose) _buildDesglose(cs),
+            _buildFilaPrincipal(cs),
             if (!pos.cobroHabilitado) ...[
               const SizedBox(height: TokensEspacio.xs),
               const Center(
@@ -91,6 +57,71 @@ class BarraInferiorCaja extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDesglose(ColorScheme cs) {
+    final style = TextStyle(
+      color: cs.onSurfaceVariant,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TokensEspacio.xs),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: TokensEspacio.sm,
+        runSpacing: 2,
+        children: [
+          Text('Subtotal: S/. ${pos.operacionGravada.toStringAsFixed(2)}',
+              style: style),
+          Text('IGV: S/. ${pos.igv.toStringAsFixed(2)}', style: style),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilaPrincipal(ColorScheme cs) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${pos.cantidadArticulos} artículos',
+                style: TokensTipografia.cuerpoSecundario.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                'S/. ${pos.totalCobrar.toStringAsFixed(2)}',
+                style: TokensTipografia.display.copyWith(
+                  color: cs.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (pos.items.isNotEmpty)
+          TextButton(
+            onPressed: () => pos.vaciarCarrito(),
+            child: Text(
+              'Limpiar',
+              style: TokensTipografia.cuerpoSecundario.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+        const SizedBox(width: TokensEspacio.xs),
+        BotonBiPenc(
+          texto: 'COBRAR',
+          icono: Icons.point_of_sale_rounded,
+          variante: VarianteBoton.exito,
+          onPressed: pos.items.isEmpty || !pos.cobroHabilitado ? null : onCobrar,
+        ),
+      ],
     );
   }
 }

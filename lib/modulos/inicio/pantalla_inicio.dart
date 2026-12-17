@@ -144,6 +144,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final sesion = ServicioSesion();
     final alias = (sesion.perfil?.alias ?? '').trim().isNotEmpty
         ? sesion.perfil!.alias
@@ -152,10 +154,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
     final esAdmin = rol == RolesApp.admin;
 
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: RefreshIndicator(
         onRefresh: _cargarDatos,
-        color: TokensColor.primario,
+        color: scheme.primary,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -173,8 +175,6 @@ class _PantallaInicioState extends State<PantallaInicio> {
               cargando: _isLoading,
               onRefresh: _cargarDatos,
             ),
-            const SizedBox(height: 18),
-            const GridAccionesInicio(),
             const SizedBox(height: 14),
             TarjetaConexionesInicio(
               isOnline: _stats.isOnline,
@@ -203,6 +203,10 @@ class _EncabezadoSaludo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Row(
       children: [
         Expanded(
@@ -210,10 +214,10 @@ class _EncabezadoSaludo extends StatelessWidget {
             'Hola, $alias',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: TokensColor.textoPrimario,
+              color: scheme.onSurface,
               letterSpacing: -0.3,
             ),
           ),
@@ -223,8 +227,10 @@ class _EncabezadoSaludo extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: esAdmin
-                ? TokensColor.primarioContenedor
-                : TokensColor.doradoContenedor,
+                ? scheme.primaryContainer
+                : (isDark
+                    ? scheme.surfaceContainerHighest
+                    : TokensColor.doradoContenedor),
             borderRadius: TokensRadio.pildora,
           ),
           child: Text(
@@ -232,7 +238,9 @@ class _EncabezadoSaludo extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: esAdmin ? TokensColor.primario : TokensColor.doradoTexto,
+              color: esAdmin
+                  ? scheme.primary
+                  : (isDark ? TokensColor.dorado : TokensColor.doradoTexto),
               letterSpacing: 0.4,
             ),
           ),

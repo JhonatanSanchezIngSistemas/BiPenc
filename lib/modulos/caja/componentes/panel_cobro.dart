@@ -172,6 +172,7 @@ class _PanelCobroState extends State<PanelCobro> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final pos = widget.pos;
     // Para efectivo: pedimos (1) monto escrito y (2) confirmar entrega de vuelto.
     // La validación de monto suficiente sigue ocurriendo en pos.canCheckout dentro de _cobrar.
@@ -192,33 +193,39 @@ class _PanelCobroState extends State<PanelCobro> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-                child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                        color: TokensColor.borde,
-                        borderRadius: BorderRadius.circular(2)))),
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: cs.outline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
-
             _section(
+              cs: cs,
               title: 'Total a cobrar',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('S/.${pos.totalCobrar.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                          color: TokensColor.textoPrimario,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800)),
+                  Text(
+                    'S/.${pos.totalCobrar.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      color: cs.onSurface,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text('Incluye IGV ${pos.ivaRate * 100 ~/ 1}%',
-                      style:
-                          const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
+                  Text(
+                    'Incluye IGV ${pos.ivaRate * 100 ~/ 1}%',
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-
             SelectorPago(
               pos: pos,
               montoCtrl: _montoCtrl,
@@ -248,179 +255,27 @@ class _PanelCobroState extends State<PanelCobro> {
               onConfirmVuelto: () => setState(() => _vueltoConfirmado = true),
             ),
             const SizedBox(height: 12),
-
-            // Selector Tipo de Comprobante (Estándar Perú)
-            SegmentedButton<TipoComprobante>(
-              segments: const [
-                ButtonSegment(
-                  value: TipoComprobante.notaVenta,
-                  label: Text('Nota Venta', style: TextStyle(fontSize: 11)),
-                  icon: Icon(Icons.receipt_outlined, size: 15),
-                ),
-                ButtonSegment(
-                  value: TipoComprobante.boleta,
-                  label: Text('Boleta', style: TextStyle(fontSize: 11)),
-                  icon: Icon(Icons.description_outlined, size: 15),
-                ),
-                ButtonSegment(
-                  value: TipoComprobante.factura,
-                  label: Text('Factura', style: TextStyle(fontSize: 11)),
-                  icon: Icon(Icons.business_outlined, size: 15),
-                ),
-              ],
-              selected: {_tipoComprobante},
-              onSelectionChanged: (newSelection) {
-                setState(() => _tipoComprobante = newSelection.first);
-              },
-              style: SegmentedButton.styleFrom(
-                backgroundColor: TokensColor.superficieElevada,
-                selectedBackgroundColor: TokensColor.primario,
-                selectedForegroundColor: Colors.white,
-                foregroundColor: TokensColor.textoSecundario,
-              ),
-            ),
+            _buildSelectorComprobante(cs),
             const SizedBox(height: 12),
-
-            // DNI/RUC (opcional o según tipo)
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _docCtrl,
-                    keyboardType: TextInputType.number,
-                    maxLength: 11,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: const TextStyle(color: TokensColor.textoPrimario),
-                    decoration: InputDecoration(
-                      hintText: 'DNI / RUC (opcional)',
-                      hintStyle:
-                          const TextStyle(color: TokensColor.textoMuted, fontSize: 12),
-                      prefixIcon: const Icon(Icons.person_search,
-                          color: TokensColor.textoMuted, size: 18),
-                      filled: true,
-                      fillColor: TokensColor.superficieElevada,
-                      counterText: '',
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: TokensColor.borde)),
-                      enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: TokensColor.borde)),
-                      focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: TokensColor.bordeFoco)),
-                    ),
-                    onChanged: (v) {
-                      final clean = _sanitizeDocumento(v);
-                      if (clean.length == 8 || clean.length == 11) {
-                        _docCtrl.text = clean;
-                        _docCtrl.selection = TextSelection.collapsed(
-                            offset: _docCtrl.text.length);
-                        _buscarCliente(clean, clean.length == 11);
-                      } else if (_nombreCliente != null ||
-                          _dniApiStatus != null) {
-                        setState(() {
-                          _nombreCliente = null;
-                          _dniApiStatus = null;
-                        });
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _buscandoCliente
-                    ? const SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: CircularProgressIndicator(
-                            color: TokensColor.primario, strokeWidth: 2))
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_dniApiStatus != null)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Icon(
-                                _dniApiStatus == 'OK'
-                                    ? Icons.verified_user
-                                    : _dniApiStatus == 'Error API'
-                                        ? Icons.error_outline
-                                        : Icons.cloud_off,
-                                color: _dniApiStatus == 'OK'
-                                    ? TokensColor.exito
-                                    : _dniApiStatus == 'Error API'
-                                        ? TokensColor.error
-                                        : TokensColor.advertencia,
-                                size: 18,
-                              ),
-                            ),
-                          IconButton(
-                            icon: const Icon(Icons.search, color: TokensColor.primario),
-                            onPressed: () {
-                              final doc = _sanitizeDocumento(_docCtrl.text);
-                              if (doc.length == 8 || doc.length == 11) {
-                                _buscarCliente(doc, doc.length == 11);
-                              } else if (doc.isNotEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                        'Ingresa un DNI (8) o RUC (11) válido'),
-                                    backgroundColor: TokensColor.advertencia,
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-              ],
-            ),
+            _buildFilaDocumento(cs),
             if (_tipoComprobante != TipoComprobante.notaVenta) ...[
               const SizedBox(height: 8),
               TextField(
                 controller: _nombreCtrl,
-                style: const TextStyle(color: TokensColor.textoPrimario),
-                decoration: const InputDecoration(
+                style: TextStyle(color: cs.onSurface),
+                decoration: InputDecoration(
                   labelText: 'Nombre o Razón Social (editable si estás offline)',
-                  labelStyle: TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
-                  prefixIcon: Icon(Icons.person_outline, color: TokensColor.primario),
-                  border: OutlineInputBorder(),
+                  labelStyle:
+                      TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                  prefixIcon: Icon(Icons.person_outline, color: cs.primary),
+                  border: const OutlineInputBorder(),
                 ),
-                onChanged: (v) => _nombreCliente = v.trim().isEmpty ? null : v.trim(),
+                onChanged: (v) =>
+                    _nombreCliente = v.trim().isEmpty ? null : v.trim(),
               ),
             ],
-            if (_nombreCliente != null)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: 6),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: TokensColor.primarioContenedor,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: TokensColor.borde),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Resultado',
-                        style: TextStyle(
-                            color: TokensColor.textoSecundario,
-                            fontSize: 11,
-                            letterSpacing: 0.2)),
-                    const SizedBox(height: 4),
-                    Text('Nombre: $_nombreCliente',
-                        style: const TextStyle(
-                            color: TokensColor.primario,
-                            fontWeight: FontWeight.w700)),
-                    if (_docCtrl.text.isNotEmpty)
-                      Text('Doc: ${_sanitizeDocumento(_docCtrl.text)}',
-                          style: const TextStyle(
-                              color: TokensColor.textoSecundario, fontSize: 12)),
-                  ],
-                ),
-              ),
+            if (_nombreCliente != null) _buildResultadoCliente(cs),
             const SizedBox(height: 20),
-
             FilledButton.icon(
               onPressed: puedeCobrar ? _cobrar : null,
               icon: const Icon(Icons.check_circle),
@@ -431,7 +286,8 @@ class _PanelCobroState extends State<PanelCobro> {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             if (!puedeCobrar && pos.metodoPago == MetodoPago.efectivo)
@@ -442,12 +298,181 @@ class _PanelCobroState extends State<PanelCobro> {
                       ? 'Confirma que ya entregaste el vuelto para habilitar el cobro.'
                       : 'Ingresa el monto recibido para continuar.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: TokensColor.advertencia, fontSize: 12),
+                  style: const TextStyle(
+                      color: TokensColor.advertencia, fontSize: 12),
                 ),
               ),
             const SizedBox(height: 4),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSelectorComprobante(ColorScheme cs) {
+    return SegmentedButton<TipoComprobante>(
+      segments: const [
+        ButtonSegment(
+          value: TipoComprobante.notaVenta,
+          label: Text('Nota Venta', style: TextStyle(fontSize: 11)),
+          icon: Icon(Icons.receipt_outlined, size: 15),
+        ),
+        ButtonSegment(
+          value: TipoComprobante.boleta,
+          label: Text('Boleta', style: TextStyle(fontSize: 11)),
+          icon: Icon(Icons.description_outlined, size: 15),
+        ),
+        ButtonSegment(
+          value: TipoComprobante.factura,
+          label: Text('Factura', style: TextStyle(fontSize: 11)),
+          icon: Icon(Icons.business_outlined, size: 15),
+        ),
+      ],
+      selected: {_tipoComprobante},
+      onSelectionChanged: (newSelection) {
+        setState(() => _tipoComprobante = newSelection.first);
+      },
+      style: SegmentedButton.styleFrom(
+        backgroundColor: cs.surfaceContainerHighest,
+        selectedBackgroundColor: cs.primary,
+        selectedForegroundColor: cs.onPrimary,
+        foregroundColor: cs.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _buildFilaDocumento(ColorScheme cs) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _docCtrl,
+            keyboardType: TextInputType.number,
+            maxLength: 11,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: TextStyle(color: cs.onSurface),
+            decoration: InputDecoration(
+              hintText: 'DNI / RUC (opcional)',
+              hintStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+              prefixIcon:
+                  Icon(Icons.person_search, color: cs.onSurfaceVariant, size: 18),
+              filled: true,
+              fillColor: cs.surfaceContainerHighest,
+              counterText: '',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: cs.outline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: cs.outline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: cs.primary, width: 1.5),
+              ),
+            ),
+            onChanged: (v) {
+              final clean = _sanitizeDocumento(v);
+              if (clean.length == 8 || clean.length == 11) {
+                _docCtrl.text = clean;
+                _docCtrl.selection =
+                    TextSelection.collapsed(offset: _docCtrl.text.length);
+                _buscarCliente(clean, clean.length == 11);
+              } else if (_nombreCliente != null || _dniApiStatus != null) {
+                setState(() {
+                  _nombreCliente = null;
+                  _dniApiStatus = null;
+                });
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: 8),
+        _buscandoCliente
+            ? SizedBox(
+                width: 40,
+                height: 40,
+                child: CircularProgressIndicator(
+                    color: cs.primary, strokeWidth: 2),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_dniApiStatus != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Icon(
+                        _dniApiStatus == 'OK'
+                            ? Icons.verified_user
+                            : _dniApiStatus == 'Error API'
+                                ? Icons.error_outline
+                                : Icons.cloud_off,
+                        color: _dniApiStatus == 'OK'
+                            ? TokensColor.exito
+                            : _dniApiStatus == 'Error API'
+                                ? TokensColor.error
+                                : TokensColor.advertencia,
+                        size: 18,
+                      ),
+                    ),
+                  IconButton(
+                    icon: Icon(Icons.search, color: cs.primary),
+                    onPressed: () {
+                      final doc = _sanitizeDocumento(_docCtrl.text);
+                      if (doc.length == 8 || doc.length == 11) {
+                        _buscarCliente(doc, doc.length == 11);
+                      } else if (doc.isNotEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Ingresa un DNI (8) o RUC (11) válido'),
+                            backgroundColor: TokensColor.advertencia,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+      ],
+    );
+  }
+
+  Widget _buildResultadoCliente(ColorScheme cs) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cs.primaryContainer,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: cs.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Resultado',
+            style: TextStyle(
+              color: cs.onSurfaceVariant,
+              fontSize: 11,
+              letterSpacing: 0.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Nombre: $_nombreCliente',
+            style: TextStyle(
+              color: cs.onPrimaryContainer,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (_docCtrl.text.isNotEmpty)
+            Text(
+              'Doc: ${_sanitizeDocumento(_docCtrl.text)}',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+            ),
+        ],
       ),
     );
   }
@@ -462,23 +487,29 @@ class _PanelCobroState extends State<PanelCobro> {
     }
   }
 
-  // helper compartido para secciones del panel.
-  Widget _section({required String title, required Widget child}) {
+  Widget _section({
+    required ColorScheme cs,
+    required String title,
+    required Widget child,
+  }) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TokensColor.superficie,
-        border: Border.all(color: TokensColor.borde),
+        color: cs.surface,
+        border: Border.all(color: cs.outline),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  color: TokensColor.textoSecundario,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13)),
+          Text(
+            title,
+            style: TextStyle(
+              color: cs.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
           const SizedBox(height: 8),
           child,
         ],

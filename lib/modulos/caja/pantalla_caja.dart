@@ -24,7 +24,6 @@ import 'componentes/encabezado_caja.dart';
 import 'componentes/barra_inferior_caja.dart';
 import 'componentes/panel_cobro.dart';
 import 'componentes/superposicion_pedido.dart';
-import 'package:bipenc/ui/comun/adaptabilidad.dart';
 import '../../ui/diseno/tokens.dart';
 
 class PantallaCaja extends StatefulWidget {
@@ -209,38 +208,39 @@ class _PantallaCajaState extends State<PantallaCaja> {
 
     // Código desconocido → ofrecer vincular o crear
     if (!mounted) return;
+    final cs = Theme.of(context).colorScheme;
     final accion = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
+        backgroundColor: cs.surface,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(children: [
-          Icon(Icons.search_off, color: TokensColor.advertencia),
-          SizedBox(width: 8),
+        title: Row(children: [
+          const Icon(Icons.search_off, color: TokensColor.advertencia),
+          const SizedBox(width: 8),
           Text('Producto no encontrado',
-              style: TextStyle(color: TokensColor.textoPrimario, fontSize: 16)),
+              style: TextStyle(color: cs.onSurface, fontSize: 16)),
         ]),
         content: Text(
           'No se encontró ningún producto con el código:\n\n"$code"',
-          style: const TextStyle(color: TokensColor.textoSecundario),
+          style: TextStyle(color: cs.onSurfaceVariant),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'cancel'),
-            child: const Text('Cancelar',
-                style: TextStyle(color: TokensColor.textoMuted)),
+            child: Text('Cancelar',
+                style: TextStyle(color: cs.onSurfaceVariant)),
           ),
           TextButton.icon(
             onPressed: () => Navigator.pop(ctx, 'vincular'),
-            icon: const Icon(Icons.link, size: 16, color: TokensColor.primario),
-            label: const Text('Vincular a existente',
-                style: TextStyle(color: TokensColor.primario)),
+            icon: Icon(Icons.link, size: 16, color: cs.primary),
+            label: Text('Vincular a existente',
+                style: TextStyle(color: cs.primary)),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: TokensColor.primario,
-              foregroundColor: Colors.white,
+              backgroundColor: cs.primary,
+              foregroundColor: cs.onPrimary,
             ),
             onPressed: () => Navigator.pop(ctx, 'crear'),
             icon: const Icon(Icons.add, size: 16),
@@ -269,21 +269,23 @@ class _PantallaCajaState extends State<PantallaCaja> {
       setState(() => _modoEscaneoContinuo = true);
       _rafagaController.start();
     }
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Modo Ráfaga activo'),
-      backgroundColor: TokensColor.primario,
-      duration: Duration(milliseconds: 1200),
+    final cs = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: const Text('Modo Ráfaga activo'),
+      backgroundColor: cs.primary,
+      duration: const Duration(milliseconds: 1200),
     ));
   }
 
   Future<void> _abrirConsultaRapida(ProveedorCaja pos) async {
     if (!mounted) return;
+    final cs = Theme.of(context).colorScheme;
     final buscadorCtrl = TextEditingController();
     Producto? producto;
-    await showModalBottomSheet(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TokensColor.superficie,
+      backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(
@@ -309,7 +311,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                        color: TokensColor.borde,
+                        color: cs.outline,
                         borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
@@ -319,30 +321,29 @@ class _PantallaCajaState extends State<PantallaCaja> {
                     Expanded(
                       child: TextField(
                         controller: buscadorCtrl,
-                        style: const TextStyle(color: TokensColor.textoPrimario),
+                        style: TextStyle(color: cs.onSurface),
                         decoration: InputDecoration(
                           hintText: 'Buscar por código o nombre',
-                          hintStyle: const TextStyle(color: TokensColor.textoMuted),
+                          hintStyle: TextStyle(color: cs.onSurfaceVariant),
                           prefixIcon:
-                              const Icon(Icons.search, color: TokensColor.primario),
+                              Icon(Icons.search, color: cs.primary),
                           filled: true,
-                          fillColor: TokensColor.superficieElevada,
+                          fillColor: cs.surfaceContainerHighest,
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: TokensColor.borde)),
+                              borderSide: BorderSide(color: cs.outline)),
                           enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: TokensColor.borde)),
+                              borderSide: BorderSide(color: cs.outline)),
                           focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: TokensColor.bordeFoco)),
+                              borderSide: BorderSide(color: cs.primary, width: 1.5)),
                         ),
                         onSubmitted: fetch,
                       ),
                     ),
                     IconButton(
-                      icon:
-                          const Icon(Icons.qr_code_scanner, color: TokensColor.primario),
+                      icon: Icon(Icons.qr_code_scanner, color: cs.primary),
                       onPressed: () async {
                         final code = await openScanner(context,
                             title: 'Consulta rápida');
@@ -359,34 +360,34 @@ class _PantallaCajaState extends State<PantallaCaja> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                        color: TokensColor.superficieElevada,
+                        color: cs.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: TokensColor.borde)),
+                        border: Border.all(color: cs.outline)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(producto!.nombre,
-                            style: const TextStyle(
-                                color: TokensColor.textoPrimario,
+                            style: TextStyle(
+                                color: cs.onSurface,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16)),
                         const SizedBox(height: 4),
                         Text(producto!.presentaciones.first.name,
-                            style: const TextStyle(
-                                color: TokensColor.textoSecundario, fontSize: 12)),
+                            style: TextStyle(
+                                color: cs.onSurfaceVariant, fontSize: 12)),
                         const SizedBox(height: 6),
                         Text(
                             'Precio: S/.${producto!.precioBase.toStringAsFixed(2)}',
-                            style: const TextStyle(
-                                color: TokensColor.primario,
+                            style: TextStyle(
+                                color: cs.primary,
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800)),
                       ],
                     ),
                   )
                 else
-                  const Text('Busca o escanea para ver precio rápido',
-                      style: TextStyle(color: TokensColor.textoMuted)),
+                  Text('Busca o escanea para ver precio rápido',
+                      style: TextStyle(color: cs.onSurfaceVariant)),
                 const SizedBox(height: 12),
               ],
             ),
@@ -398,23 +399,24 @@ class _PantallaCajaState extends State<PantallaCaja> {
 
   Future<void> _agregarGenericoDialog(ProveedorCaja pos) async {
     if (!mounted) return;
+    final cs = Theme.of(context).colorScheme;
     final nombreCtrl = TextEditingController(text: 'Producto rápido');
     final precioCtrl = TextEditingController(text: '1.00');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: const Text('Producto genérico',
-            style: TextStyle(color: TokensColor.textoPrimario)),
+        backgroundColor: cs.surface,
+        title: Text('Producto genérico',
+            style: TextStyle(color: cs.onSurface)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nombreCtrl,
-              style: const TextStyle(color: TokensColor.textoPrimario),
-              decoration: const InputDecoration(
+              style: TextStyle(color: cs.onSurface),
+              decoration: InputDecoration(
                 labelText: 'Nombre',
-                labelStyle: TextStyle(color: TokensColor.textoSecundario),
+                labelStyle: TextStyle(color: cs.onSurfaceVariant),
               ),
             ),
             const SizedBox(height: 12),
@@ -422,10 +424,10 @@ class _PantallaCajaState extends State<PantallaCaja> {
               controller: precioCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: TokensColor.textoPrimario),
-              decoration: const InputDecoration(
+              style: TextStyle(color: cs.onSurface),
+              decoration: InputDecoration(
                 labelText: 'Precio',
-                labelStyle: TextStyle(color: TokensColor.textoSecundario),
+                labelStyle: TextStyle(color: cs.onSurfaceVariant),
                 prefixText: 'S/. ',
               ),
             ),
@@ -454,13 +456,14 @@ class _PantallaCajaState extends State<PantallaCaja> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Consumer<ProveedorCaja>(
       builder: (context, pos, _) {
         final isAdmin =
             context.watch<ServicioSesion>().rol == RolesApp.admin;
         if (_modoEscaneoContinuo) {
           return Scaffold(
-            backgroundColor: TokensColor.fondo,
+            backgroundColor: theme.scaffoldBackgroundColor,
             body: _buildRafagaLayout(pos),
             bottomNavigationBar: BarraInferiorCaja(
               pos: pos,
@@ -469,26 +472,27 @@ class _PantallaCajaState extends State<PantallaCaja> {
           );
         }
 
-        final seccionEscaneoWidget = _buildSeccionEscaneo(pos);
-
-        return LayoutAdaptativo(
-          movil: (ctx) => _buildMovilLayout(pos, seccionEscaneoWidget, isAdmin),
-          tablet: (ctx) => _buildSplitLayout(pos, seccionEscaneoWidget, isAdmin, flexLeft: 5, flexRight: 6),
-          escritorio: (ctx) => _buildSplitLayout(pos, seccionEscaneoWidget, isAdmin, flexLeft: 5, flexRight: 5),
+        return LayoutBuilder(
+          builder: (ctx, constraints) {
+            if (constraints.maxWidth >= 800) {
+              return _buildSplitLayout(pos, isAdmin);
+            }
+            return _buildMovilLayout(pos, isAdmin);
+          },
         );
       },
     );
   }
 
-  static const BoxDecoration _fondoGradiente = BoxDecoration(
-    color: TokensColor.fondo,
-  );
-
-  Widget _buildSeccionEscaneo(ProveedorCaja pos) {
+  Widget _buildSeccionEscaneo(
+    ProveedorCaja pos, {
+    bool expandirResultados = false,
+  }) {
     return SeccionEscaneo(
       searchCtrl: _searchCtrl,
       buscando: _buscando,
       resultados: _resultados,
+      expandirResultados: expandirResultados,
       onQueryChanged: (q) => _buscarDebounced(q, pos),
       onClear: () {
         _searchCtrl.clear();
@@ -525,36 +529,27 @@ class _PantallaCajaState extends State<PantallaCaja> {
     );
   }
 
-  Widget _buildMovilLayout(ProveedorCaja pos, Widget seccionEscaneo, bool isAdmin) {
+  Widget _buildMovilLayout(ProveedorCaja pos, bool isAdmin) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
-      body: DecoratedBox(
-        decoration: _fondoGradiente,
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
-                SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
-              EncabezadoCaja(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
+              SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
+            _buildEncabezado(pos, isAdmin),
+            _buildSeccionEscaneo(pos),
+            Divider(height: 1, color: cs.outline, indent: 12, endIndent: 12),
+            Expanded(
+              child: ResumenCarrito(
                 pos: pos,
-                isAdmin: isAdmin,
-                modoEscaneoContinuo: _modoEscaneoContinuo,
-                onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
-                onModoRafaga: () => _activarModoRafaga(pos),
-                onRayito: () => _abrirConsultaRapida(pos),
-                onAgregarGenerico: () => _agregarGenericoDialog(pos),
+                onScanProduct: () => _iniciarEscaneoSimple(pos),
               ),
-              seccionEscaneo,
-              const Divider(height: 1, color: TokensColor.borde, indent: 12, endIndent: 12),
-              Expanded(
-                child: ResumenCarrito(
-                  pos: pos,
-                  onScanProduct: () => _iniciarEscaneoSimple(pos),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: BarraInferiorCaja(
@@ -564,45 +559,39 @@ class _PantallaCajaState extends State<PantallaCaja> {
     );
   }
 
-  Widget _buildSplitLayout(
-    ProveedorCaja pos,
-    Widget seccionEscaneo,
-    bool isAdmin, {
-    int flexLeft = 5,
-    int flexRight = 5,
-  }) {
+  Widget _buildSplitLayout(ProveedorCaja pos, bool isAdmin) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
-      body: DecoratedBox(
-        decoration: _fondoGradiente,
-        child: SafeArea(
-          bottom: false,
-          child: Row(
-            children: [
-              Expanded(
-                flex: flexLeft,
-                child: Column(
-                  children: [
-                    if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
-                      SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
-                    EncabezadoCaja(
-                      pos: pos,
-                      isAdmin: isAdmin,
-                      modoEscaneoContinuo: _modoEscaneoContinuo,
-                      onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
-                      onModoRafaga: () => _activarModoRafaga(pos),
-                      onRayito: () => _abrirConsultaRapida(pos),
-                      onAgregarGenerico: () => _agregarGenericoDialog(pos),
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(child: seccionEscaneo),
-                    ),
-                  ],
-                ),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: SafeArea(
+        bottom: false,
+        child: Row(
+          children: [
+            Expanded(
+              flex: 6,
+              child: Column(
+                children: [
+                  if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
+                    SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
+                  _buildEncabezado(pos, isAdmin),
+                  Expanded(
+                    child: _buildSeccionEscaneo(pos, expandirResultados: true),
+                  ),
+                ],
               ),
-              const VerticalDivider(width: 1, color: TokensColor.borde),
-              Expanded(
-                flex: flexRight,
+            ),
+            VerticalDivider(width: 1, color: cs.outline),
+            Expanded(
+              flex: 4,
+              child: Container(
+                margin: const EdgeInsets.all(10),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: cs.outline),
+                ),
                 child: Column(
                   children: [
                     Expanded(
@@ -613,24 +602,38 @@ class _PantallaCajaState extends State<PantallaCaja> {
                     ),
                     BarraInferiorCaja(
                       pos: pos,
+                      mostrarDesglose: true,
                       onCobrar: () => _iniciarCobro(context, pos),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
+  Widget _buildEncabezado(ProveedorCaja pos, bool isAdmin) {
+    return EncabezadoCaja(
+      pos: pos,
+      isAdmin: isAdmin,
+      modoEscaneoContinuo: _modoEscaneoContinuo,
+      onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
+      onModoRafaga: () => _activarModoRafaga(pos),
+      onRayito: () => _abrirConsultaRapida(pos),
+      onAgregarGenerico: () => _agregarGenericoDialog(pos),
+    );
+  }
+
   Future<void> _iniciarCobro(BuildContext context, ProveedorCaja pos) async {
     if (!mounted) return;
+    final cs = Theme.of(context).colorScheme;
     final venta = await showModalBottomSheet<Venta>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TokensColor.superficie,
+      backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => PanelCobro(pos: pos),
@@ -655,10 +658,11 @@ class _PantallaCajaState extends State<PantallaCaja> {
 
       if (!mounted) return;
 
+      final cs = Theme.of(context).colorScheme;
       final accion = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: TokensColor.superficie,
+          backgroundColor: cs.surface,
           shape: const RoundedRectangleBorder(
               borderRadius: TokensRadio.lg),
           title: Row(children: [
@@ -666,22 +670,23 @@ class _PantallaCajaState extends State<PantallaCaja> {
                 color: venta.synced ? TokensColor.exito : TokensColor.advertencia),
             const SizedBox(width: TokensEspacio.sm),
             Text(venta.synced ? '¡Venta Guardada!' : '⚠️ Guardado Offline',
-                style: TokensTipografia.titulo),
+                style: TokensTipografia.titulo.copyWith(color: cs.onSurface)),
           ]),
           content: Text(
             mensajeLargo,
-            style: TokensTipografia.cuerpoSecundario,
+            style: TokensTipografia.cuerpoSecundario
+                .copyWith(color: cs.onSurfaceVariant),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'skip'),
-              child:
-                  const Text('OMITIR', style: TextStyle(color: TokensColor.textoMuted)),
+              child: Text('OMITIR',
+                  style: TextStyle(color: cs.onSurfaceVariant)),
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: TokensColor.textoSecundario,
-                foregroundColor: Colors.white,
+                backgroundColor: cs.surfaceContainerHighest,
+                foregroundColor: cs.onSurface,
               ),
               onPressed: () => Navigator.pop(ctx, 'pdf'),
               icon: const Icon(Icons.picture_as_pdf, size: 18),
@@ -689,8 +694,8 @@ class _PantallaCajaState extends State<PantallaCaja> {
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: TokensColor.primario,
-                foregroundColor: Colors.white,
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
               ),
               onPressed: () => Navigator.pop(ctx, 'thermal'),
               icon: const Icon(Icons.print, size: 18),
@@ -768,52 +773,54 @@ class _PantallaCajaState extends State<PantallaCaja> {
   }
 
   Widget _buildRafagaLayout(ProveedorCaja pos) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return SafeArea(
       bottom: false,
       child: Column(
-      children: [
-        Expanded(
-          flex: 4,
-          child: Stack(
-            children: [
-              MobileScanner(
-                controller: _rafagaController,
-                onDetect: (capture) => _onRafagaDetect(capture, pos),
-              ),
-              Positioned(
-                top: 12,
-                right: 12,
-                child: FloatingActionButton(
-                  mini: true,
-                  backgroundColor: TokensColor.error,
-                  foregroundColor: Colors.white,
-                  heroTag: 'closeRafaga',
-                  onPressed: () {
-                    _rafagaController.stop();
-                    setState(() => _modoEscaneoContinuo = false);
-                  },
-                  child: const Icon(Icons.close),
+        children: [
+          Expanded(
+            flex: 4,
+            child: Stack(
+              children: [
+                MobileScanner(
+                  controller: _rafagaController,
+                  onDetect: (capture) => _onRafagaDetect(capture, pos),
+                ),
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: FloatingActionButton(
+                    mini: true,
+                    backgroundColor: TokensColor.error,
+                    foregroundColor: Colors.white,
+                    heroTag: 'closeRafaga',
+                    onPressed: () {
+                      _rafagaController.stop();
+                      setState(() => _modoEscaneoContinuo = false);
+                    },
+                    child: const Icon(Icons.close),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 6,
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.scaffoldBackgroundColor,
+                border: Border(
+                  top: BorderSide(color: cs.outline, width: 1),
                 ),
               ),
-            ],
-          ),
-        ),
-        Expanded(
-          flex: 6,
-          child: Container(
-            decoration: const BoxDecoration(
-              color: TokensColor.fondo,
-              border: Border(
-                top: BorderSide(color: TokensColor.borde, width: 1),
+              child: ResumenCarrito(
+                pos: pos,
+                onScanProduct: () => _iniciarEscaneoSimple(pos),
               ),
             ),
-            child: ResumenCarrito(
-              pos: pos,
-              onScanProduct: () => _iniciarEscaneoSimple(pos),
-            ),
           ),
-        ),
-      ],
+        ],
       ),
     );
   }

@@ -51,7 +51,8 @@ void main() {
       expect(TemaApp.surfaceDark, TokensColor.superficie);
       expect(TemaApp.cardDark, TokensColor.superficieElevada);
       expect(TemaApp.errorRed, TokensColor.error);
-      expect(TemaApp.darkTheme.brightness, Brightness.light);
+      expect(TemaApp.darkTheme.brightness, Brightness.dark);
+      expect(TemaApp.darkTheme.scaffoldBackgroundColor, const Color(0xFF0B1120));
     });
 
     test('configura lightTheme Material 3 corporativo completo', () {

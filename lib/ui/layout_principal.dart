@@ -7,15 +7,16 @@ import '../servicios/servicio_actualizacion.dart';
 import '../servicios/servicio_backend.dart';
 import '../servicios/servicio_impresion.dart';
 import 'componentes/menu_lateral.dart';
-import 'comun/adaptabilidad.dart';
-import 'diseno/componentes_base.dart';
 import 'diseno/tokens.dart';
 import 'modales/dialogo_actualizacion.dart';
 
-/// Contenedor principal de la aplicación con AppBar corporativo, Drawer lateral
-/// y barra de navegación inferior en dispositivos móviles.
+/// Contenedor principal de la aplicación con navegación adaptativa:
+/// sidebar permanente en Tablet/Laptop (`width >= 800`) y AppBar compacto +
+/// barra inferior de 5 pestañas + Drawer en Celular (`width < 800`).
 class LayoutPrincipal extends StatefulWidget {
   final Widget child;
+
+  /// Crea el layout principal envolviendo la ruta activa.
   const LayoutPrincipal({super.key, required this.child});
 
   @override
@@ -138,28 +139,39 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     if (location.startsWith('/pedidos')) return 'Pedidos';
     if (location.startsWith('/inventario')) return 'Inventario';
     if (location.startsWith('/cierre_caja')) return 'Cierre de Caja';
-    if (location.startsWith('/admin')) return 'Administración';
-    if (location.startsWith('/boletas')) return 'Reportes';
+    if (location.startsWith('/admin')) return 'Tablero Admin';
+    if (location.startsWith('/boletas')) return 'Boletas y SUNAT';
+    if (location.startsWith('/settings/profile')) return 'Mi Perfil';
     if (location.startsWith('/settings') || location.startsWith('/config')) {
-      return 'Ajustes';
+      return 'Configuración';
     }
     return 'BiPenc';
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final location = GoRouterState.of(context).uri.toString();
-    final title = _resolveTitle(location);
+    final isWide = MediaQuery.sizeOf(context).width >= 800;
 
-    if (context.esEscritorio) {
-      return _buildDesktopScaffold(title);
+    if (isWide) {
+      return Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        body: Row(
+          children: [
+            const MenuLateral(isPermanent: true),
+            Expanded(child: widget.child),
+          ],
+        ),
+      );
     }
 
+    final title = _resolveTitle(location);
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: TokensColor.fondo,
-      appBar: _buildMobileAppBar(title),
-      drawer: const Drawer(child: MenuLateral()),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: _buildMobileAppBar(context, title),
+      drawer: const MenuLateral(),
       body: widget.child,
       bottomNavigationBar: _BarraNavegacionInferior(
         location: location,
@@ -168,123 +180,58 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     );
   }
 
-  Widget _buildDesktopScaffold(String title) {
-    return Scaffold(
-      backgroundColor: TokensColor.fondo,
-      body: Row(
-        children: [
-          const MenuLateral(isPermanent: true),
-          Expanded(
-            child: Column(
-              children: [
-                Container(
-                  height: 56,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: TokensEspacio.lg,
-                  ),
-                  decoration: const BoxDecoration(
-                    color: TokensColor.superficie,
-                    border: Border(
-                      bottom: BorderSide(color: TokensColor.borde),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(title, style: TokensTipografia.titulo),
-                      Row(
-                        children: [
-                          InsigniaBiPenc(
-                            texto: _isOnline ? 'Online / Local DB' : 'Offline',
-                            icono: Icons.circle,
-                            color: _isOnline
-                                ? TokensColor.exito
-                                : TokensColor.error,
-                          ),
-                          const SizedBox(width: TokensEspacio.md),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.notifications_none_rounded,
-                              color: TokensColor.textoSecundario,
-                              size: TokensIcono.md,
-                            ),
-                            onPressed: () {},
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(child: widget.child),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  PreferredSizeWidget _buildMobileAppBar(BuildContext context, String title) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
-  PreferredSizeWidget _buildMobileAppBar(String title) {
+    final onlineBg =
+        isDark ? TokensColor.exito.withValues(alpha: 0.18) : TokensColor.exitoContenedor;
+    final onlineFg = isDark ? const Color(0xFF4ADE80) : TokensColor.exitoTexto;
+    final offlineBg = scheme.errorContainer;
+    final offlineFg = scheme.error;
+
     return AppBar(
-      toolbarHeight: 64,
+      toolbarHeight: 56,
       elevation: 0,
       scrolledUnderElevation: 0,
-      backgroundColor: TokensColor.superficie,
+      backgroundColor: scheme.surface,
       automaticallyImplyLeading: false,
-      titleSpacing: 16,
-      shape: const Border(
-        bottom: BorderSide(color: TokensColor.borde, width: 1),
+      titleSpacing: 12,
+      shape: Border(
+        bottom: BorderSide(color: scheme.outline.withValues(alpha: 0.25)),
       ),
       title: Row(
         children: [
           InkWell(
             onTap: () => _scaffoldKey.currentState?.openDrawer(),
-            borderRadius: TokensRadio.md,
+            borderRadius: TokensRadio.sm,
             child: Container(
-              width: 48,
-              height: 48,
-              decoration: const BoxDecoration(
-                color: TokensColor.fondo,
-                borderRadius: TokensRadio.md,
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: TokensRadio.sm,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.menu_rounded,
-                color: TokensColor.primario,
-                size: TokensIcono.lg,
+                color: scheme.primary,
+                size: TokensIcono.md,
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  'OmniRetail Suite',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: TokensColor.textoSecundario,
-                    height: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: TokensColor.textoPrimario,
-                    letterSpacing: -0.3,
-                    height: 1.15,
-                  ),
-                ),
-              ],
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurface,
+                letterSpacing: -0.3,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -292,12 +239,8 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
             label: _isOnline ? 'Online' : 'Offline',
             icon: Icons.circle,
             iconSize: 8,
-            bgColor: _isOnline
-                ? TokensColor.exitoContenedor
-                : TokensColor.errorContenedor,
-            fgColor: _isOnline
-                ? TokensColor.exitoTexto
-                : TokensColor.errorTexto,
+            bgColor: _isOnline ? onlineBg : offlineBg,
+            fgColor: _isOnline ? onlineFg : offlineFg,
           ),
           const SizedBox(width: 6),
           _ChipEstadoAppBar(
@@ -305,11 +248,9 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
             icon: Icons.print_outlined,
             iconSize: 13,
             bgColor: _isPrinterReady
-                ? TokensColor.primarioContenedor
-                : TokensColor.superficieElevada,
-            fgColor: _isPrinterReady
-                ? TokensColor.primario
-                : TokensColor.textoMuted,
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHighest,
+            fgColor: _isPrinterReady ? scheme.primary : scheme.onSurfaceVariant,
           ),
         ],
       ),
@@ -339,7 +280,7 @@ class _ChipEstadoAppBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: TokensRadio.pildora,
-        border: Border.all(color: fgColor.withValues(alpha: 0.18)),
+        border: Border.all(color: fgColor.withValues(alpha: 0.2)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -372,10 +313,19 @@ class _BarraNavegacionInferior extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isPos = location.startsWith('/pos');
+    final isHome = location == '/';
+    final isInv = location.startsWith('/inventario');
+    final isPed = location.startsWith('/pedidos');
+    final isMore = !isPos && !isHome && !isInv && !isPed;
+
     return Container(
-      decoration: const BoxDecoration(
-        color: TokensColor.superficie,
-        border: Border(top: BorderSide(color: TokensColor.borde, width: 1)),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(
+          top: BorderSide(color: scheme.outline.withValues(alpha: 0.25)),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -384,38 +334,38 @@ class _BarraNavegacionInferior extends StatelessWidget {
           child: Row(
             children: [
               _ItemNavInferior(
-                label: 'Inicio',
-                icon: Icons.home_outlined,
-                activeIcon: Icons.home,
-                isActive: location == '/',
-                onTap: () => context.go('/'),
-              ),
-              _ItemNavInferior(
                 label: 'Caja',
                 icon: Icons.point_of_sale_outlined,
                 activeIcon: Icons.point_of_sale,
-                isActive: location.startsWith('/pos'),
+                isActive: isPos,
                 onTap: () => context.go('/pos'),
+              ),
+              _ItemNavInferior(
+                label: 'Inicio',
+                icon: Icons.home_outlined,
+                activeIcon: Icons.home,
+                isActive: isHome,
+                onTap: () => context.go('/'),
               ),
               _ItemNavInferior(
                 label: 'Inventario',
                 icon: Icons.inventory_2_outlined,
                 activeIcon: Icons.inventory_2,
-                isActive: location.startsWith('/inventario'),
+                isActive: isInv,
                 onTap: () => context.go('/inventario'),
               ),
               _ItemNavInferior(
                 label: 'Pedidos',
                 icon: Icons.receipt_long_outlined,
                 activeIcon: Icons.receipt_long,
-                isActive: location.startsWith('/pedidos'),
+                isActive: isPed,
                 onTap: () => context.go('/pedidos'),
               ),
               _ItemNavInferior(
                 label: 'Más',
                 icon: Icons.more_horiz_rounded,
                 activeIcon: Icons.more_horiz_rounded,
-                isActive: false,
+                isActive: isMore,
                 onTap: onOpenMore,
               ),
             ],
@@ -443,8 +393,8 @@ class _ItemNavInferior extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fgColor =
-        isActive ? TokensColor.primario : TokensColor.textoSecundario;
+    final scheme = Theme.of(context).colorScheme;
+    final fgColor = isActive ? scheme.primary : scheme.onSurfaceVariant;
 
     return Expanded(
       child: InkWell(
@@ -456,9 +406,7 @@ class _ItemNavInferior extends StatelessWidget {
               width: 48,
               height: 28,
               decoration: BoxDecoration(
-                color: isActive
-                    ? TokensColor.primarioContenedor
-                    : Colors.transparent,
+                color: isActive ? scheme.primaryContainer : Colors.transparent,
                 borderRadius: TokensRadio.xs,
               ),
               child: Icon(
