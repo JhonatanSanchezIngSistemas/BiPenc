@@ -152,7 +152,14 @@ class _ModalProcesarBorradoresIaState extends State<ModalProcesarBorradoresIa> {
       await ServicioDbLocal.upsertProducto(actualizado);
       try {
         await ServicioInventario().saveFullProduct(actualizado);
-      } catch (_) {}
+      } catch (e, st) {
+        RegistroApp.warn(
+          'Error sincronizando producto procesado IA ${p.skuCode} a remoto',
+          tag: 'AI_BATCH',
+          error: e,
+          stackTrace: st,
+        );
+      }
       _exitosos++;
     } catch (e) {
       RegistroApp.warning('Fallo procesamiento IA en lote para ${p.skuCode}: $e', tag: 'AI_BATCH');
