@@ -97,8 +97,8 @@ class MenuLateral extends StatelessWidget {
                 _DrawerItem(
                   icon: Icons.business_outlined,
                   label: 'Configuración de Empresa',
-                  onTap: () => context.go('/config/negocio'),
-                  isActive: currentPath.startsWith('/config/negocio'),
+                  onTap: () => context.go('/settings/empresa'),
+                  isActive: currentPath.startsWith('/settings/empresa'),
                 ),
               ],
             ],

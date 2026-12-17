@@ -11,7 +11,7 @@ import '../../datos/modelos/venta.dart';
 import '../../servicios/servicio_db_local.dart';
 import '../caja/proveedor_caja.dart';
 import '../../servicios/servicio_despacho.dart';
-import '../../utilidades/fiscal.dart';
+import 'package:bipenc/datos/logica/calculador_fiscal.dart';
 
 class PantallaPanelConfiguracion extends StatelessWidget {
   const PantallaPanelConfiguracion({super.key});
@@ -269,9 +269,9 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                       ? jsonDecode(v['items_json'] as String)
                       : [];
                   final ivaRate = await ServicioConfiguracion.obtenerIGVActual();
-                  final desglose = UtilFiscal.calcularDesglose(total, tasa: ivaRate);
-                  final operacionBase = desglose.$1;
-                  final igvValue = desglose.$2;
+                  final desglose = CalculadorFiscal.desglosar(total, tasa: ivaRate);
+                  final operacionBase = desglose.operacionGravada;
+                  final igvValue = desglose.igv;
 
                   final venta = Venta(
                     id: (v['correlativo'] ?? v['id'].toString()),

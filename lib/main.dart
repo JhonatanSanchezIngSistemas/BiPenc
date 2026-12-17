@@ -25,7 +25,6 @@ import 'modulos/reportes/pantalla_boletas.dart';
 import 'modulos/ajustes/pantalla_panel_configuracion.dart';
 import 'package:bipenc/modulos/ajustes/pantalla_config_empresa.dart';
 import 'package:bipenc/modulos/ajustes/pantalla_config_impresora.dart';
-import 'package:bipenc/modulos/configuracion/pantalla_configuracion_negocio.dart';
 import 'modulos/ajustes/pantalla_correlativos.dart';
 import 'modulos/ajustes/pantalla_perfil.dart';
 import 'modulos/ajustes/pantalla_ajustes.dart';
@@ -53,8 +52,7 @@ bool _isAdminRoute(String path) =>
     path.startsWith('/admin/logs') ||
     path == '/settings/empresa' ||
     path == '/settings/correlativos' ||
-    path == '/config_dashboard' ||
-    path == '/config/negocio';
+    path == '/config_dashboard';
 
 Future<String?> _routerRedirect(BuildContext context, GoRouterState state) async {
   final path = state.matchedLocation;
@@ -344,10 +342,6 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: '/config_dashboard',
           builder: (context, state) => const PantallaPanelConfiguracion(),
-        ),
-        GoRoute(
-          path: '/config/negocio',
-          builder: (context, state) => const PantallaConfiguracionNegocio(),
         ),
         GoRoute(
           path: '/admin/dashboard',
