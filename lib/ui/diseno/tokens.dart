@@ -1,56 +1,81 @@
 import 'package:flutter/material.dart';
 
-/// Tokens de color oficiales de BiPenc para un tema oscuro de alto contraste y legibilidad.
+/// Tokens de color oficiales de BiPenc para el tema Light Mode corporativo
+/// (OmniRetail Suite / Exclusividades Jean Claudio).
 abstract final class TokensColor {
-  /// Fondo principal de la aplicación (Obsidiana corporativa sobria).
-  static const Color fondo = Color(0xFF101216);
+  /// Fondo principal (canvas) de la aplicación (`#F5F7FB`).
+  static const Color fondo = Color(0xFFF5F7FB);
 
-  /// Superficie para tarjetas, paneles laterales y secciones.
-  static const Color superficie = Color(0xFF171A21);
+  /// Superficie base para tarjetas, modales y paneles (`#FFFFFF`).
+  static const Color superficie = Color(0xFFFFFFFF);
 
-  /// Superficie elevada para modales, menús flotantes y diálogos.
-  static const Color superficieElevada = Color(0xFF20242E);
+  /// Superficie elevada sutil para bloques secundarios y encabezados (`#F8FAFC`).
+  static const Color superficieElevada = Color(0xFFF8FAFC);
 
-  /// Borde sutil divisorio de componentes.
-  static const Color borde = Color(0xFF2A303E);
+  /// Borde estándar divisorio de componentes (`#E2E8F0`).
+  static const Color borde = Color(0xFFE2E8F0);
 
-  /// Borde activo o con foco.
-  static const Color bordeFoco = Color(0xFF10B981);
+  /// Borde activo o con foco de teclado (`#001F5B`).
+  static const Color bordeFoco = Color(0xFF001F5B);
 
-  /// Color de acento primario (Esmeralda corporativo refinado).
-  static const Color primario = Color(0xFF10B981);
+  /// Color primario corporativo Navy (`#001F5B`).
+  static const Color primario = Color(0xFF001F5B);
 
-  /// Fondo con opacidad para elementos activos o seleccionados (15%).
-  static const Color primarioContenedor = Color(0x2610B981);
+  /// Estado presionado del color primario Navy (`#001540`).
+  static const Color primarioPresionado = Color(0xFF001540);
 
-  /// Color de acción de cobro o éxito operativo (Verde Esmeralda).
-  static const Color exito = Color(0xFF10B981);
+  /// Contenedor suave para elementos activos o seleccionados (`#EAF0FA`).
+  static const Color primarioContenedor = Color(0xFFEAF0FA);
 
-  /// Fondo para insignias de éxito o stock óptimo (15%).
-  static const Color exitoContenedor = Color(0x2610B981);
+  /// Color de marca y acento dorado corporativo (`#C89B3C`).
+  static const Color dorado = Color(0xFFC89B3C);
 
-  /// Color de advertencia o stock bajo (Ámbar).
-  static const Color advertencia = Color(0xFFF59E0B);
+  /// Texto de alto contraste sobre contenedor dorado (`#74541B`).
+  static const Color doradoTexto = Color(0xFF74541B);
 
-  /// Fondo para insignias de advertencia (15%).
-  static const Color advertenciaContenedor = Color(0x26F59E0B);
+  /// Fondo suave para insignias o destaques de marca (`#FBF6EA`).
+  static const Color doradoContenedor = Color(0xFFFBF6EA);
 
-  /// Color de error, anulación o stock crítico (Rojo Coral).
-  static const Color error = Color(0xFFEF4444);
+  /// Color de cobro y éxito operativo (`#16A34A`).
+  static const Color exito = Color(0xFF16A34A);
 
-  /// Fondo para insignias de error (15%).
-  static const Color errorContenedor = Color(0x26EF4444);
+  /// Texto de alto contraste sobre contenedor de éxito (`#166534`).
+  static const Color exitoTexto = Color(0xFF166534);
 
-  /// Color informativo (Azul).
-  static const Color info = Color(0xFF3B82F6);
+  /// Fondo suave para insignias de éxito o estado aceptado (`#DCFCE7`).
+  static const Color exitoContenedor = Color(0xFFDCFCE7);
 
-  /// Texto principal de alto contraste (Slate 50).
-  static const Color textoPrimario = Color(0xFFF8FAFC);
+  /// Color de advertencia o estado pendiente (`#D97706`).
+  static const Color advertencia = Color(0xFFD97706);
 
-  /// Texto secundario para descripciones y metadata (Slate 400).
-  static const Color textoSecundario = Color(0xFF94A3B8);
+  /// Texto de alto contraste sobre contenedor de advertencia (`#854D0E`).
+  static const Color advertenciaTexto = Color(0xFF854D0E);
 
-  /// Texto atenuado para placeholders y deshabilitados (Slate 500).
+  /// Fondo suave para insignias de advertencia o pendiente (`#FEF3C7`).
+  static const Color advertenciaContenedor = Color(0xFFFEF3C7);
+
+  /// Color de error, anulación o acción destructiva (`#DC2626`).
+  static const Color error = Color(0xFFDC2626);
+
+  /// Texto de alto contraste sobre contenedor de error (`#991B1B`).
+  static const Color errorTexto = Color(0xFF991B1B);
+
+  /// Fondo suave para insignias de error o botón peligro (`#FEE2E2`).
+  static const Color errorContenedor = Color(0xFFFEE2E2);
+
+  /// Color informativo de alto contraste (`#075985`).
+  static const Color info = Color(0xFF075985);
+
+  /// Fondo suave para insignias informativas (`#E0F2FE`).
+  static const Color infoContenedor = Color(0xFFE0F2FE);
+
+  /// Texto principal de alto contraste (`#0F172A`).
+  static const Color textoPrimario = Color(0xFF0F172A);
+
+  /// Texto secundario para descripciones y metadata (`#475569`).
+  static const Color textoSecundario = Color(0xFF475569);
+
+  /// Texto atenuado para placeholders y elementos deshabilitados (`#64748B`).
   static const Color textoMuted = Color(0xFF64748B);
 }
 
@@ -75,18 +100,24 @@ abstract final class TokensEspacio {
   static const double xl = 32.0;
 }
 
-/// Radios de curvatura estándar para bordes de la aplicación.
+/// Radios de curvatura estándar extraídos del Design System Figma.
 abstract final class TokensRadio {
-  /// Radio pequeño (10px) para botones compactos y chips.
+  /// Radio extra pequeño (8px) para badges compactos e inputs densos.
+  static const BorderRadius xs = BorderRadius.all(Radius.circular(8.0));
+
+  /// Radio pequeño (10px) para botones y controles interactivos.
   static const BorderRadius sm = BorderRadius.all(Radius.circular(10.0));
 
-  /// Radio medio (14px) para tarjetas y campos de texto.
-  static const BorderRadius md = BorderRadius.all(Radius.circular(14.0));
+  /// Radio medio (12px) para tarjetas y campos de texto.
+  static const BorderRadius md = BorderRadius.all(Radius.circular(12.0));
 
-  /// Radio grande (18px) para modales y paneles flotantes.
-  static const BorderRadius lg = BorderRadius.all(Radius.circular(18.0));
+  /// Radio grande (16px) para modales, diálogos y contenedores destacados.
+  static const BorderRadius lg = BorderRadius.all(Radius.circular(16.0));
 
-  /// Radio tipo píldora (999px) para badges e insignias de estado.
+  /// Radio extra grande (24px) para hojas inferiores y paneles principales.
+  static const BorderRadius xl = BorderRadius.all(Radius.circular(24.0));
+
+  /// Radio tipo píldora (999px) para chips, etiquetas y badges de estado.
   static const BorderRadius pildora = BorderRadius.all(Radius.circular(999.0));
 }
 
@@ -146,7 +177,7 @@ abstract final class TokensTipografia {
     height: 1.3,
   );
 
-  /// Etiquetas, códigos SKU, series y badges (11px, Bold).
+  /// Etiquetas, códigos SKU, series y badges (11px, SemiBold).
   static const TextStyle etiqueta = TextStyle(
     fontSize: 11.0,
     fontWeight: FontWeight.w600,

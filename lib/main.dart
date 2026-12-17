@@ -428,7 +428,7 @@ class _AplicacionBiPencState extends State<AplicacionBiPenc> {
         routerConfig: _router,
         theme: TemaApp.lightTheme,
         darkTheme: TemaApp.darkTheme,
-        themeMode: ThemeMode.system,
+        themeMode: ThemeMode.light,
       ),
     );
   }
