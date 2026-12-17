@@ -233,6 +233,115 @@ class ServicioSunat {
     }
   }
 
+  /// Comunica la baja oficial (RA) de una factura aceptada ante SUNAT.
+  Future<ResultadoBajaSunat> comunicarBajaSunat({
+    required String correlativo,
+    required String motivo,
+  }) async {
+    final corr = correlativo.trim().toUpperCase();
+    final mot = motivo.trim();
+    if (corr.isEmpty) {
+      return ResultadoBajaSunat.fallo('El correlativo es obligatorio.');
+    }
+    if (mot.isEmpty) {
+      return ResultadoBajaSunat.fallo('El motivo de baja es obligatorio.');
+    }
+    if (mot.length < 5) {
+      return ResultadoBajaSunat.fallo(
+        'El motivo de baja debe tener al menos 5 caracteres.',
+      );
+    }
+    return _invocarComunicarBaja(
+      body: {'accion': 'EMITIR', 'correlativo': corr, 'motivo': mot},
+      fallbackError: 'No se pudo comunicar la baja de $corr en SUNAT.',
+    );
+  }
+
+  /// Consulta el estado del ticket SUNAT de una comunicación de baja pendiente.
+  Future<ResultadoBajaSunat> consultarEstadoBajaSunat({
+    required String bajaId,
+  }) async {
+    final id = bajaId.trim();
+    if (id.isEmpty) {
+      return ResultadoBajaSunat.fallo('El identificador de baja es obligatorio.');
+    }
+    return _invocarComunicarBaja(
+      body: {'accion': 'CONSULTAR', 'baja_id': id},
+      fallbackError: 'No se pudo consultar el estado de la baja en SUNAT.',
+    );
+  }
+
+  /// Obtiene el historial de comunicaciones de baja registradas en Supabase.
+  Future<List<Map<String, dynamic>>> obtenerHistorialBajasSunat({
+    int limit = 80,
+  }) async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('sunat_bajas')
+          .select(
+            'id, correlativo, tipo_comprobante, serie, numero, '
+            'identificador_ra, doc_name, fecha_generacion, '
+            'fecha_comunicacion, ticket_sunat, motivo, estado_sunat, '
+            'sunat_description, solicitado_alias, created_at',
+          )
+          .order('created_at', ascending: false)
+          .limit(limit)
+          .timeout(const Duration(seconds: 12));
+      return rows.map((e) => Map<String, dynamic>.from(e)).toList();
+    } catch (e) {
+      RegistroApp.warn(
+        'No se pudo cargar historial de bajas SUNAT: $e',
+        tag: 'SUNAT',
+      );
+      return const [];
+    }
+  }
+
+  Future<ResultadoBajaSunat> _invocarComunicarBaja({
+    required Map<String, dynamic> body,
+    required String fallbackError,
+  }) async {
+    try {
+      final res = await Supabase.instance.client.functions
+          .invoke('comunicar-baja', body: body)
+          .timeout(const Duration(seconds: 30));
+      return _parsearRespuestaBaja(res.data, fallbackError: fallbackError);
+    } on FunctionException catch (e) {
+      final msg = _extraerErrorFuncion(e, fallbackError);
+      RegistroApp.error('Error Edge comunicar-baja: $msg', tag: 'SUNAT');
+      return ResultadoBajaSunat.fallo(msg);
+    } catch (e) {
+      RegistroApp.error('Error invocando comunicar-baja: $e', tag: 'SUNAT');
+      return ResultadoBajaSunat.fallo(e.toString());
+    }
+  }
+
+  ResultadoBajaSunat _parsearRespuestaBaja(
+    dynamic raw, {
+    required String fallbackError,
+  }) {
+    Map<String, dynamic>? data;
+    if (raw is Map<String, dynamic>) {
+      data = raw;
+    } else if (raw is String && raw.trim().isNotEmpty) {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) data = decoded;
+    }
+    if (data == null) return ResultadoBajaSunat.fallo(fallbackError);
+    return ResultadoBajaSunat.fromMap(data);
+  }
+
+  String _extraerErrorFuncion(FunctionException e, String fallback) {
+    final details = e.details;
+    if (details is Map && details['error'] != null) {
+      return details['error'].toString();
+    }
+    if (details is String && details.trim().isNotEmpty) {
+      return details.trim();
+    }
+    return e.reasonPhrase ?? fallback;
+  }
+
   List<ItemComprobanteSunat> _mapearItems(Venta venta) {
     return List.generate(venta.items.length, (i) {
       final it = venta.items[i];
@@ -295,6 +404,61 @@ class ResultadoEmisionSunat {
       xmlUrl: m['xml_url']?.toString(),
       cdrUrl: m['cdr_url']?.toString(),
       sunatDescription: m['sunat_description']?.toString(),
+    );
+  }
+}
+
+/// Resultado estructurado de una Comunicación de Baja (RA) o consulta de ticket SUNAT.
+class ResultadoBajaSunat {
+  final bool ok;
+  final String? identificadorRa;
+  final String? ticket;
+  final String estadoSunat;
+  final String? descripcion;
+  final String? error;
+
+  /// Crea una instancia de [ResultadoBajaSunat].
+  const ResultadoBajaSunat({
+    required this.ok,
+    this.identificadorRa,
+    this.ticket,
+    required this.estadoSunat,
+    this.descripcion,
+    this.error,
+  });
+
+  /// Crea un resultado de fallo tipado sin datos de ticket.
+  factory ResultadoBajaSunat.fallo(String mensaje) {
+    return ResultadoBajaSunat(
+      ok: false,
+      estadoSunat: 'error',
+      error: mensaje,
+    );
+  }
+
+  /// Construye un [ResultadoBajaSunat] a partir del JSON devuelto por la Edge Function.
+  factory ResultadoBajaSunat.fromMap(Map<String, dynamic> m) {
+    final errRaw = m['error']?.toString().trim();
+    final err = (errRaw != null && errRaw.isNotEmpty) ? errRaw : null;
+    final estadoRaw =
+        (m['estado_sunat'] ?? m['estadoSunat'] ?? (err != null ? 'error' : 'pendiente'))
+            .toString()
+            .trim()
+            .toLowerCase();
+    final estado = estadoRaw.isEmpty ? 'pendiente' : estadoRaw;
+    final ok = m['ok'] is bool
+        ? m['ok'] as bool
+        : (err == null && estado != 'rechazado' && estado != 'error');
+    return ResultadoBajaSunat(
+      ok: ok,
+      identificadorRa:
+          (m['identificador_ra'] ?? m['identificadorRa'] ?? m['ra'])?.toString(),
+      ticket: (m['ticket'] ?? m['ticket_sunat'])?.toString(),
+      estadoSunat: estado,
+      descripcion:
+          (m['sunat_description'] ?? m['descripcion'] ?? m['description'] ?? m['mensaje'])
+              ?.toString(),
+      error: err,
     );
   }
 }
