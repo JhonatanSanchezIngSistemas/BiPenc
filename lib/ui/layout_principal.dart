@@ -34,13 +34,12 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     try {
       if (!_otaCheckedThisRun) {
         _otaCheckedThisRun = true;
-        final otaData = await ServicioActualizacion().checkForUpdate();
-        if (otaData != null && mounted) {
+        final info = await ServicioActualizacion().checkForUpdate();
+        if (info != null && mounted) {
           await showDialog<void>(
             context: context,
-            barrierDismissible:
-                !(otaData['es_critica'] ?? otaData['es_obligatoria'] ?? false),
-            builder: (_) => DialogoActualizacion(versionData: otaData),
+            barrierDismissible: !info.obligatoria,
+            builder: (_) => DialogoActualizacion(info: info),
           );
           return;
         }

@@ -1,188 +1,248 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:ota_update/ota_update.dart';
+
 import '../../servicios/servicio_actualizacion.dart';
 
+/// Diálogo modal de actualización OTA con progreso real, verificación SHA-256
+/// y bloqueo estricto cuando la versión es obligatoria.
 class DialogoActualizacion extends StatefulWidget {
-  final Map<String, dynamic> versionData;
+  final InfoActualizacion info;
+  final ServicioActualizacion? servicio;
 
-  const DialogoActualizacion({super.key, required this.versionData});
+  /// Crea el diálogo de actualización para [info].
+  const DialogoActualizacion({
+    super.key,
+    required this.info,
+    this.servicio,
+  });
 
   @override
   State<DialogoActualizacion> createState() => _DialogoActualizacionState();
 }
 
 class _DialogoActualizacionState extends State<DialogoActualizacion> {
-  final ServicioActualizacion _updateService = ServicioActualizacion();
-  double _progress = 0;
-  String _status = "Preparando descarga...";
-  bool _isDownloading = false;
+  late final ServicioActualizacion _updateService;
   late final ValidacionActualizacion _validation;
+
+  double _progress = 0;
+  String _status = '';
+  bool _isDownloading = false;
+  bool _hasError = false;
+  File? _verifiedApk;
 
   @override
   void initState() {
     super.initState();
-    _validation = _updateService.validateUpdate(widget.versionData);
+    _updateService = widget.servicio ?? ServicioActualizacion();
+    _validation = _updateService.validateUpdate(widget.info);
   }
 
-  Future<void> _startDownload() async {
-    if (!_updateService.otaEnabled) {
-      setState(() {
-        _status = "Actualizaciones OTA deshabilitadas";
-      });
-      return;
-    }
-    if (_updateService.strictVerification && !_validation.isValid) {
-      setState(() {
-        _status = _validation.errors.join(' | ');
-      });
-      return;
-    }
+  Future<void> _startDownloadAndInstall() async {
+    if (!_canStartUpdate()) return;
 
     setState(() {
       _isDownloading = true;
-      _status = "Preparando descarga...";
+      _hasError = false;
       _progress = 0;
+      _status = 'Descargando actualización...';
     });
 
     try {
-      if (_validation.uri != null &&
-          (!_updateService.strictVerification || _validation.sha256 != null)) {
-        _updateService
-            .downloadAndInstall(
-              _validation.uri.toString(),
-              sha256checksum:
-                  _updateService.strictVerification ? _validation.sha256 : null,
-            )
-            .listen(
-          (OtaEvent event) {
-            if (!mounted) return;
-            setState(() {
-              switch (event.status) {
-                case OtaStatus.DOWNLOADING:
-                  _status = "Descargando actualización...";
-                  _progress = double.tryParse(event.value ?? '0') ?? _progress;
-                  break;
-                case OtaStatus.INSTALLING:
-                  _status = "Iniciando instalador...";
-                  _progress = 100;
-                  break;
-                case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-                  _status = "Permiso denegado para instalar APKs";
-                  _isDownloading = false;
-                  break;
-                case OtaStatus.CHECKSUM_ERROR:
-                  _status = "Error de integridad (SHA-256 no coincide)";
-                  _isDownloading = false;
-                  break;
-                case OtaStatus.INTERNAL_ERROR:
-                case OtaStatus.DOWNLOAD_ERROR:
-                  _status =
-                      "Error al instalar (${event.value ?? event.status.name})";
-                  _isDownloading = false;
-                  break;
-                default:
-                  _status = "Instalación en progreso";
-              }
-            });
-          },
-          onError: (e) {
-            if (!mounted) return;
-            setState(() {
-              _status = "Error instalando APK: $e";
-              _isDownloading = false;
-            });
-          },
-        );
-      } else {
-        setState(() {
-          _isDownloading = false;
-          _status = 'Actualización bloqueada: requiere verificación SHA-256 y origen permitido.';
-        });
-      }
-    } catch (e) {
+      final apkFile = await _obtainVerifiedApk();
       if (!mounted) return;
       setState(() {
-        _status = "Error al iniciar: $e";
-        _isDownloading = false;
+        _progress = 1.0;
+        _status = 'Abriendo instalador de Android...';
       });
+      await _launchNativeInstaller(apkFile);
+    } on OtaIntegrityException catch (e) {
+      _verifiedApk = null;
+      _setErrorState(e.message);
+    } on OtaDownloadException catch (e) {
+      _setErrorState(e.message);
+    } on OtaInstallException catch (e) {
+      _setErrorState(e.message);
+    } catch (e) {
+      _setErrorState('Error inesperado durante la actualización: $e');
     }
+  }
+
+  bool _canStartUpdate() {
+    if (!_updateService.otaEnabled) {
+      _setErrorState('Actualizaciones OTA deshabilitadas.');
+      return false;
+    }
+    if (_updateService.strictVerification && !_validation.isValid) {
+      _setErrorState(_validation.errors.join(' | '));
+      return false;
+    }
+    if (_validation.uri == null) {
+      _setErrorState('URL de actualización no válida.');
+      return false;
+    }
+    return true;
+  }
+
+  Future<File> _obtainVerifiedApk() async {
+    final cached = _verifiedApk;
+    if (cached != null && await cached.exists()) {
+      if (_validation.sha256 != null) {
+        if (mounted) setState(() => _status = 'Verificando integridad SHA-256...');
+        await _updateService.verifyApkSha256(
+          file: cached,
+          expectedSha256: _validation.sha256!,
+        );
+      }
+      return cached;
+    }
+
+    final apk = await _updateService.downloadAndVerifyApk(
+      uri: _validation.uri!,
+      expectedSha256: _validation.sha256,
+      onProgress: (value) {
+        if (!mounted) return;
+        setState(() {
+          _progress = value;
+          _status = value >= 1.0
+              ? 'Verificando integridad SHA-256...'
+              : 'Descargando actualización...';
+        });
+      },
+    );
+    _verifiedApk = apk;
+    return apk;
+  }
+
+  Future<void> _launchNativeInstaller(File apkFile) async {
+    final resultado = await _updateService.installVerifiedApk(apkFile);
+    if (!mounted) return;
+    setState(() {
+      _isDownloading = false;
+      if (resultado == ResultadoInstalacionOta.permisoRequerido) {
+        _hasError = true;
+        _status =
+            'Habilita "Instalar apps desconocidas" para BiPenc y vuelve a tocar Instalar.';
+      } else {
+        _hasError = false;
+        _status = 'Instalador abierto. Confirma la actualización en Android.';
+      }
+    });
+  }
+
+  void _setErrorState(String message) {
+    if (!mounted) return;
+    setState(() {
+      _isDownloading = false;
+      _hasError = true;
+      _status = message;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final isObligatory =
-        widget.versionData['es_critica'] ?? widget.versionData['es_obligatoria'] ?? false;
-    final hasErrors = !_validation.isValid;
+    final isObligatory = widget.info.obligatoria;
+    final hasValidationErrors = !_validation.isValid;
+    final canInstall = !(hasValidationErrors && _updateService.strictVerification);
 
     return PopScope(
       canPop: !isObligatory && !_isDownloading,
       child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.system_update, color: Colors.blueAccent),
-            SizedBox(width: 10),
-            Expanded(child: Text("Nueva actualización")),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Versión: ${widget.versionData['version_code']}",
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            Text(widget.versionData['changelog'] ??
-                widget.versionData['cambios'] ??
-                "Mejoras de rendimiento y corrección de errores."),
-            if (hasErrors) ...[
-              const SizedBox(height: 10),
-              Text(
-                "Verificación OTA fallida: ${_validation.errors.join(' | ')}",
-                style: const TextStyle(color: Colors.redAccent, fontSize: 12),
-              ),
-            ] else if (_validation.warnings.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                "Advertencias: ${_validation.warnings.join(' | ')}",
-                style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
-              ),
-            ],
-            if (_isDownloading) ...[
-              const SizedBox(height: 20),
-              LinearProgressIndicator(
-                value: _progress / 100,
-                backgroundColor: Colors.grey[200],
-                valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
-              ),
-              const SizedBox(height: 10),
-              Center(child: Text("$_status (${_progress.toInt()}%)")),
-            ]
-          ],
-        ),
-        actions: _isDownloading
-            ? []
-            : [
-                if (!isObligatory)
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text("MÁS TARDE"),
-                  ),
-                ElevatedButton(
-                  onPressed: (hasErrors && _updateService.strictVerification)
-                      ? null
-                      : _startDownload,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blueAccent,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: const Text("Instalar"),
-                ),
-              ],
+        title: _buildTitle(isObligatory),
+        content: _buildContent(isObligatory, hasValidationErrors),
+        actions: _buildActions(isObligatory, canInstall),
       ),
     );
+  }
+
+  Widget _buildTitle(bool isObligatory) {
+    return Row(
+      children: [
+        Icon(
+          isObligatory ? Icons.security_update_warning : Icons.system_update,
+          color: isObligatory ? Colors.redAccent : Colors.blueAccent,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            isObligatory ? 'Actualización obligatoria' : 'Nueva actualización',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContent(bool isObligatory, bool hasValidationErrors) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Versión: ${widget.info.etiquetaVersion}',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        if (isObligatory) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'Debes completar esta actualización para continuar usando el POS.',
+            style: TextStyle(
+              color: Colors.redAccent,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Text(widget.info.changelog),
+        if (hasValidationErrors) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Verificación OTA fallida: ${_validation.errors.join(' | ')}',
+            style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+          ),
+        ],
+        if (_isDownloading) ...[
+          const SizedBox(height: 20),
+          LinearProgressIndicator(
+            value: _progress > 0 ? _progress : null,
+            backgroundColor: Colors.grey[200],
+            valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
+          ),
+          const SizedBox(height: 10),
+          Center(child: Text('$_status (${(_progress * 100).round()}%)')),
+        ] else if (_status.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            _status,
+            style: TextStyle(
+              color: _hasError ? Colors.redAccent : Colors.green,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _buildActions(bool isObligatory, bool canInstall) {
+    if (_isDownloading) return const [];
+    return [
+      if (!isObligatory)
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('MÁS TARDE'),
+        ),
+      ElevatedButton(
+        onPressed: canInstall ? _startDownloadAndInstall : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isObligatory ? Colors.redAccent : Colors.blueAccent,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        child: Text(_verifiedApk != null ? 'Abrir instalador' : 'Instalar'),
+      ),
+    ];
   }
 }

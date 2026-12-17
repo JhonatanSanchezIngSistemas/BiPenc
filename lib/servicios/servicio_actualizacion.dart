@@ -1,67 +1,382 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
-import 'package:ota_update/ota_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../utilidades/registro_app.dart';
 
-class ServicioActualizacion {
-  static final SupabaseClient _supabase = Supabase.instance.client;
+/// Excepción lanzada cuando la verificación criptográfica SHA-256 de un APK OTA falla.
+class OtaIntegrityException implements Exception {
+  final String message;
+  final String? expectedSha256;
+  final String? actualSha256;
 
-  bool get otaEnabled => _envBool('OTA_ENABLED', true);
-  bool get strictVerification => _envBool('OTA_STRICT', true);
-  bool get requireHash => _envBool('OTA_REQUIRE_HASH', true);
+  /// Crea una excepción de integridad OTA con detalle de hashes.
+  const OtaIntegrityException(
+    this.message, {
+    this.expectedSha256,
+    this.actualSha256,
+  });
 
-  /// Obtiene la versión actual de la aplicación desde pubspec.yaml (package_info)
-  Future<String> getCurrentVersion() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    return "${packageInfo.version}+${packageInfo.buildNumber}";
+  @override
+  String toString() => 'OtaIntegrityException: $message';
+}
+
+/// Excepción lanzada cuando falla la descarga HTTP del paquete OTA.
+class OtaDownloadException implements Exception {
+  final String message;
+  final int? statusCode;
+
+  /// Crea una excepción de descarga OTA.
+  const OtaDownloadException(this.message, {this.statusCode});
+
+  @override
+  String toString() => 'OtaDownloadException: $message';
+}
+
+/// Excepción lanzada cuando falla la invocación del instalador nativo Android.
+class OtaInstallException implements Exception {
+  final String message;
+
+  /// Crea una excepción de instalación OTA.
+  const OtaInstallException(this.message);
+
+  @override
+  String toString() => 'OtaInstallException: $message';
+}
+
+/// Resultado de invocar el instalador nativo de APK en Android.
+enum ResultadoInstalacionOta {
+  instaladorAbierto,
+  permisoRequerido,
+}
+
+/// Información inmutable de una versión publicada en `app_versions`.
+class InfoActualizacion {
+  final String versionCode;
+  final String? versionName;
+  final String urlApk;
+  final String? sha256;
+  final String changelog;
+  final bool obligatoria;
+
+  /// Crea una instancia de metadatos de actualización OTA.
+  const InfoActualizacion({
+    required this.versionCode,
+    required this.urlApk,
+    required this.changelog,
+    required this.obligatoria,
+    this.versionName,
+    this.sha256,
+  });
+
+  /// Construye [InfoActualizacion] desde una fila JSON de `app_versions`.
+  factory InfoActualizacion.fromJson(Map<String, dynamic> json) {
+    final rawSha = (json['sha256'] ?? json['sha256_apk'] ?? '').toString().trim();
+    final rawLog =
+        (json['changelog'] ?? json['notas_cambio'] ?? json['cambios'] ?? '')
+            .toString()
+            .trim();
+    final rawObligatoria =
+        json['obligatoria'] ?? json['es_obligatoria'] ?? json['es_critica'];
+
+    return InfoActualizacion(
+      versionCode: (json['version_code'] ?? '').toString().trim(),
+      versionName: json['version_name']?.toString().trim(),
+      urlApk: (json['url_apk'] ?? '').toString().trim(),
+      sha256: rawSha.isEmpty ? null : rawSha,
+      changelog: rawLog.isEmpty
+          ? 'Mejoras de rendimiento y corrección de errores.'
+          : rawLog,
+      obligatoria: _parseBool(rawObligatoria),
+    );
   }
 
-  /// Consulta en Supabase si hay una versión más reciente
-  Future<Map<String, dynamic>?> checkForUpdate() async {
+  /// Etiqueta legible de versión para mostrar en UI.
+  String get etiquetaVersion {
+    if (versionName != null && versionName!.isNotEmpty) {
+      return '$versionName ($versionCode)';
+    }
+    return versionCode;
+  }
+
+  static bool _parseBool(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final text = value?.toString().toLowerCase().trim() ?? '';
+    return text == 'true' || text == '1' || text == 'yes';
+  }
+}
+
+/// Resultado de la validación previa de una actualización OTA.
+class ValidacionActualizacion {
+  final List<String> errors;
+  final List<String> warnings;
+  final Uri? uri;
+  final String? sha256;
+
+  /// Indica si la actualización cumple las reglas mínimas de seguridad.
+  bool get isValid => errors.isEmpty;
+
+  /// Crea un resultado de validación OTA.
+  const ValidacionActualizacion({
+    required this.errors,
+    required this.warnings,
+    required this.uri,
+    required this.sha256,
+  });
+}
+
+/// Servicio encargado de consultar, descargar, verificar por SHA-256 e instalar APKs OTA.
+class ServicioActualizacion {
+  static const MethodChannel _installerChannel =
+      MethodChannel('com.jhonatan.bipenc/ota_installer');
+  static const String _apkFileName = 'bipenc_update.apk';
+  static final RegExp _sha256Regex = RegExp(r'^[a-f0-9]{64}$');
+
+  final SupabaseClient? _supabaseOverride;
+  final bool? _otaEnabledOverride;
+  final bool? _strictVerificationOverride;
+  final bool? _requireHashOverride;
+
+  /// Crea una instancia de [ServicioActualizacion] con inyección opcional para pruebas.
+  ServicioActualizacion({
+    SupabaseClient? supabaseClient,
+    bool? otaEnabled,
+    bool? strictVerification,
+    bool? requireHash,
+  })  : _supabaseOverride = supabaseClient,
+        _otaEnabledOverride = otaEnabled,
+        _strictVerificationOverride = strictVerification,
+        _requireHashOverride = requireHash;
+
+  SupabaseClient get _supabase => _supabaseOverride ?? Supabase.instance.client;
+
+  /// Indica si las actualizaciones OTA están habilitadas.
+  bool get otaEnabled => _otaEnabledOverride ?? _envBool('OTA_ENABLED', true);
+
+  /// Indica si la verificación estricta de URL y hash está activa.
+  bool get strictVerification =>
+      _strictVerificationOverride ?? _envBool('OTA_STRICT', true);
+
+  /// Indica si el hash SHA-256 es obligatorio para permitir la instalación.
+  bool get requireHash =>
+      _requireHashOverride ?? _envBool('OTA_REQUIRE_HASH', true);
+
+  /// Obtiene la versión actual de la aplicación desde `package_info_plus`.
+  Future<String> getCurrentVersion() async {
+    final packageInfo = await PackageInfo.fromPlatform();
+    return '${packageInfo.version}+${packageInfo.buildNumber}';
+  }
+
+  /// Consulta en Supabase si existe una versión más reciente disponible.
+  Future<InfoActualizacion?> checkForUpdate({String? currentVersionOverride}) async {
     try {
       if (!otaEnabled) return null;
-      final currentVersion = await getCurrentVersion();
-      
-      final response = await _supabase
+      final currentVersion = currentVersionOverride ?? await getCurrentVersion();
+      final response = await _fetchLatestVersionRow();
+      if (response == null) return null;
+
+      final info = InfoActualizacion.fromJson(response);
+      if (info.versionCode.isEmpty) return null;
+
+      return isVersionNewer(currentVersion, info.versionCode) ? info : null;
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error verificando actualizaciones OTA',
+        tag: 'OTA',
+        error: e,
+        stackTrace: st,
+      );
+      return null;
+    }
+  }
+
+  /// Valida esquema HTTPS, host permitido y formato del SHA-256 de [info].
+  ValidacionActualizacion validateUpdate(InfoActualizacion info) {
+    final errors = <String>[];
+    final warnings = <String>[];
+    final uri = _validateUrl(info.urlApk, errors);
+    final sha = _validateShaField(info.sha256, errors);
+
+    return ValidacionActualizacion(
+      errors: errors,
+      warnings: warnings,
+      uri: uri,
+      sha256: sha,
+    );
+  }
+
+  /// Compara si [remote] representa una versión superior a [current].
+  ///
+  /// Soporta formato `X.Y.Z+B` y también códigos numéricos puros (`version_code`).
+  bool isVersionNewer(String current, String remote) {
+    final curr = current.trim();
+    final rem = remote.trim();
+    if (rem.isEmpty || curr == rem) return false;
+
+    final currInt = int.tryParse(curr);
+    final remInt = int.tryParse(rem);
+    if (currInt != null && remInt != null) {
+      return remInt > currInt;
+    }
+    if (remInt != null && curr.contains('+')) {
+      final currBuild = int.tryParse(curr.split('+').last);
+      if (currBuild != null) return remInt > currBuild;
+    }
+    return _compareSemverAndBuild(curr, rem);
+  }
+
+  /// Descarga el APK a un archivo temporal y verifica su SHA-256 antes de devolverlo.
+  Future<File> downloadAndVerifyApk({
+    required Uri uri,
+    String? expectedSha256,
+    void Function(double progress)? onProgress,
+    Directory? targetDirectory,
+    http.Client? httpClient,
+  }) async {
+    final normalizedExpected = (expectedSha256 ?? '').trim();
+    if (requireHash && normalizedExpected.isEmpty) {
+      RegistroApp.error('Actualización OTA rechazada: falta SHA-256', tag: 'OTA');
+      throw const OtaIntegrityException('Falta SHA-256 esperado para verificar el APK.');
+    }
+
+    final file = await _prepareTempApkFile(targetDirectory);
+    final client = httpClient ?? http.Client();
+    try {
+      final actualSha = await _streamDownloadAndHash(
+        client: client,
+        uri: uri,
+        file: file,
+        onProgress: onProgress,
+      );
+      if (normalizedExpected.isNotEmpty) {
+        await _assertDigestMatchesOrDelete(
+          file: file,
+          actualSha256: actualSha,
+          expectedSha256: normalizedExpected,
+        );
+      }
+      return file;
+    } catch (e) {
+      if (e is! OtaIntegrityException) {
+        await _deleteFileSilently(file);
+      }
+      rethrow;
+    } finally {
+      if (httpClient == null) client.close();
+    }
+  }
+
+  /// Calcula el SHA-256 de [file] por streaming y lo verifica contra [expectedSha256].
+  ///
+  /// Si el hash no coincide o es inválido, elimina [file], registra el error con
+  /// [RegistroApp.error] y lanza [OtaIntegrityException].
+  Future<void> verifyApkSha256({
+    required File file,
+    required String expectedSha256,
+  }) async {
+    final normalizedExpected = expectedSha256.trim().toLowerCase();
+    if (!isValidSha256(normalizedExpected)) {
+      await _deleteFileSilently(file);
+      RegistroApp.error('Formato SHA-256 inválido en metadatos OTA', tag: 'OTA');
+      throw OtaIntegrityException(
+        'SHA-256 esperado con formato inválido.',
+        expectedSha256: normalizedExpected,
+      );
+    }
+
+    final actualSha = await computeFileSha256(file);
+    await _assertDigestMatchesOrDelete(
+      file: file,
+      actualSha256: actualSha,
+      expectedSha256: normalizedExpected,
+    );
+  }
+
+  /// Calcula el digest SHA-256 hexadecimal en minúsculas de [file] mediante streaming.
+  Future<String> computeFileSha256(File file) async {
+    final sink = _ColectorHash();
+    final input = sha256.startChunkedConversion(sink);
+    await for (final chunk in file.openRead()) {
+      input.add(chunk);
+    }
+    input.close();
+    final value = sink.value?.toString().toLowerCase() ?? '';
+    if (value.isEmpty) {
+      throw const OtaIntegrityException('No se pudo calcular el SHA-256 del APK.');
+    }
+    return value;
+  }
+
+  /// Compara dos hashes hexadecimales normalizados en tiempo constante.
+  bool constantTimeHexEquals(String a, String b) {
+    final left = a.trim().toLowerCase();
+    final right = b.trim().toLowerCase();
+    if (left.isEmpty || left.length != right.length) return false;
+
+    var diff = 0;
+    for (var i = 0; i < left.length; i++) {
+      diff |= left.codeUnitAt(i) ^ right.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  /// Valida si [value] tiene formato SHA-256 hexadecimal de 64 caracteres.
+  bool isValidSha256(String value) => _sha256Regex.hasMatch(value.trim().toLowerCase());
+
+  /// Dispara el instalador nativo de Android para un APK previamente verificado.
+  Future<ResultadoInstalacionOta> installVerifiedApk(File file) async {
+    if (!await file.exists()) {
+      throw const OtaInstallException('El archivo APK verificado no existe.');
+    }
+    try {
+      final result = await _installerChannel.invokeMethod<String>(
+        'installApk',
+        {'filePath': file.path},
+      );
+      if (result == 'PERMISSION_REQUIRED') {
+        return ResultadoInstalacionOta.permisoRequerido;
+      }
+      return ResultadoInstalacionOta.instaladorAbierto;
+    } on PlatformException catch (e, st) {
+      RegistroApp.error('Error en instalador nativo APK', tag: 'OTA', error: e, stackTrace: st);
+      throw OtaInstallException(e.message ?? 'Error al abrir el instalador de Android.');
+    }
+  }
+
+  Future<Map<String, dynamic>?> _fetchLatestVersionRow() async {
+    try {
+      return await _supabase
+          .from('app_versions')
+          .select('id, version_code, version_name, url_apk, sha256, changelog, obligatoria, created_at')
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+    } on PostgrestException {
+      return _supabase
           .from('app_versions')
           .select('id, version_code, version_name, url_apk, sha256, changelog, es_critica, created_at')
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
-
-      if (response == null) return null;
-
-      final latestVersion = response['version_code'] as String;
-      
-      if (_isVersionNewer(currentVersion, latestVersion)) {
-        return response;
-      }
-    } catch (e) {
-      RegistroApp.error('Error verificando actualizaciones', tag: 'OTA', error: e);
     }
-    return null;
   }
 
-  ValidacionActualizacion validateUpdate(Map<String, dynamic> data) {
-    final errors = <String>[];
-    final warnings = <String>[];
-
-    final rawUrl = (data['url_apk'] ?? '').toString().trim();
+  Uri? _validateUrl(String rawUrl, List<String> errors) {
     if (rawUrl.isEmpty) {
       errors.add('URL de actualización vacía');
-      return ValidacionActualizacion(errors: errors, warnings: warnings, uri: null, sha256: null);
+      return null;
     }
-
-    Uri? uri;
     try {
-      uri = Uri.parse(rawUrl);
+      final uri = Uri.parse(rawUrl);
       if (!uri.hasScheme || uri.scheme != 'https') {
         errors.add('La URL de actualización debe usar HTTPS');
       }
@@ -69,156 +384,141 @@ class ServicioActualizacion {
       if (allowedHosts.isNotEmpty && !allowedHosts.contains(uri.host)) {
         errors.add('Host no permitido para actualización');
       }
+      return uri;
     } on FormatException catch (e) {
       errors.add('URL de actualización inválida: ${e.message}');
-    } catch (e) {
-      errors.add('Error validando URL de actualización: $e');
+      return null;
     }
-
-    final sha = (data['sha256_apk'] ?? data['sha256'] ?? '').toString().trim();
-    if (requireHash && sha.isEmpty) {
-      errors.add('Falta SHA256 del APK');
-    } else if (sha.isNotEmpty && !_isValidSha256(sha)) {
-      warnings.add('SHA256 con formato inválido');
-    }
-
-    return ValidacionActualizacion(
-      errors: errors,
-      warnings: warnings,
-      uri: uri,
-      sha256: sha.isEmpty ? null : sha,
-    );
   }
 
-  /// Compara si la versión remota es mayor que la local
-  bool _isVersionNewer(String current, String remote) {
-    // Implementación simple comparando strings, pero idealmente se parsean los números
-    // Formato esperado: X.Y.Z+B
+  String? _validateShaField(String? rawSha, List<String> errors) {
+    final sha = (rawSha ?? '').trim();
+    if (requireHash && sha.isEmpty) {
+      errors.add('Falta SHA-256 del APK');
+      return null;
+    }
+    if (sha.isNotEmpty && !isValidSha256(sha)) {
+      errors.add('SHA-256 con formato inválido');
+      return null;
+    }
+    return sha.isEmpty ? null : sha.toLowerCase();
+  }
+
+  bool _compareSemverAndBuild(String current, String remote) {
     try {
       final currentParts = current.split('+');
       final remoteParts = remote.split('+');
-      
       final currentVer = currentParts[0].split('.').map(int.parse).toList();
       final remoteVer = remoteParts[0].split('.').map(int.parse).toList();
-      
-      // Comparar versión semántica
+
       for (var i = 0; i < 3; i++) {
         final c = i < currentVer.length ? currentVer[i] : 0;
         final r = i < remoteVer.length ? remoteVer[i] : 0;
         if (r > c) return true;
         if (c > r) return false;
       }
-      
-      // Comparar build number si la versión es igual
       if (currentParts.length > 1 && remoteParts.length > 1) {
         return int.parse(remoteParts[1]) > int.parse(currentParts[1]);
       }
-    } catch (e) {
-      // Fallback a comparación de string si falla el parseo
-      return current != remote;
-    }
-    return false;
-  }
-
-  /// Inicia el flujo nativo de descarga, verificación SHA-256 e instalación OTA.
-  Stream<OtaEvent> downloadAndInstall(
-    String url, {
-    String? sha256checksum,
-  }) {
-    try {
-      return OtaUpdate().execute(
-        url,
-        destinationFilename: 'bipenc_update.apk',
-        sha256checksum: (sha256checksum ?? '').trim().isNotEmpty
-            ? sha256checksum!.trim()
-            : null,
-      );
-    } catch (e) {
-      throw Exception("Error iniciando descarga: $e");
+      return false;
+    } catch (_) {
+      return false;
     }
   }
 
-  Future<File> downloadAndVerifyApk({
+  Future<File> _prepareTempApkFile(Directory? targetDirectory) async {
+    final dir = targetDirectory ?? await getTemporaryDirectory();
+    final file = File(p.join(dir.path, _apkFileName));
+    if (await file.exists()) {
+      await _deleteFileSilently(file);
+    }
+    return file;
+  }
+
+  Future<String> _streamDownloadAndHash({
+    required http.Client client,
     required Uri uri,
-    required String expectedSha256,
+    required File file,
     void Function(double progress)? onProgress,
   }) async {
-    final dir = await getTemporaryDirectory();
-    final file = File(p.join(dir.path, 'bipenc_update.apk'));
-    if (await file.exists()) {
-      try {
-        await file.delete();
-      } catch (e) {
-        RegistroApp.warn('No se pudo eliminar APK temporal previo', tag: 'OTA', error: e);
-      }
+    final response = await client.send(http.Request('GET', uri));
+    if (response.statusCode != 200) {
+      throw OtaDownloadException(
+        'Descarga fallida: HTTP ${response.statusCode}',
+        statusCode: response.statusCode,
+      );
     }
+    final total = response.contentLength ?? -1;
+    final digestSink = _ColectorHash();
+    final digestInput = sha256.startChunkedConversion(digestSink);
+    final fileSink = file.openWrite();
+    var received = 0;
 
-    final client = http.Client();
     try {
-      final request = http.Request('GET', uri);
-      final response = await client.send(request);
-      if (response.statusCode != 200) {
-        throw Exception('Descarga fallida: HTTP ${response.statusCode}');
-      }
-      final total = response.contentLength ?? -1;
-
-      final digestSink = _ColectorHash();
-      final digest = sha256.startChunkedConversion(digestSink);
-
-      final sink = file.openWrite();
-      int received = 0;
-
-      await response.stream.listen(
-        (chunk) {
-          sink.add(chunk);
-          digest.add(chunk);
-          received += chunk.length;
-          if (total > 0 && onProgress != null) {
-            onProgress(received / total);
-          }
-        },
-        onError: (e) {
-          throw Exception('Error descargando APK: $e');
-        },
-        cancelOnError: true,
-      ).asFuture();
-
-      await sink.close();
-      digest.close();
-
-      final actual = digestSink.value?.toString();
-      if (actual == null || actual.isEmpty) {
-        throw Exception('SHA256 no disponible');
-      }
-      if (actual.toLowerCase() != expectedSha256.toLowerCase()) {
-        try {
-          await file.delete();
-        } catch (e) {
-          RegistroApp.warn('No se pudo eliminar archivo corrupto tras fallo de hash', tag: 'OTA', error: e);
+      await for (final chunk in response.stream) {
+        fileSink.add(chunk);
+        digestInput.add(chunk);
+        received += chunk.length;
+        if (total > 0 && onProgress != null) {
+          onProgress((received / total).clamp(0.0, 1.0));
         }
-        throw Exception('SHA256 no coincide');
       }
-      return file;
+    } catch (e, st) {
+      RegistroApp.error('Error descargando APK OTA', tag: 'OTA', error: e, stackTrace: st);
+      throw OtaDownloadException('Error descargando APK: $e');
     } finally {
-      client.close();
+      await fileSink.close();
+      digestInput.close();
     }
+
+    return digestSink.value?.toString().toLowerCase() ?? '';
   }
 
-  Stream<OtaEvent> installLocalApk(File file) {
+  Future<void> _assertDigestMatchesOrDelete({
+    required File file,
+    required String actualSha256,
+    required String expectedSha256,
+  }) async {
+    final normalizedExpected = expectedSha256.trim().toLowerCase();
+    final matches = isValidSha256(normalizedExpected) &&
+        constantTimeHexEquals(actualSha256, normalizedExpected);
+    if (matches) return;
+
+    await _deleteFileSilently(file);
+    RegistroApp.error(
+      'SHA-256 del APK descargado no coincide. Archivo temporal eliminado.',
+      tag: 'OTA',
+      error: 'esperado=$normalizedExpected, obtenido=$actualSha256',
+    );
+    throw OtaIntegrityException(
+      'El archivo APK está corrupto o alterado (SHA-256 no coincide).',
+      expectedSha256: normalizedExpected,
+      actualSha256: actualSha256,
+    );
+  }
+
+  Future<void> _deleteFileSilently(File file) async {
     try {
-      return OtaUpdate().execute(
-        file.path,
-        destinationFilename: p.basename(file.path),
-      );
+      if (await file.exists()) {
+        await file.delete();
+      }
     } catch (e) {
-      throw Exception("Error iniciando instalación local: $e");
+      RegistroApp.warn(
+        'No se pudo eliminar APK temporal',
+        tag: 'OTA',
+        error: e,
+      );
     }
   }
 
   String _envString(String key) {
     final fromDefine = String.fromEnvironment(key);
     if (fromDefine.isNotEmpty) return fromDefine;
-    return dotenv.env[key] ?? '';
+    try {
+      return dotenv.env[key] ?? '';
+    } catch (_) {
+      return '';
+    }
   }
 
   bool _envBool(String key, bool fallback) {
@@ -236,28 +536,6 @@ class ServicioActualizacion {
         .where((e) => e.isNotEmpty)
         .toList(growable: false);
   }
-
-  bool _isValidSha256(String value) {
-    final normalized = value.toLowerCase().trim();
-    final reg = RegExp(r'^[a-f0-9]{64}$');
-    return reg.hasMatch(normalized);
-  }
-}
-
-class ValidacionActualizacion {
-  final List<String> errors;
-  final List<String> warnings;
-  final Uri? uri;
-  final String? sha256;
-
-  bool get isValid => errors.isEmpty;
-
-  const ValidacionActualizacion({
-    required this.errors,
-    required this.warnings,
-    required this.uri,
-    required this.sha256,
-  });
 }
 
 class _ColectorHash implements Sink<Digest> {

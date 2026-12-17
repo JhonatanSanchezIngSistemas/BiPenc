@@ -78,6 +78,15 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
+        <!-- Receiver para relanzamiento y notificación tras actualización OTA -->
+        <receiver
+            android:name=".AppUpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Listener nativo de notificaciones (Yape y Yape Audio) -->
         <service
             android:name=".YapeNotificationService"
