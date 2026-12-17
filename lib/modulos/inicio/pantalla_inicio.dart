@@ -1,10 +1,18 @@
+import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-
 import 'package:bipenc/ui/diseno/tokens.dart';
-import '../../servicios/servicio_db_local.dart';
 import '../../servicios/cola_impresion.dart';
+import '../../servicios/servicio_db_local.dart';
+import '../../servicios/servicio_impresion.dart';
+import '../../servicios/servicio_sesion.dart';
+import '../../servicios/servicio_yape.dart';
+import 'componentes/grid_acciones_inicio.dart';
+import 'componentes/selector_fecha_inicio.dart';
+import 'componentes/tarjeta_ventas_dia.dart';
 
+/// Pantalla de inicio operativa de BiPenc con métricas diarias, selector de
+/// fecha, accesos rápidos y estado de conexiones.
 class PantallaInicio extends StatefulWidget {
   const PantallaInicio({super.key});
 
@@ -13,254 +21,168 @@ class PantallaInicio extends StatefulWidget {
 }
 
 class _PantallaInicioState extends State<PantallaInicio> {
-  late Future<_EstadisticasInicio> _statsFuture;
+  int _dayOffset = 0;
+  bool _isLoading = true;
+  _EstadisticasInicio _stats = const _EstadisticasInicio();
+  StreamSubscription<bool>? _btSub;
+  StreamSubscription<List<ConnectivityResult>>? _connSub;
 
   @override
   void initState() {
     super.initState();
-    _statsFuture = _loadStats();
+    _btSub = ServicioImpresion().connectionStream.listen((connected) {
+      if (mounted) {
+        setState(() {
+          _stats = _stats.copyWith(printerConnected: connected);
+        });
+      }
+    });
+    _connSub = Connectivity().onConnectivityChanged.listen((results) {
+      if (mounted) {
+        setState(() {
+          _stats = _stats.copyWith(
+            isOnline: !results.contains(ConnectivityResult.none),
+          );
+        });
+      }
+    });
+    _cargarDatos();
   }
 
-  Future<_EstadisticasInicio> _loadStats() async {
-    final ventas = await ServicioDbLocal.getUltimasVentas(limit: 40);
-    final pendientesSync = await ServicioDbLocal.obtenerVentasPendientes();
-    final printStats = await ColaImpresion.obtenerEstadisticas();
-    final totalDia = ventas.fold<double>(
-      0,
-      (s, v) => s + ((v['total'] ?? 0) as num).toDouble(),
+  @override
+  void dispose() {
+    _btSub?.cancel();
+    _connSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _cargarDatos() async {
+    if (mounted) setState(() => _isLoading = true);
+
+    try {
+      final results = await Future.wait([
+        ServicioDbLocal.getUltimasVentas(limit: 300),
+        ServicioDbLocal.obtenerVentasPendientes(),
+        ColaImpresion.obtenerEstadisticas(),
+        Connectivity().checkConnectivity(),
+        ServicioYape().estaAutorizado(),
+      ]);
+
+      final ventas = results[0] as List<Map<String, dynamic>>;
+      final pendientesSync = results[1] as List<Map<String, dynamic>>;
+      final printStats = results[2] as Map<String, dynamic>;
+      final conn = results[3] as List<ConnectivityResult>;
+      final yapeOk = results[4] as bool;
+
+      final fechaBase = _fechaSoloDia(
+        DateTime.now().add(Duration(days: _dayOffset)),
+      );
+      final resumen = _calcularResumenPorFecha(ventas, fechaBase);
+
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _stats = _EstadisticasInicio(
+          ventasDia: resumen.cantidad,
+          totalDia: resumen.total,
+          barras7Dias: resumen.barras7Dias,
+          pendientesSync: pendientesSync.length,
+          pendientesPrint: (printStats['pendientes'] ?? 0) as int,
+          isOnline: !conn.contains(ConnectivityResult.none),
+          printerConnected: ServicioImpresion().estaConectado,
+          yapeActivo: yapeOk,
+        );
+      });
+    } catch (e) {
+      debugPrint('Error cargando inicio: $e');
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  DateTime _fechaSoloDia(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  _ResumenFecha _calcularResumenPorFecha(
+    List<Map<String, dynamic>> ventas,
+    DateTime fechaObjetivo,
+  ) {
+    final dias = List<DateTime>.generate(
+      7,
+      (i) => fechaObjetivo.subtract(Duration(days: 6 - i)),
     );
-    return _EstadisticasInicio(
-      ventasHoy: ventas.length,
-      totalHoy: totalDia,
-      pendientesSync: pendientesSync.length,
-      pendientesPrint: (printStats['pendientes'] ?? 0) as int,
+    final totales = List<double>.filled(7, 0);
+    int cantidadObjetivo = 0;
+
+    for (final v in ventas) {
+      final rawFecha = v['creado_at']?.toString();
+      if (rawFecha == null || rawFecha.isEmpty) continue;
+      final parsed = DateTime.tryParse(rawFecha)?.toLocal();
+      if (parsed == null) continue;
+      final diaVenta = _fechaSoloDia(parsed);
+      final monto = ((v['total'] ?? 0) as num).toDouble();
+
+      for (int i = 0; i < 7; i++) {
+        if (diaVenta == dias[i]) {
+          totales[i] += monto;
+          if (i == 6) cantidadObjetivo++;
+          break;
+        }
+      }
+    }
+
+    return _ResumenFecha(
+      total: totales[6],
+      cantidad: cantidadObjetivo,
+      barras7Dias: totales,
     );
+  }
+
+  void _cambiarFecha(int nuevoOffset) {
+    if (nuevoOffset > 0 || nuevoOffset == _dayOffset) return;
+    setState(() => _dayOffset = nuevoOffset);
+    _cargarDatos();
   }
 
   @override
   Widget build(BuildContext context) {
+    final sesion = ServicioSesion();
+    final alias = (sesion.perfil?.alias ?? '').trim().isNotEmpty
+        ? sesion.perfil!.alias
+        : 'Usuario';
+    final rol = sesion.rol.isNotEmpty ? sesion.rol : RolesApp.ventas;
+    final esAdmin = rol == RolesApp.admin;
+
     return Scaffold(
       backgroundColor: TokensColor.fondo,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: TokensColor.fondo,
-        ),
-        child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: () async {
-              setState(() {
-                _statsFuture = _loadStats();
-              });
-              await _statsFuture;
-            },
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-              children: [
-                const SizedBox(height: 8),
-                FutureBuilder<_EstadisticasInicio>(
-                  future: _statsFuture,
-                  builder: (context, snap) {
-                    final s = snap.data ??
-                        const _EstadisticasInicio(
-                          ventasHoy: 0,
-                          totalHoy: 0,
-                          pendientesSync: 0,
-                          pendientesPrint: 0,
-                        );
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: _TarjetaMetrica(
-                            title: 'Pendiente sync',
-                            value: '${s.pendientesSync}',
-                            color: s.pendientesSync > 0
-                                ? TokensColor.advertencia
-                                : TokensColor.primario,
-                            icon: Icons.sync_outlined,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _TarjetaMetrica(
-                            title: 'Cola impresión',
-                            value: '${s.pendientesPrint}',
-                            color: s.pendientesPrint > 0
-                                ? TokensColor.advertencia
-                                : TokensColor.exito,
-                            icon: Icons.print_outlined,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 10),
-                const _TituloSeccion('Acciones Rápidas'),
-                const SizedBox(height: 12),
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.4,
-                  children: [
-                    _FichaAccionGrid(
-                      title: 'Venta POS',
-                      icon: Icons.point_of_sale,
-                      color: TokensColor.primario,
-                      onTap: () => context.go('/pos'),
-                    ),
-                    _FichaAccionGrid(
-                      title: 'Pedidos',
-                      icon: Icons.list_alt,
-                      color: TokensColor.advertencia,
-                      onTap: () => context.go('/pedidos'),
-                    ),
-                    _FichaAccionGrid(
-                      title: 'Inventario',
-                      icon: Icons.inventory_2_outlined,
-                      color: TokensColor.info,
-                      onTap: () => context.go('/inventario'),
-                    ),
-                    _FichaAccionGrid(
-                      title: 'Reportes',
-                      icon: Icons.analytics_outlined,
-                      color: TokensColor.exito,
-                      onTap: () => context.go('/boletas'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TituloSeccion extends StatelessWidget {
-  final String text;
-  const _TituloSeccion(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: TokensColor.textoSecundario,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.3,
-      ),
-    );
-  }
-}
-
-class _TarjetaMetrica extends StatelessWidget {
-  final String title;
-  final String value;
-  final Color color;
-  final IconData icon;
-
-  const _TarjetaMetrica({
-    required this.title,
-    required this.value,
-    required this.color,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: TokensColor.superficie,
-        border: Border.all(color: TokensColor.borde),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 18),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(color: TokensColor.textoMuted, fontSize: 11)),
-                const SizedBox(height: 2),
-                Text(value, style: const TextStyle(color: TokensColor.textoPrimario, fontWeight: FontWeight.w700)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FichaAccionGrid extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _FichaAccionGrid({
-    required this.title,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: TokensColor.superficie,
-          border: Border.all(color: TokensColor.borde),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              TokensColor.superficie,
-              color.withValues(alpha: 0.06),
-            ],
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      body: RefreshIndicator(
+        onRefresh: _cargarDatos,
+        color: TokensColor.primario,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: color, size: 28),
+            _EncabezadoSaludo(alias: alias, rol: rol, esAdmin: esAdmin),
+            const SizedBox(height: 14),
+            SelectorFechaInicio(
+              dayOffset: _dayOffset,
+              onSelectOffset: _cambiarFecha,
             ),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TokensColor.textoPrimario,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+            const SizedBox(height: 14),
+            TarjetaVentasDia(
+              totalDia: _stats.totalDia,
+              cantidadVentas: _stats.ventasDia,
+              barras7Dias: _stats.barras7Dias,
+              cargando: _isLoading,
+              onRefresh: _cargarDatos,
             ),
+            const SizedBox(height: 18),
+            const GridAccionesInicio(),
+            const SizedBox(height: 14),
+            TarjetaConexionesInicio(
+              isOnline: _stats.isOnline,
+              pendientesSync: _stats.pendientesSync,
+              printerConnected: _stats.printerConnected,
+              yapeActivo: _stats.yapeActivo,
+            ),
+            const SizedBox(height: 16),
           ],
         ),
       ),
@@ -268,16 +190,104 @@ class _FichaAccionGrid extends StatelessWidget {
   }
 }
 
+class _EncabezadoSaludo extends StatelessWidget {
+  final String alias;
+  final String rol;
+  final bool esAdmin;
+
+  const _EncabezadoSaludo({
+    required this.alias,
+    required this.rol,
+    required this.esAdmin,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Hola, $alias',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: TokensColor.textoPrimario,
+              letterSpacing: -0.3,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: esAdmin
+                ? TokensColor.primarioContenedor
+                : TokensColor.doradoContenedor,
+            borderRadius: TokensRadio.pildora,
+          ),
+          child: Text(
+            rol,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: esAdmin ? TokensColor.primario : TokensColor.doradoTexto,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ResumenFecha {
+  final double total;
+  final int cantidad;
+  final List<double> barras7Dias;
+
+  const _ResumenFecha({
+    required this.total,
+    required this.cantidad,
+    required this.barras7Dias,
+  });
+}
+
 class _EstadisticasInicio {
-  final int ventasHoy;
-  final double totalHoy;
+  final int ventasDia;
+  final double totalDia;
+  final List<double> barras7Dias;
   final int pendientesSync;
   final int pendientesPrint;
+  final bool isOnline;
+  final bool printerConnected;
+  final bool yapeActivo;
 
   const _EstadisticasInicio({
-    required this.ventasHoy,
-    required this.totalHoy,
-    required this.pendientesSync,
-    required this.pendientesPrint,
+    this.ventasDia = 0,
+    this.totalDia = 0,
+    this.barras7Dias = const [0, 0, 0, 0, 0, 0, 0],
+    this.pendientesSync = 0,
+    this.pendientesPrint = 0,
+    this.isOnline = true,
+    this.printerConnected = false,
+    this.yapeActivo = false,
   });
+
+  _EstadisticasInicio copyWith({
+    bool? isOnline,
+    bool? printerConnected,
+  }) {
+    return _EstadisticasInicio(
+      ventasDia: ventasDia,
+      totalDia: totalDia,
+      barras7Dias: barras7Dias,
+      pendientesSync: pendientesSync,
+      pendientesPrint: pendientesPrint,
+      isOnline: isOnline ?? this.isOnline,
+      printerConnected: printerConnected ?? this.printerConnected,
+      yapeActivo: yapeActivo,
+    );
+  }
 }
