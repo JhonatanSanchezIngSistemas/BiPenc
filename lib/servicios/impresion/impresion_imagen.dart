@@ -68,36 +68,45 @@ mixin _ImpresionImagen on _ConexionImpresion {
     }
   }
 
-  /// Empaqueta una imagen monocroma en comando ESC/POS `GS v 0` (`1D 76 30 00`).
+  /// Empaqueta una imagen monocroma en comandos ESC/POS `GS v 0` (`1D 76 30 00`)
+  /// divididos en franjas horizontales de [bandHeight] filas para evitar
+  /// desbordamiento del buffer Bluetooth SPP en impresoras térmicas 80mm (`POS E802B`).
   /// Garantiza bit 0 para blanco (>= 128) y bit 1 para negro (< 128).
-  static List<int> empaquetarGsV0(img.Image mono) {
+  static List<int> empaquetarGsV0(img.Image mono, {int bandHeight = 24}) {
     final widthBytes = (mono.width + 7) ~/ 8;
     final height = mono.height;
-    final out = <int>[
-      0x1D,
-      0x76,
-      0x30,
-      0x00,
-      widthBytes & 0xFF,
-      (widthBytes >> 8) & 0xFF,
-      height & 0xFF,
-      (height >> 8) & 0xFF,
-    ];
+    final safeBand = bandHeight.clamp(8, 64);
+    final out = <int>[];
 
-    for (int y = 0; y < height; y++) {
-      for (int bx = 0; bx < widthBytes; bx++) {
-        int byteVal = 0;
-        for (int bit = 0; bit < 8; bit++) {
-          final x = bx * 8 + bit;
-          if (x < mono.width) {
-            final p = mono.getPixel(x, y);
-            final lum = img.getLuminanceRgb(p.r, p.g, p.b);
-            if (lum < 128) {
-              byteVal |= (1 << (7 - bit));
+    for (int yStart = 0; yStart < height; yStart += safeBand) {
+      final bh =
+          (yStart + safeBand <= height) ? safeBand : (height - yStart);
+      out.addAll(<int>[
+        0x1D,
+        0x76,
+        0x30,
+        0x00,
+        widthBytes & 0xFF,
+        (widthBytes >> 8) & 0xFF,
+        bh & 0xFF,
+        (bh >> 8) & 0xFF,
+      ]);
+
+      for (int y = yStart; y < yStart + bh; y++) {
+        for (int bx = 0; bx < widthBytes; bx++) {
+          int byteVal = 0;
+          for (int bit = 0; bit < 8; bit++) {
+            final x = bx * 8 + bit;
+            if (x < mono.width) {
+              final p = mono.getPixel(x, y);
+              final lum = img.getLuminanceRgb(p.r, p.g, p.b);
+              if (lum < 128) {
+                byteVal |= (1 << (7 - bit));
+              }
             }
           }
+          out.add(byteVal);
         }
-        out.add(byteVal);
       }
     }
     return out;

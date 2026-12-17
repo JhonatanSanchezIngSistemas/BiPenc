@@ -211,57 +211,36 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     );
   }
 
-  /// Renderiza una cadena QR como imagen raster monocroma con ancho múltiplo
-  /// exacto de 8 px (requerido por ESC/POS GS v 0) para evitar corrupción de bytes.
-  img.Image _renderQrRaster(String data, {required int targetPx}) {
-    final qrCode = QrCode.fromData(
-      data: data,
-      errorCorrectLevel: QrErrorCorrectLevel.M,
-    );
-    final qrImage = QrImage(qrCode);
-    final modules = qrImage.moduleCount;
-    const quiet = 2;
-    final totalModules = modules + (quiet * 2);
-    final scale = (targetPx ~/ totalModules).clamp(2, 8);
-    final qrDim = totalModules * scale;
-    // Redondear al siguiente múltiplo de 8 para compatibilidad estricta ESC/POS
-    final canvasDim = ((qrDim + 7) ~/ 8) * 8;
-    final offset = (canvasDim - qrDim) ~/ 2;
-
-    final image = img.Image(width: canvasDim, height: canvasDim, numChannels: 3);
-    img.fill(image, color: img.ColorRgb8(255, 255, 255));
-    final black = img.ColorRgb8(0, 0, 0);
-
-    for (var y = 0; y < modules; y++) {
-      for (var x = 0; x < modules; x++) {
-        if (qrImage.isDark(y, x)) {
-          final px = offset + (x + quiet) * scale;
-          final py = offset + (y + quiet) * scale;
-          img.fillRect(
-            image,
-            x1: px,
-            y1: py,
-            x2: px + scale - 1,
-            y2: py + scale - 1,
-            color: black,
-          );
-        }
-      }
-    }
-    return image;
+  /// Genera QR nativo ESC/POS (`GS ( k`, Modelo 2, nivel M) centrado con `ESC a 1`.
+  /// Verificado en vivo en `POS E802B`: 100% nítido, centrado y ~120 bytes (cero desfase).
+  List<int> _generarQrNativoCentrado(String dataStr, {int moduleSize = 6}) {
+    final data = utf8.encode(dataStr);
+    final pLen = data.length + 3;
+    final pL = pLen & 0xFF;
+    final pH = (pLen >> 8) & 0xFF;
+    return <int>[
+      0x1B, 0x61, 0x01, // Centrar
+      0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00, // Model 2
+      0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, moduleSize.clamp(3, 8),
+      0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31, // Error correction M
+      0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30,
+      ...data,
+      0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30, // Print QR
+      0x1B, 0x61, 0x00, // Restaurar alineación izquierda
+    ];
   }
 
   /// Envía bytes a la impresora Bluetooth en bloques pequeños para no desbordar
   /// el buffer SPP al imprimir imágenes/QR raster.
   Future<bool> _writeBytesChunked(List<int> bytes) async {
-    const chunkSize = 512;
+    const chunkSize = 256;
     for (var i = 0; i < bytes.length; i += chunkSize) {
       final end = (i + chunkSize < bytes.length) ? i + chunkSize : bytes.length;
       final ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end))
           .timeout(const Duration(seconds: 6), onTimeout: () => false);
       if (!ok) return false;
       if (end < bytes.length) {
-        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await Future<void>.delayed(const Duration(milliseconds: 45));
       }
     }
     return true;
@@ -337,13 +316,16 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
       bytes += logoBytes;
       bytes += generator.feed(1);
     }
-    bytes += _printCentered(generator, _normalize(config.nombre.toUpperCase()),
-        bold: true, width: lineWidth);
-    if (!config.nombre.toUpperCase().contains('E.I.R.L')) {
-      bytes += _printCentered(
-          generator, _normalize('${config.nombre.toUpperCase()} E.I.R.L.'),
-          width: lineWidth);
-    }
+    bytes += _printCentered(
+      generator,
+      _normalize(
+        config.nombre.toUpperCase().contains('E.I.R.L')
+            ? config.nombre.toUpperCase()
+            : '${config.nombre.toUpperCase()} E.I.R.L.',
+      ),
+      bold: true,
+      width: lineWidth,
+    );
     bytes += _printCentered(generator, 'RUC: ${config.ruc}',
         bold: true, width: lineWidth);
     bytes += _printCentered(generator, config.direccion, width: lineWidth);
@@ -373,8 +355,12 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     bytes += generator.feed(1);
 
     // ── CLIENTE Y METODO PAGO ─────────────────────────────────────────────
-    bytes += generator.text(
-        _normalize('Cliente: ${(cliente ?? "PUBLICO GENERAL").toUpperCase()}'));
+    final safeTextWidth = (lineWidth - 1).clamp(28, 47);
+    final clienteTexto =
+        _normalize('Cliente: ${(cliente ?? "PUBLICO GENERAL").toUpperCase()}');
+    for (final line in ServicioImpresion._wrapText(clienteTexto, safeTextWidth)) {
+      bytes += generator.text(line);
+    }
     if (dniRuc != null && dniRuc.isNotEmpty && dniRuc != '00000000') {
       bytes +=
           generator.text(_normalize('${_labelDocumento(dniRuc)}: $dniRuc'));
@@ -436,12 +422,13 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     final igvCalc = igvValue ?? desglose.igv;
     final igvPercentLabel = (ivaRate * 100).toStringAsFixed(0);
 
+    final totalLineWidth = (lineWidth - 1).clamp(28, 47);
     bytes += generator.text(
-        _normalize(_lineTotal('OP. GRAVADA', subtotalCalc, width: lineWidth)));
+        _normalize(_lineTotal('OP. GRAVADA', subtotalCalc, width: totalLineWidth)));
 
     if (ahorroMayorista > 0) {
       bytes += generator.text(_normalize(
-          _lineTotal('Descuento', -ahorroMayorista, width: lineWidth)));
+          _lineTotal('Descuento', -ahorroMayorista, width: totalLineWidth)));
     }
 
     if (metodoPago != null &&
@@ -449,20 +436,20 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
         montoRecibido != null &&
         montoRecibido > 0) {
       bytes += generator.text(
-          _normalize(_lineTotal('Recibido', montoRecibido, width: lineWidth)));
+          _normalize(_lineTotal('Recibido', montoRecibido, width: totalLineWidth)));
       final vueltoCalc =
           (vuelto ?? (montoRecibido - total)).clamp(0, double.infinity);
       bytes += generator.text(
-        _normalize(_lineTotal('Vuelto', vueltoCalc, width: lineWidth)),
+        _normalize(_lineTotal('Vuelto', vueltoCalc, width: totalLineWidth)),
         styles: const PosStyles(bold: true),
       );
     }
 
     bytes += generator.text(_normalize(
-        _lineTotal('IGV ($igvPercentLabel%)', igvCalc, width: lineWidth)));
+        _lineTotal('IGV ($igvPercentLabel%)', igvCalc, width: totalLineWidth)));
     bytes += generator.feed(1);
     bytes += generator.text(
-      _normalize(_lineTotal('TOTAL A PAGAR', total, width: lineWidth)),
+      _normalize(_lineTotal('TOTAL A PAGAR', total, width: totalLineWidth)),
       styles: const PosStyles(bold: true, height: PosTextSize.size2),
     );
     bytes += _printCentered(
@@ -510,11 +497,10 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
         if (qrContent.isNotEmpty) {
           bytes += generator.feed(1);
           bytes += _printCentered(generator, qrTitulo, width: lineWidth);
-          final qrBitmap = _renderQrRaster(
+          bytes += _generarQrNativoCentrado(
             qrContent,
-            targetPx: is80mm ? 280 : 210,
+            moduleSize: is80mm ? 6 : 5,
           );
-          bytes += generator.imageRaster(qrBitmap, align: PosAlign.center);
           bytes += generator.feed(1);
         }
       } catch (e) {
@@ -568,8 +554,8 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     // Restaurar Font A antes del corte para no dejar Font B activo
     bytes += <int>[0x1B, 0x4D, 0x00];
 
-    // ── CORTE ─────────────────────────────────────────────────────────────
-    bytes += generator.feed(3);
+    // ── CORTE (feed 5 para margen limpio sobre cuchilla POS E802B) ────────
+    bytes += generator.feed(5);
     bytes += generator.cut();
 
     // ── ENVÍO A IMPRESORA ────────────────────────────────────────────────

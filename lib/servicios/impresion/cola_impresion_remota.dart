@@ -85,8 +85,7 @@ class ColaImpresionRemota {
       if (jobId.isEmpty || b64.isEmpty) return;
 
       final List<int> bytes = List<int>.from(base64Decode(b64));
-      final ok = await PrintBluetoothThermal.writeBytes(bytes)
-          .timeout(const Duration(seconds: 8), onTimeout: () => false);
+      final ok = await _escribirEnBloques(bytes);
       await _liberarBluetooth();
 
       await _client.rpc('marcar_impresion_remota', params: {
@@ -100,6 +99,22 @@ class ColaImpresionRemota {
     } finally {
       _procesando = false;
     }
+  }
+
+  /// Envía los bytes en bloques de 256 B con pausa de 45 ms para evitar
+  /// desbordamiento del buffer SPP al imprimir logo y QR en la POS E802B.
+  static Future<bool> _escribirEnBloques(List<int> bytes) async {
+    const chunkSize = 256;
+    for (var i = 0; i < bytes.length; i += chunkSize) {
+      final end = (i + chunkSize < bytes.length) ? i + chunkSize : bytes.length;
+      final ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end))
+          .timeout(const Duration(seconds: 6), onTimeout: () => false);
+      if (!ok) return false;
+      if (end < bytes.length) {
+        await Future<void>.delayed(const Duration(milliseconds: 45));
+      }
+    }
+    return true;
   }
 
   /// Libera la conexión Bluetooth tras imprimir para no bloquear a otros celulares.
