@@ -13,7 +13,9 @@ import '../../servicios/servicio_pdf.dart';
 import '../../servicios/servicio_impresion.dart';
 import '../../servicios/servicio_backend.dart';
 import '../../servicios/servicio_sesion.dart';
+import '../../servicios/servicio_supabase.dart';
 import '../../servicios/sunat/servicio_sunat.dart';
+import 'logica/boletas_historial_merger.dart';
 import 'package:bipenc/datos/logica/calculador_fiscal.dart';
 import '../../utilidades/registro_app.dart';
 
@@ -39,21 +41,50 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
 
   Future<void> _cargar({String? query}) async {
     setState(() => _loading = true);
-    final rows = await ServicioDbLocal.buscarVentasPorCorrelativo(
-      query ?? _search.text,
-      limit: 120,
+    final q = query ?? _search.text;
+    final resultados = await Future.wait<List<Map<String, dynamic>>>([
+      ServicioDbLocal.buscarVentasPorCorrelativo(q, limit: 120),
+      _cargarHistorialRemotoSeguro(q),
+    ]);
+    final merged = BoletasHistorialMerger.fusionarHistorial(
+      locales: resultados[0],
+      remotos: resultados[1],
     );
-    final corrs = rows
+    final sunatMap = Map<String, Map<String, dynamic>>.from(merged.sunatMap);
+    final corrsFaltantes = merged.ventas
         .map((r) => (r['correlativo'] ?? '').toString().trim())
-        .where((c) => c.toUpperCase().startsWith('F') || c.toUpperCase().startsWith('B'))
+        .where((c) =>
+            (c.toUpperCase().startsWith('F') || c.toUpperCase().startsWith('B')) &&
+            !sunatMap.containsKey(c))
         .toList();
-    final sunatMap = await ServicioSunat().obtenerEstadosSunatPorCorrelativos(corrs);
+    if (corrsFaltantes.isNotEmpty) {
+      final extraSunat =
+          await ServicioSunat().obtenerEstadosSunatPorCorrelativos(corrsFaltantes);
+      sunatMap.addAll(extraSunat);
+    }
     if (!mounted) return;
     setState(() {
-      _ventas = rows;
+      _ventas = merged.ventas;
       _sunatEstadoPorCorr = sunatMap;
       _loading = false;
     });
+  }
+
+  Future<List<Map<String, dynamic>>> _cargarHistorialRemotoSeguro(
+    String query,
+  ) async {
+    try {
+      return await ServicioSupabase.obtenerHistorialVentasRemoto(
+        query: query,
+        limit: 120,
+      ).timeout(const Duration(seconds: 8));
+    } catch (e) {
+      RegistroApp.warn(
+        'Historial remoto no disponible (modo offline): $e',
+        tag: 'BOLETAS',
+      );
+      return const [];
+    }
   }
 
   List<Map<String, dynamic>> _ventasFiltradas() {
@@ -198,7 +229,10 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     required String etiqueta,
   }) async {
     final venta = await _mapVenta(row);
-    final vendedor = await ServicioImpresion.obtenerAliasVendedor();
+    final aliasRow = row['alias_vendedor']?.toString().trim() ?? '';
+    final vendedor = aliasRow.isNotEmpty
+        ? aliasRow
+        : await ServicioImpresion.obtenerAliasVendedor();
     final corrFinal =
         venta.correlativo?.isNotEmpty == true ? venta.correlativo! : venta.id;
     final sunatInfo = _sunatEstadoPorCorr[corrFinal.trim()];

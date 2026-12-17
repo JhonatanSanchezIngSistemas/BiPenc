@@ -482,6 +482,13 @@ class ServicioSupabase {
           Venta venta) =>
       _ventasRepo.insertarVentaWaterfall(venta);
 
+  /// Obtiene el historial global de ventas desde Supabase con sus ítems.
+  static Future<List<Map<String, dynamic>>> obtenerHistorialVentasRemoto({
+    String? query,
+    int limit = 120,
+  }) =>
+      _ventasRepo.obtenerHistorialVentasRemoto(query: query, limit: limit);
+
   static Future<bool> tieneConexionRemota() =>
       _ventasRepo.tieneConexionRemota();
 

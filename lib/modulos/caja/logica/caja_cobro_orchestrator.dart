@@ -1,19 +1,39 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/datos/logica/calculador_fiscal.dart';
 import 'package:bipenc/datos/modelos/metodo_pago.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/datos/modelos/venta.dart';
+import 'package:bipenc/repositorios/remoto/ventas_correlativos_helper.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_configuracion.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
+import 'package:bipenc/servicios/servicio_supabase.dart';
 import 'package:bipenc/servicios/sunat/servicio_sunat.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Orquestador de cobro atómico (SQLite + Supabase Waterfall + SUNAT)
 /// y consulta/mapeo de tickets recientes.
 class CajaCobroOrchestrator {
+  /// Crea el orquestador con proveedores opcionales para tests.
+  CajaCobroOrchestrator({
+    Future<int> Function(String serie)? obtenerUltimoRemoto,
+    Future<ResultadoEmisionSunat?> Function({
+      required Venta venta,
+      required String ventaIdSupabase,
+      String? direccionCliente,
+    })? emitirComprobanteRemoto,
+  })  : _obtenerUltimoRemotoOverride = obtenerUltimoRemoto,
+        _emitirComprobanteOverride = emitirComprobanteRemoto;
+
+  final Future<int> Function(String serie)? _obtenerUltimoRemotoOverride;
+  final Future<ResultadoEmisionSunat?> Function({
+    required Venta venta,
+    required String ventaIdSupabase,
+    String? direccionCliente,
+  })? _emitirComprobanteOverride;
   /// Registra la venta localmente de forma atómica e intenta sincronizarla.
   Future<Venta> procesarVenta({
     required List<ItemCarrito> items,
@@ -31,6 +51,7 @@ class CajaCobroOrchestrator {
   }) async {
     final aliasVendedor = await ServicioBackend.obtenerAliasVendedorActual();
     final idempotencyKey = _generarUuidV4();
+    await _sincronizarPisoCorrelativoRemoto(tipo);
 
     final ({int ventaId, String correlativo}) localResult =
         await ServicioDbLocal.guardarVentaPendienteAtomica(
@@ -74,14 +95,18 @@ class CajaCobroOrchestrator {
     String? sunatHash;
     if (syncSuccess) {
       await ServicioDbLocal.marcarVentaSincronizada(localResult.ventaId);
-      if (tipo != TipoComprobante.notaVenta) {
-        final emision = await ServicioSunat().emitirComprobanteRemoto(
-          venta: ventaBase,
-          ventaIdSupabase: docId,
-          direccionCliente: direccionCliente,
-        );
-        sunatHash = emision?.sunatHash;
-      }
+      sunatHash = await _intentarEmitirSunat(
+        syncSuccess: syncSuccess,
+        venta: ventaBase,
+        ventaIdRemoto: docId,
+        direccionCliente: direccionCliente,
+      );
+    } else if (tipo != TipoComprobante.notaVenta) {
+      RegistroApp.warn(
+        'Emisión SUNAT omitida para $correlativo: falló el registro remoto '
+        'en Supabase; la venta queda en cola pendiente.',
+        tag: 'SUNAT_EMISION',
+      );
     }
 
     return ventaBase.copyWith(
@@ -91,6 +116,38 @@ class CajaCobroOrchestrator {
       orderListId: orderListId,
       hashCpb: sunatHash,
     );
+  }
+
+  Future<String?> _intentarEmitirSunat({
+    required bool syncSuccess,
+    required Venta venta,
+    required String? ventaIdRemoto,
+    String? direccionCliente,
+  }) async {
+    if (!syncSuccess || venta.tipoComprobante == TipoComprobante.notaVenta) {
+      return null;
+    }
+    final idLimpio = (ventaIdRemoto ?? '').trim();
+    if (idLimpio.isEmpty) {
+      RegistroApp.warn(
+        'Emisión SUNAT omitida para ${venta.correlativo}: sin ID remoto persistido.',
+        tag: 'SUNAT_EMISION',
+      );
+      return null;
+    }
+    final override = _emitirComprobanteOverride;
+    final emision = override != null
+        ? await override(
+            venta: venta,
+            ventaIdSupabase: idLimpio,
+            direccionCliente: direccionCliente,
+          )
+        : await ServicioSunat().emitirComprobanteRemoto(
+            venta: venta,
+            ventaIdSupabase: idLimpio,
+            direccionCliente: direccionCliente,
+          );
+    return emision?.sunatHash;
   }
 
   /// Obtiene los últimos tickets almacenados en SQLite local.
@@ -203,6 +260,59 @@ class CajaCobroOrchestrator {
     final h = bytes.map(hex).join();
     return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
         '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
+  Future<void> _sincronizarPisoCorrelativoRemoto(TipoComprobante tipo) async {
+    try {
+      final serie = await _serieActivaParaTipo(tipo);
+      final maxRemoto = await _obtenerUltimoRemoto(serie);
+      if (maxRemoto > 0) {
+        await RepositorioVentasLocal.sincronizarPisoCorrelativo(
+          serie,
+          maxRemoto,
+        );
+      }
+    } catch (e) {
+      RegistroApp.warn(
+        'Sync best-effort de correlativo omitido; se usará contador local',
+        tag: 'CORRELATIVO',
+        error: e,
+      );
+    }
+  }
+
+  Future<String> _serieActivaParaTipo(TipoComprobante tipo) async {
+    final tipoDoc = switch (tipo) {
+      TipoComprobante.factura => '01',
+      TipoComprobante.notaVenta => '00',
+      TipoComprobante.boleta => '03',
+    };
+    final cfg = await RepositorioConfigLocal.getCorrelativoConfig(
+      tipoDoc: tipoDoc,
+    );
+    final serieCfg = cfg?['serie']?.toString().trim().toUpperCase();
+    if (serieCfg != null && serieCfg.isNotEmpty) return serieCfg;
+    return _resolverSerie(tipo, '');
+  }
+
+  Future<int> _obtenerUltimoRemoto(String serie) {
+    final override = _obtenerUltimoRemotoOverride;
+    if (override != null) return override(serie);
+    return VentasCorrelativosHelper(
+      clientProvider: () => ServicioSupabase.client,
+      maybeClientProvider: _maybeSupabaseClient,
+    ).obtenerUltimoNumeroSerieRemoto(
+      serie,
+      timeout: const Duration(seconds: 4),
+    );
+  }
+
+  SupabaseClient? _maybeSupabaseClient() {
+    try {
+      return ServicioSupabase.client;
+    } catch (_) {
+      return null;
+    }
   }
 
   String _resolverSerie(TipoComprobante tipo, String correlativo) {

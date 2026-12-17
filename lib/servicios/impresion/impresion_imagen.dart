@@ -24,7 +24,7 @@ mixin _ImpresionImagen on _ConexionImpresion {
 
       final cropped = _recortarMargenesVacios(src);
       final canvasW = is80mm ? 576 : 384;
-      final logoW = is80mm ? 216 : 168;
+      final logoW = is80mm ? 200 : 160;
       final scaled = img.copyResize(cropped,
           width: logoW, interpolation: img.Interpolation.average);
       final canvas = img.Image(width: canvasW, height: scaled.height);
@@ -32,8 +32,8 @@ mixin _ImpresionImagen on _ConexionImpresion {
       final offsetX = ((canvasW - scaled.width) / 2).round();
       _componerSobreBlanco(canvas, scaled, offsetX: offsetX);
 
-      final mono = _applyDitherOrThreshold(img.grayscale(canvas));
-      final bytes = <int>[0x1B, 0x61, 0x00, ...empaquetarGsV0(mono)];
+      final gray = img.grayscale(canvas);
+      final bytes = <int>[0x1B, 0x61, 0x00, ...empaquetarGsV0(gray)];
       if (is80mm) {
         _cachedLogo80 = bytes;
       } else {

@@ -17,6 +17,12 @@ abstract interface class VentasRemotoRepository {
     String? correlativo,
   });
 
+  /// Obtiene el historial global de ventas en Supabase con sus ítems.
+  Future<List<Map<String, dynamic>>> obtenerHistorialVentasRemoto({
+    String? query,
+    int limit = 120,
+  });
+
   Future<Venta?> registrarVenta({
     required List<ItemCarrito> items,
     required double total,
@@ -77,6 +83,51 @@ class SupabaseVentasRepository implements VentasRemotoRepository {
   );
 
   SupabaseClient get _client => _clientProvider();
+
+  static const String _historialVentasSelect =
+      'id, correlativo, serie, fecha, created_at, total, subtotal, '
+      'operacion_gravada, igv, metodo_pago, documento_cliente, '
+      'nombre_cliente, alias_vendedor, tipo_comprobante_cod, '
+      'estado_sunat, sunat_hash, sunat_qr_string, anulado, despachado, '
+      'venta_items(producto_id, producto_nombre_snapshot, cantidad, '
+      'precio_unitario, subtotal, presentacion_id)';
+
+  @override
+  Future<List<Map<String, dynamic>>> obtenerHistorialVentasRemoto({
+    String? query,
+    int limit = 120,
+  }) async {
+    final client = _maybeClientProvider();
+    if (client == null) return const [];
+    try {
+      var req = client.from('ventas').select(_historialVentasSelect);
+      final q = _sanitizarFiltroHistorial(query);
+      if (q.isNotEmpty) {
+        req = req.or(
+          'correlativo.ilike.%$q%,nombre_cliente.ilike.%$q%,documento_cliente.ilike.%$q%',
+        );
+      }
+      final rows = await req
+          .order('created_at', ascending: false)
+          .limit(limit)
+          .timeout(const Duration(seconds: 8));
+      return List<Map<String, dynamic>>.from(
+        (rows as List).map((e) => Map<String, dynamic>.from(e as Map)),
+      );
+    } catch (e) {
+      RegistroApp.warn(
+        'No se pudo obtener historial global de ventas remoto: $e',
+        tag: 'VENTAS',
+      );
+      return const [];
+    }
+  }
+
+  String _sanitizarFiltroHistorial(String? query) => (query ?? '')
+      .trim()
+      .replaceAll(',', ' ')
+      .replaceAll('(', '')
+      .replaceAll(')', '');
 
   @override
   Future<List<Map<String, dynamic>>> fetchVentaItemsSimple({

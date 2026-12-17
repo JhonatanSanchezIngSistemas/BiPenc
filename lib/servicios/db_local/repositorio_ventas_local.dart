@@ -454,6 +454,59 @@ class RepositorioVentasLocal {
     });
   }
 
+  /// Sincroniza el piso del correlativo local para [serie] usando
+  /// `MAX(actual, ultimoNumeroRemoto)`, garantizando que nunca retroceda.
+  static Future<void> sincronizarPisoCorrelativo(
+    String serie,
+    int ultimoNumeroRemoto,
+  ) async {
+    final serieNorm = serie.trim().toUpperCase();
+    if (serieNorm.isEmpty || ultimoNumeroRemoto <= 0) return;
+
+    final tipoDoc = _tipoDocDesdeSerie(serieNorm);
+    final db = await ServicioDbLocal.database;
+    await db.transaction((txn) async {
+      await _aplicarPisoCorrelativoTxn(txn, tipoDoc, serieNorm, ultimoNumeroRemoto);
+    });
+  }
+
+  static Future<void> _aplicarPisoCorrelativoTxn(
+    DatabaseExecutor txn,
+    String tipoDoc,
+    String serieNorm,
+    int ultimoNumeroRemoto,
+  ) async {
+    final rows = await txn.query(
+      'config_correlativos',
+      where: 'tipo_documento = ? AND serie = ?',
+      whereArgs: [tipoDoc, serieNorm],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      await txn.insert('config_correlativos', {
+        'tipo_documento': tipoDoc,
+        'serie': serieNorm,
+        'ultimo_numero': ultimoNumeroRemoto,
+      });
+      return;
+    }
+    final actual = (rows.first['ultimo_numero'] as int?) ?? 0;
+    if (ultimoNumeroRemoto > actual) {
+      await txn.update(
+        'config_correlativos',
+        {'ultimo_numero': ultimoNumeroRemoto},
+        where: 'tipo_documento = ? AND serie = ?',
+        whereArgs: [tipoDoc, serieNorm],
+      );
+    }
+  }
+
+  static String _tipoDocDesdeSerie(String serieNorm) {
+    if (serieNorm.startsWith('F')) return '01';
+    if (serieNorm.startsWith('NV')) return '00';
+    return '03';
+  }
+
   static String _tipoDocCodigo(TipoComprobante tipo) {
     switch (tipo) {
       case TipoComprobante.factura:

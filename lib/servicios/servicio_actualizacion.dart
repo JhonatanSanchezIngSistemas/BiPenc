@@ -250,12 +250,13 @@ class ServicioActualizacion {
 
     final file = await _prepareTempApkFile(targetDirectory);
     final client = httpClient ?? http.Client();
+    final throttledProgress = _throttleProgress(onProgress);
     try {
       final actualSha = await _streamDownloadAndHash(
         client: client,
         uri: uri,
         file: file,
-        onProgress: onProgress,
+        onProgress: throttledProgress,
       );
       if (normalizedExpected.isNotEmpty) {
         await _assertDigestMatchesOrDelete(
@@ -433,6 +434,21 @@ class ServicioActualizacion {
       await _deleteFileSilently(file);
     }
     return file;
+  }
+
+  void Function(double progress)? _throttleProgress(
+    void Function(double progress)? onProgress,
+  ) {
+    if (onProgress == null) return null;
+    final watch = Stopwatch()..start();
+    var lastMs = -120;
+    return (double progress) {
+      final elapsed = watch.elapsedMilliseconds;
+      if (progress >= 1.0 || elapsed - lastMs >= 120) {
+        lastMs = elapsed;
+        onProgress(progress);
+      }
+    };
   }
 
   Future<String> _streamDownloadAndHash({

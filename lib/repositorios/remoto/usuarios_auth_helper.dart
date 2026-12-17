@@ -73,7 +73,12 @@ class UsuariosAuthHelper {
             fnRes.status >= 300 ||
             refreshToken == null ||
             refreshToken.isEmpty) {
-          throw const AuthException('Credenciales inválidas');
+          final errMsg = data is Map && data['error'] != null
+              ? data['error'].toString().trim()
+              : 'Credenciales inválidas';
+          throw AuthException(
+            errMsg.isNotEmpty ? errMsg : 'Credenciales inválidas',
+          );
         }
         final sessionRes = await _client.auth.setSession(refreshToken);
         RegistroApp.info('Login DNI OK: ${sessionRes.user?.email}', tag: 'AUTH');
@@ -83,6 +88,15 @@ class UsuariosAuthHelper {
           .signInWithPassword(email: rawId, password: password);
       RegistroApp.info('Login OK: ${response.user?.email}', tag: 'AUTH');
       return response;
+    } on FunctionException catch (e) {
+      final details = e.details;
+      final msg = (details is Map && details['error'] != null)
+          ? details['error'].toString().trim()
+          : (details is String && details.trim().isNotEmpty)
+              ? details.trim()
+              : 'Credenciales inválidas';
+      RegistroApp.error('Error FunctionException (${e.status}): $msg', tag: 'AUTH');
+      throw AuthException(msg.isNotEmpty ? msg : 'Credenciales inválidas');
     } on AuthException catch (e) {
       RegistroApp.error('Error AuthException: ${e.message}', tag: 'AUTH');
       rethrow;

@@ -104,6 +104,103 @@ class VentasCorrelativosHelper {
     }
   }
 
+  /// Extrae el número entero de un [correlativo] perteneciente a [serie].
+  /// Ejemplo: serie `'F001'`, correlativo `'F001-00007'` -> `7`.
+  /// Retorna `0` si el correlativo no corresponde a la serie o no es numérico.
+  static int extraerNumeroCorrelativo(String serie, String? correlativo) {
+    if (correlativo == null) return 0;
+    final serieNorm = serie.trim().toUpperCase();
+    final corrNorm = correlativo.trim().toUpperCase();
+    if (serieNorm.isEmpty || !corrNorm.startsWith('$serieNorm-')) return 0;
+    final sufijo = corrNorm.substring(serieNorm.length + 1).trim();
+    if (sufijo.isEmpty || !RegExp(r'^\d+$').hasMatch(sufijo)) return 0;
+    return int.tryParse(sufijo) ?? 0;
+  }
+
+  /// Consulta en Supabase el mayor correlativo registrado para [serie] en
+  /// `public.ventas` y `config_correlativos`.
+  /// Usa [timeout] corto (4s por defecto) y retorna `0` de forma segura offline.
+  Future<int> obtenerUltimoNumeroSerieRemoto(
+    String serie, {
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    final serieNorm = serie.trim().toUpperCase();
+    if (serieNorm.isEmpty) return 0;
+    final client = _maybeClientProvider();
+    if (client == null) return 0;
+
+    final resultados = await Future.wait<int>([
+      _maxCorrelativoDesdeVentas(client, serieNorm, timeout),
+      _maxCorrelativoDesdeConfig(client, serieNorm, timeout),
+    ]);
+    return max(resultados[0], resultados[1]);
+  }
+
+  Future<int> _maxCorrelativoDesdeVentas(
+    SupabaseClient client,
+    String serieNorm,
+    Duration timeout,
+  ) async {
+    try {
+      final res = await client
+          .from('ventas')
+          .select('correlativo')
+          .ilike('correlativo', '$serieNorm-%')
+          .order('correlativo', ascending: false)
+          .limit(200)
+          .timeout(timeout);
+      var maxNum = 0;
+      for (final row in (res as List).cast<Map<String, dynamic>>()) {
+        final num = extraerNumeroCorrelativo(
+          serieNorm,
+          row['correlativo']?.toString(),
+        );
+        if (num > maxNum) maxNum = num;
+      }
+      return maxNum;
+    } on TimeoutException {
+      RegistroApp.warning(
+        'Timeout consultando correlativo remoto en ventas ($serieNorm)',
+        tag: 'CORRELATIVO',
+      );
+      return 0;
+    } catch (e) {
+      RegistroApp.warning(
+        'No se pudo consultar correlativo remoto en ventas ($serieNorm): $e',
+        tag: 'CORRELATIVO',
+      );
+      return 0;
+    }
+  }
+
+  Future<int> _maxCorrelativoDesdeConfig(
+    SupabaseClient client,
+    String serieNorm,
+    Duration timeout,
+  ) async {
+    try {
+      final res = await client
+          .from('config_correlativos')
+          .select('ultimo_numero')
+          .ilike('serie', serieNorm)
+          .limit(5)
+          .timeout(timeout);
+      var maxNum = 0;
+      for (final row in (res as List).cast<Map<String, dynamic>>()) {
+        final raw = row['ultimo_numero'];
+        final num = raw is int ? raw : int.tryParse(raw?.toString() ?? '') ?? 0;
+        if (num > maxNum) maxNum = num;
+      }
+      return maxNum;
+    } catch (e) {
+      RegistroApp.debug(
+        'Consulta opcional config_correlativos omitida ($serieNorm): $e',
+        tag: 'CORRELATIVO',
+      );
+      return 0;
+    }
+  }
+
   Future<bool> resetVentasProduccion() async {
     try {
       await _client.rpc('reset_ventas');

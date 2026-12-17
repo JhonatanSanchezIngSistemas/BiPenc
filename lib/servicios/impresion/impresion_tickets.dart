@@ -230,17 +230,17 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     ];
   }
 
-  /// Envía bytes a la impresora Bluetooth en bloques pequeños para no desbordar
+  /// Envía bytes a la impresora Bluetooth en bloques controlados para no desbordar
   /// el buffer SPP al imprimir imágenes/QR raster.
   Future<bool> _writeBytesChunked(List<int> bytes) async {
-    const chunkSize = 256;
+    const chunkSize = 512;
     for (var i = 0; i < bytes.length; i += chunkSize) {
       final end = (i + chunkSize < bytes.length) ? i + chunkSize : bytes.length;
       final ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end))
           .timeout(const Duration(seconds: 6), onTimeout: () => false);
       if (!ok) return false;
       if (end < bytes.length) {
-        await Future<void>.delayed(const Duration(milliseconds: 45));
+        await Future<void>.delayed(const Duration(milliseconds: 35));
       }
     }
     return true;
@@ -311,109 +311,92 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     );
 
     // ── LOGO Y ENCABEZADO (boleta.md) ────────────────────────────────────
+    final rawWidth = is80mm ? 47 : 31;
     final logoBytes = await generarBytesLogo(generator, is80mm: is80mm);
     if (logoBytes != null && logoBytes.isNotEmpty) {
       bytes += logoBytes;
       bytes += generator.feed(1);
     }
-    bytes += _printCentered(
-      generator,
-      _normalize(
-        config.nombre.toUpperCase().contains('E.I.R.L')
-            ? config.nombre.toUpperCase()
-            : '${config.nombre.toUpperCase()} E.I.R.L.',
-      ),
-      bold: true,
-      width: lineWidth,
-    );
-    bytes += _printCentered(generator, 'RUC: ${config.ruc}',
-        bold: true, width: lineWidth);
-    bytes += _printCentered(generator, config.direccion, width: lineWidth);
+    final nombreNegocio = config.nombre.toUpperCase().contains('E.I.R.L')
+        ? config.nombre.toUpperCase()
+        : '${config.nombre.toUpperCase()} E.I.R.L.';
+    bytes += _rawCentered(nombreNegocio, bold: true, width: rawWidth);
+    bytes += _rawCentered('RUC: ${config.ruc}', bold: true, width: rawWidth);
+    bytes += _rawCentered(config.direccion, width: rawWidth);
     if (config.telefono.isNotEmpty) {
-      bytes += _printCentered(generator, 'WhatsApp: ${config.telefono}',
-          width: lineWidth);
+      bytes += _rawCentered('WhatsApp: ${config.telefono}', width: rawWidth);
     }
-    bytes += generator.hr(ch: '=');
+    bytes += _rawLine('=' * rawWidth);
 
     // ── INFO TICKET ────────────────────────────────────────────────────────
     final fecha = fechaVenta ?? DateTime.now();
     final fechaStr = ServicioImpresion.formatFechaTicket(fecha);
 
-    bytes += _printCentered(generator, fechaStr, width: lineWidth);
+    bytes += _rawCentered(fechaStr, width: rawWidth);
     bytes += generator.feed(1);
     final modoPrueba = await ServicioConfiguracion.getModoPrueba();
     final titulo = modoPrueba
         ? 'DOCUMENTO NO VÁLIDO / PRUEBA'
         : _normalize(tipo.toUpperCase());
-    bytes += _printCentered(generator, titulo, bold: true, width: lineWidth);
+    bytes += _rawCentered(titulo, bold: true, width: rawWidth);
 
     final correlativoFinal = (correlativo != null && correlativo.contains('-'))
         ? correlativo
         : '${config.serie}-${correlativo ?? "00000"}';
-    bytes += _printCentered(generator, correlativoFinal,
-        bold: true, width: lineWidth);
+    bytes += _rawCentered(correlativoFinal, bold: true, width: rawWidth);
     bytes += generator.feed(1);
 
     // ── CLIENTE Y METODO PAGO ─────────────────────────────────────────────
-    final safeTextWidth = (lineWidth - 1).clamp(28, 47);
     final clienteTexto =
         _normalize('Cliente: ${(cliente ?? "PUBLICO GENERAL").toUpperCase()}');
-    for (final line in ServicioImpresion._wrapText(clienteTexto, safeTextWidth)) {
-      bytes += generator.text(line);
+    for (final line in ServicioImpresion._wrapText(clienteTexto, rawWidth)) {
+      bytes += _rawLine(line);
     }
     if (dniRuc != null && dniRuc.isNotEmpty && dniRuc != '00000000') {
-      bytes +=
-          generator.text(_normalize('${_labelDocumento(dniRuc)}: $dniRuc'));
+      bytes += _rawLine('${_labelDocumento(dniRuc)}: $dniRuc');
     }
     if (vendedor != null && vendedor.isNotEmpty) {
-      bytes += generator.text(_normalize('Atendido: $vendedor'));
+      bytes += _rawLine('Atendido: $vendedor');
     }
     if (metodoPago != null && metodoPago.isNotEmpty) {
-      bytes +=
-          generator.text(_normalize('Pago: ${_labelMetodoPago(metodoPago)}'));
+      bytes += _rawLine('Pago: ${_labelMetodoPago(metodoPago)}');
     }
-    bytes += generator.hr(ch: '-');
+    bytes += _rawLine('-' * rawWidth);
 
     // ── PRODUCTOS ─────────────────────────────────────────────────────────
-    if (is80mm && lineWidth >= 48) {
+    if (is80mm && rawWidth >= 47) {
       final header4 =
-          '${'CNT'.padRight(4)}${'DESCRIPCION'.padRight(26)}${'P.UNIT'.padLeft(9)}${'IMPORTE'.padLeft(9)}';
-      bytes += generator.text(
-        _normalize(header4),
-        styles: const PosStyles(bold: true),
-      );
-      bytes += generator.hr(ch: '-');
+          '${'CNT'.padRight(4)}${'DESCRIPCION'.padRight(25)}${'P.UNIT'.padLeft(9)}${'IMPORTE'.padLeft(9)}';
+      bytes += _rawLine(header4, bold: true);
+      bytes += _rawLine('-' * rawWidth);
       for (final item in items) {
         final lines = _buildItemLines4Col(item);
         for (final line in lines) {
-          bytes += generator.text(_normalize(line));
+          bytes += _rawLine(line);
         }
       }
     } else {
       const qtyCol = 4;
       const amountCol = 12;
-      final productCol = (lineWidth - qtyCol - amountCol - 2).clamp(10, 40);
+      final productCol = (rawWidth - qtyCol - amountCol - 2).clamp(10, 40);
       final headerLine =
           '${'CANT'.padRight(qtyCol)} ${'PRODUCTO'.padRight(productCol)} ${'IMPORTE'.padLeft(amountCol)}';
-      bytes += generator.text(
-        _normalize(headerLine),
-        styles: const PosStyles(bold: true),
-      );
-      bytes += generator.hr(ch: '-');
+      bytes += _rawLine(headerLine, bold: true);
+      bytes += _rawLine('-' * rawWidth);
       for (final item in items) {
         final lines = _buildItemLines(
           item: item,
           qtyCol: qtyCol,
           productCol: productCol,
           amountCol: amountCol,
-          lineWidth: lineWidth,
+          lineWidth: rawWidth,
         );
         for (final line in lines) {
-          bytes += generator.text(_normalize(line));
+          bytes += _rawLine(line);
         }
       }
     }
-    bytes += generator.hr(ch: '-');
+    bytes += _rawLine('-' * rawWidth);
 
     // ── TOTALES ───────────────────────────────────────────────────────────
     final ivaRate = tasaIgv ?? await ServicioConfiguracion.obtenerIGVActual();
@@ -422,40 +405,37 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     final igvCalc = igvValue ?? desglose.igv;
     final igvPercentLabel = (ivaRate * 100).toStringAsFixed(0);
 
-    final totalLineWidth = (lineWidth - 1).clamp(28, 47);
-    bytes += generator.text(
-        _normalize(_lineTotal('OP. GRAVADA', subtotalCalc, width: totalLineWidth)));
+    bytes += _rawLine(_lineTotal('OP. GRAVADA', subtotalCalc, width: rawWidth));
 
     if (ahorroMayorista > 0) {
-      bytes += generator.text(_normalize(
-          _lineTotal('Descuento', -ahorroMayorista, width: totalLineWidth)));
+      bytes +=
+          _rawLine(_lineTotal('Descuento', -ahorroMayorista, width: rawWidth));
     }
 
     if (metodoPago != null &&
         metodoPago.toLowerCase() == 'efectivo' &&
         montoRecibido != null &&
         montoRecibido > 0) {
-      bytes += generator.text(
-          _normalize(_lineTotal('Recibido', montoRecibido, width: totalLineWidth)));
+      bytes += _rawLine(_lineTotal('Recibido', montoRecibido, width: rawWidth));
       final vueltoCalc =
           (vuelto ?? (montoRecibido - total)).clamp(0, double.infinity);
-      bytes += generator.text(
-        _normalize(_lineTotal('Vuelto', vueltoCalc, width: totalLineWidth)),
-        styles: const PosStyles(bold: true),
+      bytes += _rawLine(
+        _lineTotal('Vuelto', vueltoCalc, width: rawWidth),
+        bold: true,
       );
     }
 
-    bytes += generator.text(_normalize(
-        _lineTotal('IGV ($igvPercentLabel%)', igvCalc, width: totalLineWidth)));
+    bytes +=
+        _rawLine(_lineTotal('IGV ($igvPercentLabel%)', igvCalc, width: rawWidth));
     bytes += generator.feed(1);
-    bytes += generator.text(
-      _normalize(_lineTotal('TOTAL A PAGAR', total, width: totalLineWidth)),
-      styles: const PosStyles(bold: true, height: PosTextSize.size2),
+    bytes += _rawLine(
+      _lineTotal('TOTAL A PAGAR', total, width: rawWidth),
+      bold: true,
+      doubleHeight: true,
     );
-    bytes += _printCentered(
-      generator,
-      _normalize('SON: ${total.toStringAsFixed(2)} SOLES'),
-      width: lineWidth,
+    bytes += _rawCentered(
+      'SON: ${total.toStringAsFixed(2)} SOLES',
+      width: rawWidth,
     );
 
     bytes += generator.feed(1);
@@ -496,7 +476,7 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
 
         if (qrContent.isNotEmpty) {
           bytes += generator.feed(1);
-          bytes += _printCentered(generator, qrTitulo, width: lineWidth);
+          bytes += _rawCentered(qrTitulo, width: rawWidth);
           bytes += _generarQrNativoCentrado(
             qrContent,
             moduleSize: is80mm ? 6 : 5,
@@ -509,47 +489,58 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     }
 
     // ── PIE DE TICKET ─────────────────────────────────────────────────────
-    bytes += generator.hr(ch: '-');
+    bytes += _rawLine('-' * rawWidth);
     if (esNotaVenta) {
-      bytes += _printCentered(generator, 'NOTA DE VENTA - CONTROL INTERNO', bold: true, width: lineWidth);
-      bytes += _printCentered(generator, 'ESTE DOCUMENTO NO TIENE VALIDEZ TRIBUTARIA', width: lineWidth);
+      bytes += _rawCentered(
+        'NOTA DE VENTA - CONTROL INTERNO',
+        bold: true,
+        width: rawWidth,
+      );
+      bytes += _rawCentered(
+        'ESTE DOCUMENTO NO TIENE VALIDEZ TRIBUTARIA',
+        width: rawWidth,
+      );
     } else {
       final tituloLegal = esFactura
           ? 'FACTURA ELECTRONICA'
           : 'BOLETA DE VENTA ELECTRONICA';
       if (tieneHashSunat) {
-        bytes += _printCentered(generator, 'REPRESENTACION IMPRESA DE LA', width: lineWidth);
-        bytes += _printCentered(generator, tituloLegal, bold: true, width: lineWidth);
-        bytes += _printCentered(generator, 'Hash: ${hashCpb!.trim()}', width: lineWidth);
-        bytes += _printCentered(generator, 'Consulte en sunat.gob.pe', width: lineWidth);
+        bytes += _rawCentered('REPRESENTACION IMPRESA DE LA', width: rawWidth);
+        bytes += _rawCentered(tituloLegal, bold: true, width: rawWidth);
+        bytes += _rawCentered('Hash: ${hashCpb!.trim()}', width: rawWidth);
+        bytes += _rawCentered('Consulte en sunat.gob.pe', width: rawWidth);
       } else {
-        bytes += _printCentered(generator, '$tituloLegal - PENDIENTE SUNAT', bold: true, width: lineWidth);
-        bytes += _printCentered(generator, 'Se validara al sincronizar en sunat.gob.pe', width: lineWidth);
+        bytes += _rawCentered(
+          '$tituloLegal - PENDIENTE SUNAT',
+          bold: true,
+          width: rawWidth,
+        );
+        bytes += _rawCentered(
+          'Se validara al sincronizar en sunat.gob.pe',
+          width: rawWidth,
+        );
       }
-      bytes += _printCentered(generator, 'Desde 1993 vendiendo a precios justos', width: lineWidth);
+      bytes += _rawCentered(
+        'Desde 1993 vendiendo a precios justos',
+        width: rawWidth,
+      );
     }
 
     final msgDespedida = config.mensajeDespedida.isNotEmpty
         ? config.mensajeDespedida
         : 'Gracias por su compra!';
-    bytes +=
-        _printCentered(generator, msgDespedida, bold: true, width: lineWidth);
+    bytes += _rawCentered(msgDespedida, bold: true, width: rawWidth);
 
     final terminosPref = (prefs.getString('thermal_terminos') ?? '').trim();
     final terminos = terminosPref.isNotEmpty
         ? terminosPref
         : 'CAMBIOS Y DEVOLUCIONES: Max. 48h con boleta/ticket y producto sin uso en empaque original. Luces probadas en tienda o liquidacion no tienen cambio.';
-    bytes += generator.hr(ch: '-');
-    for (final line in ServicioImpresion._wrapText(
-        _normalize(terminos), is80mm ? 64 : 42)) {
-      bytes += generator.text(
-        line,
-        styles: const PosStyles(
-          align: PosAlign.center,
-          fontType: PosFontType.fontB,
-        ),
-      );
-    }
+    bytes += _rawLine('-' * rawWidth);
+    bytes += _rawCentered(
+      terminos,
+      fontB: true,
+      width: is80mm ? 62 : 41,
+    );
 
     // Restaurar Font A antes del corte para no dejar Font B activo
     bytes += <int>[0x1B, 0x4D, 0x00];
@@ -741,6 +732,40 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
 
   String _normalize(String input) => ServicioImpresion.normalizeForEscPos(input);
 
+  List<int> _rawLine(
+    String text, {
+    bool bold = false,
+    bool doubleHeight = false,
+    bool fontB = false,
+    bool center = false,
+  }) {
+    final mode = (bold ? 0x08 : 0x00) | (doubleHeight ? 0x10 : 0x00);
+    final encoded =
+        const Latin1Codec(allowInvalid: true).encode('${_normalize(text)}\n');
+    return <int>[
+      0x1B, 0x61, center ? 0x01 : 0x00,
+      0x1B, 0x4D, fontB ? 0x01 : 0x00,
+      0x1B, 0x21, mode,
+      ...encoded,
+      0x1B, 0x21, 0x00,
+      0x1B, 0x4D, 0x00,
+      0x1B, 0x61, 0x00,
+    ];
+  }
+
+  List<int> _rawCentered(
+    String text, {
+    bool bold = false,
+    bool fontB = false,
+    int width = 31,
+  }) {
+    final out = <int>[];
+    for (final line in ServicioImpresion._wrapText(_normalize(text), width)) {
+      out.addAll(_rawLine(line, bold: bold, fontB: fontB, center: true));
+    }
+    return out;
+  }
+
   List<int> _printCentered(
     Generator generator,
     String text, {
@@ -774,15 +799,15 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     final name = _normalize(item.producto.nombre.trim().toUpperCase());
     final wrapped = ServicioImpresion._wrapText(
       name.isEmpty ? 'PRODUCTO' : name,
-      25,
+      24,
     );
     final qty = '${item.cantidad}'.padRight(4);
     final pUnit = item.precioActual.toStringAsFixed(2).padLeft(9);
     final imp = item.subtotal.toStringAsFixed(2).padLeft(9);
-    final firstDesc = (wrapped.isEmpty ? 'PRODUCTO' : wrapped.first).padRight(26);
+    final firstDesc = (wrapped.isEmpty ? 'PRODUCTO' : wrapped.first).padRight(25);
     final out = <String>['$qty$firstDesc$pUnit$imp'];
     for (int i = 1; i < wrapped.length; i++) {
-      out.add('${''.padRight(4)}${wrapped[i].padRight(26)}');
+      out.add('${''.padRight(4)}${wrapped[i].padRight(25)}');
     }
     return out;
   }
