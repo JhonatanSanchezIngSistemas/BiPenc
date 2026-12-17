@@ -101,10 +101,10 @@ class ColaImpresionRemota {
     }
   }
 
-  /// Envía los bytes en bloques de 256 B con pausa de 45 ms para evitar
+  /// Envía los bytes en bloques de 160 B con pausa de 45 ms para evitar
   /// desbordamiento del buffer SPP al imprimir logo y QR en la POS E802B.
   static Future<bool> _escribirEnBloques(List<int> bytes) async {
-    const chunkSize = 256;
+    const chunkSize = 160;
     for (var i = 0; i < bytes.length; i += chunkSize) {
       final end = (i + chunkSize < bytes.length) ? i + chunkSize : bytes.length;
       final ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end))

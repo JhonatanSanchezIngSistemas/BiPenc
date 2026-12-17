@@ -230,17 +230,18 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     ];
   }
 
-  /// Envía bytes a la impresora Bluetooth en bloques controlados para no desbordar
-  /// el buffer SPP al imprimir imágenes/QR raster.
+  /// Envía bytes a la impresora Bluetooth en bloques controlados de 160 B
+  /// con pausa de 45 ms para no desbordar el buffer SPP de la POS E802B
+  /// al imprimir franjas raster del logo.
   Future<bool> _writeBytesChunked(List<int> bytes) async {
-    const chunkSize = 512;
+    const chunkSize = 160;
     for (var i = 0; i < bytes.length; i += chunkSize) {
       final end = (i + chunkSize < bytes.length) ? i + chunkSize : bytes.length;
       final ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end))
           .timeout(const Duration(seconds: 6), onTimeout: () => false);
       if (!ok) return false;
       if (end < bytes.length) {
-        await Future<void>.delayed(const Duration(milliseconds: 35));
+        await Future<void>.delayed(const Duration(milliseconds: 45));
       }
     }
     return true;
@@ -507,7 +508,6 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
       if (tieneHashSunat) {
         bytes += _rawCentered('REPRESENTACION IMPRESA DE LA', width: rawWidth);
         bytes += _rawCentered(tituloLegal, bold: true, width: rawWidth);
-        bytes += _rawCentered('Hash: ${hashCpb!.trim()}', width: rawWidth);
         bytes += _rawCentered('Consulte en sunat.gob.pe', width: rawWidth);
       } else {
         bytes += _rawCentered(
@@ -520,15 +520,20 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
           width: rawWidth,
         );
       }
+    }
+
+    final msgDespedida = config.mensajeDespedida.trim().isNotEmpty
+        ? config.mensajeDespedida.trim()
+        : 'Gracias por su preferencia';
+    final msgLower = msgDespedida.toLowerCase();
+    if (!esNotaVenta &&
+        !msgLower.contains('1993') &&
+        !msgLower.contains('precios justos')) {
       bytes += _rawCentered(
         'Desde 1993 vendiendo a precios justos',
         width: rawWidth,
       );
     }
-
-    final msgDespedida = config.mensajeDespedida.isNotEmpty
-        ? config.mensajeDespedida
-        : 'Gracias por su compra!';
     bytes += _rawCentered(msgDespedida, bold: true, width: rawWidth);
 
     final terminosPref = (prefs.getString('thermal_terminos') ?? '').trim();
