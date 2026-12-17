@@ -49,5 +49,18 @@ void main() {
       expect(CalculadorFiscal.redondear(10.554), equals(10.55));
       expect(CalculadorFiscal.redondear(10.0), equals(10.0));
     });
+
+    test('Soporta tasa de IGV configurable en calcularSubtotal, calcularIgv y desglosar', () {
+      const total = 110.0;
+      const tasa = 0.10;
+
+      expect(CalculadorFiscal.calcularSubtotal(total, tasa: tasa), equals(100.0));
+      expect(CalculadorFiscal.calcularIgv(total, tasa: tasa), equals(10.0));
+
+      final desglose = CalculadorFiscal.desglosar(total, tasa: tasa);
+      expect(desglose.operacionGravada, equals(100.0));
+      expect(desglose.igv, equals(10.0));
+      expect(desglose.total, equals(110.0));
+    });
   });
 }

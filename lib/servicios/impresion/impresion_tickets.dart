@@ -431,9 +431,9 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
 
     // ── TOTALES ───────────────────────────────────────────────────────────
     final ivaRate = tasaIgv ?? await ServicioConfiguracion.obtenerIGVActual();
-    final desglose = UtilFiscal.calcularDesglose(total, tasa: ivaRate);
-    final subtotalCalc = subtotalSinIgv ?? desglose.$1;
-    final igvCalc = igvValue ?? desglose.$2;
+    final desglose = CalculadorFiscal.desglosar(total, tasa: ivaRate);
+    final subtotalCalc = subtotalSinIgv ?? desglose.operacionGravada;
+    final igvCalc = igvValue ?? desglose.igv;
     final igvPercentLabel = (ivaRate * 100).toStringAsFixed(0);
 
     bytes += generator.text(
@@ -604,7 +604,14 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
       Future<void>.delayed(const Duration(milliseconds: 2200), () async {
         try {
           await PrintBluetoothThermal.disconnect;
-        } catch (_) {}
+        } catch (e, st) {
+          RegistroApp.warn(
+            'Error liberando Bluetooth tras imprimir ticket',
+            tag: 'PRINT',
+            error: e,
+            stackTrace: st,
+          );
+        }
       });
     } else {
       await ColaImpresionRemota.publicarTrabajo(

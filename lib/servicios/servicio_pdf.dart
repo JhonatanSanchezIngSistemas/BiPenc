@@ -8,7 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
-import 'package:bipenc/utilidades/fiscal.dart';
+import 'package:bipenc/datos/logica/calculador_fiscal.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/sunat/generador_qr_sunat.dart';
@@ -42,9 +42,9 @@ class ServicioPdf {
         ? _mapItems(items)
         : await _fetchVentaItemsFallback(ventaId: ventaId, correlativo: correlativo);
 
-    final desglose = UtilFiscal.calcularDesglose(total, tasa: tasaIgv);
-    final subtotalCalc = subtotalSinIgv ?? desglose.$1;
-    final igvCalc = igvValue ?? desglose.$2;
+    final desglose = CalculadorFiscal.desglosar(total, tasa: tasaIgv);
+    final subtotalCalc = subtotalSinIgv ?? desglose.operacionGravada;
+    final igvCalc = igvValue ?? desglose.igv;
     final fechaStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
 
     final logo = await _loadLogo(empresa.logoUrl);

@@ -12,6 +12,7 @@ import '../../servicios/supabase/servicio_usuarios.dart';
 import '../../servicios/supabase/servicio_ventas.dart';
 import '../../servicios/supabase/servicio_monitoreo.dart';
 import '../../servicios/servicio_db_local.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 import 'componentes/tab_productos.dart';
 import 'componentes/tab_usuarios.dart';
@@ -147,7 +148,14 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     try {
       final enabled = await ServicioConfiguracion.getLiveCartsEnabled();
       if (mounted) setState(() => _liveCartsEnabled = enabled);
-    } catch (_) {}
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error cargando configuración de live carts en tablero admin',
+        tag: 'ADMIN',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   void _subscribeVentas() {

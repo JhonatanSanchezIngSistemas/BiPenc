@@ -653,7 +653,14 @@ class _PantallaLoginState extends State<PantallaLogin> {
             ServicioSesion().limpiarSesion();
             try {
               await ServicioBackend.cerrarSesion();
-            } catch (_) {}
+            } catch (e, st) {
+              RegistroApp.warn(
+                'Error cerrando sesión en backend remoto',
+                tag: 'AUTH',
+                error: e,
+                stackTrace: st,
+              );
+            }
             _checkSession();
           },
           child: const Text(

@@ -1,5 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class ServicioCamara {
   CameraController? _controller;
@@ -61,7 +62,14 @@ class ServicioCamara {
     if (_controller == null || !_controller!.value.isInitialized) {
       try {
         await initialize();
-      } catch (_) {}
+      } catch (e, st) {
+        RegistroApp.warn(
+          'Error re-inicializando cámara antes de capturar foto',
+          tag: 'CAMARA',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
 
     if (_controller == null || !_controller!.value.isInitialized) {

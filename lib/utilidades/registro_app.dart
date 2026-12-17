@@ -21,7 +21,9 @@ class RegistroApp {
       if (_logFile != null && await _logFile!.exists()) {
         await _logFile!.writeAsString('');
       }
-    } catch (_) {}
+    } catch (e, st) {
+      debugPrint('[RegistroApp] Error limpiando archivo de log: $e\n$st');
+    }
   }
 
   static void debug(String message, {String? tag}) {
@@ -114,7 +116,9 @@ class RegistroApp {
           }
         }
         await _logFile?.writeAsString('$line\n', mode: FileMode.append);
-      } catch (_) {}
+      } catch (e, st) {
+        debugPrint('[RegistroApp] Error escribiendo archivo de log: $e\n$st');
+      }
     });
   }
 }

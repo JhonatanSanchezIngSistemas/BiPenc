@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:bipenc/utilidades/registro_app.dart';
 import 'servicio_procesamiento_imagen.dart';
 
 class ResultadoFotoPedido {
@@ -59,7 +60,14 @@ class ServicioFotoPedido {
     } finally {
       try {
         await scanner?.close();
-      } catch (_) {}
+      } catch (e, st) {
+        RegistroApp.warn(
+          'Error cerrando escáner ML Kit de documentos',
+          tag: 'FOTO_PEDIDO',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
     return null;
   }

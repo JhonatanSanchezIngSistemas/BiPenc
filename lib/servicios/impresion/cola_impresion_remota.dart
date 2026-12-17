@@ -107,6 +107,13 @@ class ColaImpresionRemota {
     await Future<void>.delayed(const Duration(milliseconds: 1200));
     try {
       await PrintBluetoothThermal.disconnect;
-    } catch (_) {}
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error liberando conexión Bluetooth tras impresión remota',
+        tag: 'PRINT_MESH',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 }

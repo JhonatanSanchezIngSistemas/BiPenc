@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Modelo para tabla order_lists en Supabase
 /// Representa una lista de pedidos de papel capturada como foto
@@ -292,7 +293,21 @@ class PedidoMetaCodec {
           notes == null || notes.isEmpty ? null : notes,
         );
       }
-    } catch (_) {}
+    } on FormatException catch (e, st) {
+      RegistroApp.warn(
+        'Metadatos JSON inválidos en notas de pedido',
+        tag: 'PEDIDO',
+        error: e,
+        stackTrace: st,
+      );
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error parseando metadatos de pedido',
+        tag: 'PEDIDO',
+        error: e,
+        stackTrace: st,
+      );
+    }
     return (const PedidoMeta(), value);
   }
 }

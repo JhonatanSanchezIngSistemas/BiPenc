@@ -14,7 +14,7 @@ import '../../servicios/servicio_impresion.dart';
 import '../../servicios/servicio_backend.dart';
 import '../../servicios/servicio_sesion.dart';
 import '../../servicios/sunat/servicio_sunat.dart';
-import '../../utilidades/fiscal.dart';
+import 'package:bipenc/datos/logica/calculador_fiscal.dart';
 import '../../utilidades/registro_app.dart';
 
 class PantallaBoletas extends StatefulWidget {
@@ -116,13 +116,13 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
 
     final total = ((row['total'] ?? 0) as num).toDouble();
     final ivaRate = await ServicioConfiguracion.obtenerIGVActual();
-    final desglose = UtilFiscal.calcularDesglose(total, tasa: ivaRate);
+    final desglose = CalculadorFiscal.desglosar(total, tasa: ivaRate);
     final subtotal = row['subtotal'] != null
-        ? double.tryParse(row['subtotal'].toString()) ?? desglose.$1
-        : desglose.$1;
+        ? double.tryParse(row['subtotal'].toString()) ?? desglose.operacionGravada
+        : desglose.operacionGravada;
     final igv = row['igv'] != null
-        ? double.tryParse(row['igv'].toString()) ?? desglose.$2
-        : desglose.$2;
+        ? double.tryParse(row['igv'].toString()) ?? desglose.igv
+        : desglose.igv;
 
     final correlativo = row['correlativo']?.toString();
     final corrUpper = (correlativo ?? '').toUpperCase();

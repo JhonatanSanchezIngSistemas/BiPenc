@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../servicios/servicio_db_local.dart';
 import '../../servicios/servicio_backend.dart';
 import '../../servicios/servicio_yape.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class PantallaCierreCaja extends StatefulWidget {
   const PantallaCierreCaja({super.key});
@@ -49,7 +50,14 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
     try {
       cloud = await ServicioYape.obtenerResumenVentasDelDia(_fechaSeleccionada);
       yapes = await ServicioYape.obtenerYapesDelDia(_fechaSeleccionada);
-    } catch (_) {}
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error consultando resumen de ventas o Yapes del día en nube',
+        tag: 'CIERRE_CAJA',
+        error: e,
+        stackTrace: st,
+      );
+    }
     if (!mounted) return;
     setState(() {
       _turnoId = turno == null ? null : (turno['id'] as num).toInt();

@@ -8,25 +8,33 @@ class CalculadorFiscal {
 
   /// Calcula la base imponible (operación gravada) a partir del total con IGV incluido.
   /// Fórmula SUNAT: Subtotal = Total / (1 + Tasa)
-  static double calcularSubtotal(double totalConIgv) {
+  static double calcularSubtotal(
+    double totalConIgv, {
+    double tasa = tasaIgv,
+  }) {
     if (totalConIgv <= 0) return 0.0;
-    return redondear(totalConIgv / (1.0 + tasaIgv));
+    return redondear(totalConIgv / (1.0 + tasa));
   }
 
   /// Calcula el monto del IGV a partir del total con IGV incluido.
   /// Fórmula SUNAT: IGV = Total - Subtotal
-  static double calcularIgv(double totalConIgv) {
+  static double calcularIgv(
+    double totalConIgv, {
+    double tasa = tasaIgv,
+  }) {
     if (totalConIgv <= 0) return 0.0;
-    final subtotal = calcularSubtotal(totalConIgv);
+    final subtotal = calcularSubtotal(totalConIgv, tasa: tasa);
     return redondear(totalConIgv - subtotal);
   }
 
   /// Desglosa un monto total en sus componentes fiscales exactos:
   /// Retorna un record con `(operacionGravada, igv, total)`.
   static ({double operacionGravada, double igv, double total}) desglosar(
-      double totalConIgv) {
-    final gravada = calcularSubtotal(totalConIgv);
-    final montoIgv = redondear(totalConIgv - gravada);
+    double totalConIgv, {
+    double tasa = tasaIgv,
+  }) {
+    final gravada = calcularSubtotal(totalConIgv, tasa: tasa);
+    final montoIgv = calcularIgv(totalConIgv, tasa: tasa);
     final totalFinal = redondear(gravada + montoIgv);
     return (
       operacionGravada: gravada,

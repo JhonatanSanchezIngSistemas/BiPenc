@@ -23,6 +23,7 @@ import 'package:bipenc/servicios/servicio_seguridad.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_supabase.dart';
 import 'package:bipenc/servicios/supabase/servicio_configuracion.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 import '../servicio_backend_mock_test.dart' as mock_backend;
 
@@ -444,7 +445,7 @@ void main() {
       expect(docId, equals('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'));
       expect(capturedRpcBody, isNotNull);
       expect(capturedRpcBody!['p_idempotency_key'], equals(key));
-      expect(capturedRpcBody!['p_permitir_sin_stock'], isFalse);
+      expect(capturedRpcBody!['p_permitir_sin_stock'], isTrue);
 
       final pVenta = capturedRpcBody!['p_venta'] as Map<String, dynamic>;
       expect(pVenta['sunat_tipo_cod'], equals('NV'));
@@ -465,6 +466,66 @@ void main() {
       final pPagos = capturedRpcBody!['p_pagos'] as List<dynamic>;
       expect(pPagos.length, equals(1));
       expect((pPagos.first as Map<String, dynamic>)['monto'], equals(110.0));
+    });
+
+    test('emite registro [VENTA_SIN_STOCK] al vender ítems sin stock suficiente',
+        () async {
+      await RegistroApp.limpiarLogs();
+      final client = _buildMockSupabaseClient((req) async {
+        if (req.url.path.endsWith('/rest/v1/perfiles')) {
+          return _jsonResponse([], request: req);
+        }
+        if (req.url.path.endsWith('/rest/v1/rpc/registrar_venta_v2')) {
+          return _jsonResponse(
+            {'venta_id': '11111111-2222-4333-8444-555555555555'},
+            request: req,
+          );
+        }
+        return _jsonResponse({}, status: 404, request: req);
+      });
+      addTearDown(client.dispose);
+      ServicioSupabase.clientOverride = client;
+
+      final prodSinStock = _crearProductoDocena(id: '88').copyWith(
+        nombre: 'Cuaderno Sin Stock',
+        stockActual: 0,
+      );
+      final venta = Venta(
+        id: 'B001-00099',
+        correlativo: 'B001-00099',
+        serie: 'B001',
+        fecha: DateTime(2026, 12, 7, 16, 0),
+        tipoComprobante: TipoComprobante.boleta,
+        documentoCliente: '00000000',
+        operacionGravada: 101.69,
+        igv: 18.31,
+        total: 120.0,
+        metodoPago: MetodoPago.efectivo,
+        montoRecibido: 120.0,
+        vuelto: 0.0,
+        idempotencyKey: '33333333-4444-4555-8666-777777777777',
+        items: [
+          ItemCarrito(
+            producto: prodSinStock,
+            presentacion: prodSinStock.presentaciones.first,
+            cantidad: 1,
+          ),
+        ],
+      );
+
+      final (ok, docId) = await ServicioSupabase.insertarVentaWaterfall(venta);
+      expect(ok, isTrue);
+      expect(docId, equals('11111111-2222-4333-8444-555555555555'));
+
+      final logsSinStock = RegistroApp.obtenerLogs()
+          .where((l) => l.contains('[VENTA_SIN_STOCK]'))
+          .toList();
+      expect(logsSinStock, isNotEmpty);
+      expect(logsSinStock.first, contains('venta_id=11111111-2222-4333-8444-555555555555'));
+      expect(logsSinStock.first, contains('correlativo=B001-00099'));
+      expect(logsSinStock.first, contains('producto_id=88'));
+      expect(logsSinStock.first, contains('nombre="Cuaderno Sin Stock"'));
+      expect(logsSinStock.first, contains('cantidad=1'));
     });
 
     test('envia p_pagos vacio cuando total <= 0 y preserva cola ante red caída',

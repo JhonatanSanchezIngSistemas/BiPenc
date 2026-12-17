@@ -326,7 +326,14 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           if (f.path == imagenPath) continue;
           if (await f.exists()) await f.delete();
         }
-      } catch (_) {}
+      } catch (e, st) {
+        RegistroApp.warn(
+          'Error limpiando archivos temporales de foto de pedido',
+          tag: 'PEDIDOS',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
   }
 

@@ -170,7 +170,14 @@ class ServicioSesion extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_cachePerfilKey, jsonEncode(perfil.toMap()));
-    } catch (_) {}
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error guardando caché local de perfil',
+        tag: 'SESSION',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   Future<Perfil?> _leerPerfilCacheado() async {
@@ -190,7 +197,14 @@ class ServicioSesion extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_cachePerfilKey);
-    } catch (_) {}
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error limpiando caché local de perfil',
+        tag: 'SESSION',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   /// Establece un perfil administrativo local para acceso offline o maestro.

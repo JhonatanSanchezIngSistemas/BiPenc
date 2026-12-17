@@ -13,7 +13,7 @@ import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:bipenc/servicios/servicio_configuracion.dart';
 import 'impresion/cola_impresion_remota.dart';
-import 'package:bipenc/utilidades/fiscal.dart';
+import 'package:bipenc/datos/logica/calculador_fiscal.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/base/llaves.dart';
 import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
