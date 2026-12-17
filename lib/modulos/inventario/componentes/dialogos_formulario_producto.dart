@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 /// Muestra selector inferior para elegir cámara o galería.
 void mostrarSelectorFuenteFoto(
@@ -12,7 +13,7 @@ void mostrarSelectorFuenteFoto(
       child: Wrap(
         children: [
           ListTile(
-            leading: const Icon(Icons.camera_alt, color: Colors.teal),
+            leading: const Icon(Icons.camera_alt, color: TokensColor.primario),
             title: const Text('Tomar foto con cámara'),
             onTap: () {
               Navigator.pop(ctx);
@@ -20,7 +21,8 @@ void mostrarSelectorFuenteFoto(
             },
           ),
           ListTile(
-            leading: const Icon(Icons.photo_library, color: Colors.teal),
+            leading:
+                const Icon(Icons.photo_library, color: TokensColor.primario),
             title: const Text('Seleccionar de galería / archivos'),
             onTap: () {
               Navigator.pop(ctx);
@@ -42,26 +44,30 @@ Future<bool> mostrarDialogoSkuDuplicado(
   final res = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: const Row(children: [
-        Icon(Icons.warning, color: Colors.amber),
+        Icon(Icons.warning, color: TokensColor.advertencia),
         SizedBox(width: 8),
-        Text('SKU Duplicado', style: TextStyle(color: Colors.white)),
+        Text('SKU Duplicado',
+            style: TextStyle(color: TokensColor.textoPrimario)),
       ]),
       content: Text(
         'El código "$sku" ya existe en el sistema (ID: $existingId).\n\n'
         '¿Deseas editar el producto existente o usar otro código?',
-        style: const TextStyle(color: Colors.white70),
+        style: const TextStyle(color: TokensColor.textoSecundario),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
           child: const Text('Usar otro código',
-              style: TextStyle(color: Colors.white54)),
+              style: TextStyle(color: TokensColor.textoSecundario)),
         ),
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+          style: FilledButton.styleFrom(
+            backgroundColor: TokensColor.advertencia,
+            foregroundColor: Colors.white,
+          ),
           onPressed: () => Navigator.pop(ctx, true),
           icon: const Icon(Icons.edit, size: 16),
           label: const Text('Editar existente'),
@@ -78,16 +84,16 @@ Future<String?> mostrarDialogoNuevaCategoria(BuildContext context) async {
   final result = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: Colors.grey.shade900,
-      title:
-          const Text('Nueva Categoría', style: TextStyle(color: Colors.white)),
+      backgroundColor: TokensColor.superficie,
+      title: const Text('Nueva Categoría',
+          style: TextStyle(color: TokensColor.textoPrimario)),
       content: TextField(
         controller: ctrl,
         autofocus: true,
-        style: const TextStyle(color: Colors.white),
+        style: const TextStyle(color: TokensColor.textoPrimario),
         decoration: const InputDecoration(
           hintText: 'Ej: Termos, Regalos...',
-          hintStyle: TextStyle(color: Colors.white24),
+          hintStyle: TextStyle(color: TokensColor.textoMuted),
         ),
       ),
       actions: [
@@ -114,12 +120,12 @@ Future<bool> mostrarDialogoEliminarCategoria(
   final res = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       title: const Text('Eliminar categoría',
-          style: TextStyle(color: Colors.white)),
+          style: TextStyle(color: TokensColor.textoPrimario)),
       content: Text(
         'Se intentará eliminar "$categoria" si no tiene productos asociados.',
-        style: const TextStyle(color: Colors.white70),
+        style: const TextStyle(color: TokensColor.textoSecundario),
       ),
       actions: [
         TextButton(
@@ -127,7 +133,10 @@ Future<bool> mostrarDialogoEliminarCategoria(
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+          style: FilledButton.styleFrom(
+            backgroundColor: TokensColor.error,
+            foregroundColor: Colors.white,
+          ),
           onPressed: () => Navigator.pop(ctx, true),
           child: const Text('Eliminar'),
         ),

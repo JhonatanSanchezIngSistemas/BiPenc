@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class SuperposicionPedido extends StatelessWidget {
   final String fotoUrl;
@@ -17,7 +18,7 @@ class SuperposicionPedido extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             child: Container(
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white24),
+                border: Border.all(color: TokensColor.borde),
               ),
               width: 90,
               height: 90,
@@ -25,9 +26,9 @@ class SuperposicionPedido extends StatelessWidget {
                 fotoUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(
-                  color: Colors.grey.shade800,
+                  color: TokensColor.superficieElevada,
                   alignment: Alignment.center,
-                  child: const Icon(Icons.broken_image, color: Colors.white54),
+                  child: const Icon(Icons.broken_image, color: TokensColor.textoMuted),
                 ),
               ),
             ),
@@ -42,7 +43,7 @@ class SuperposicionPedido extends StatelessWidget {
     bool sharpen = false;
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.black,
+      backgroundColor: TokensColor.superficie,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
@@ -56,7 +57,7 @@ class SuperposicionPedido extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: TokensColor.borde,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -70,10 +71,10 @@ class SuperposicionPedido extends StatelessWidget {
                     fit: BoxFit.contain,
                     errorBuilder: (_, __, ___) => Container(
                       height: 200,
-                      color: Colors.grey.shade900,
+                      color: TokensColor.superficieElevada,
                       alignment: Alignment.center,
                       child: const Text('No se pudo cargar la foto',
-                          style: TextStyle(color: Colors.white70)),
+                          style: TextStyle(color: TokensColor.textoSecundario)),
                     ),
                   ),
                 ),
@@ -87,11 +88,11 @@ class SuperposicionPedido extends StatelessWidget {
                         setState(() => invert = !invert);
                       },
                       icon: const Icon(Icons.invert_colors,
-                          color: Colors.tealAccent),
+                          color: TokensColor.primario),
                       label: Text(invert ? 'Color normal' : 'Invertir',
-                          style: const TextStyle(color: Colors.white)),
+                          style: const TextStyle(color: TokensColor.textoPrimario)),
                       style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.white24)),
+                          side: const BorderSide(color: TokensColor.borde)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -101,11 +102,11 @@ class SuperposicionPedido extends StatelessWidget {
                         setState(() => sharpen = !sharpen);
                       },
                       icon: const Icon(Icons.auto_fix_high,
-                          color: Colors.tealAccent),
+                          color: TokensColor.primario),
                       label: Text(sharpen ? 'Normal' : 'Mejorar',
-                          style: const TextStyle(color: Colors.white)),
+                          style: const TextStyle(color: TokensColor.textoPrimario)),
                       style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.white24)),
+                          side: const BorderSide(color: TokensColor.borde)),
                     ),
                   ),
                 ],
@@ -118,11 +119,11 @@ class SuperposicionPedido extends StatelessWidget {
                       onPressed: () {
                         Share.shareUri(Uri.parse(fotoUrl));
                       },
-                      icon: const Icon(Icons.share, color: Colors.tealAccent),
+                      icon: const Icon(Icons.share, color: TokensColor.primario),
                       label: const Text('Compartir',
-                          style: TextStyle(color: Colors.white)),
+                          style: TextStyle(color: TokensColor.textoPrimario)),
                       style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.white24)),
+                          side: const BorderSide(color: TokensColor.borde)),
                     ),
                   ),
                   const SizedBox(width: 8),

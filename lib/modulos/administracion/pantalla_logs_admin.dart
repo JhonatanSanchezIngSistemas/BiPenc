@@ -171,9 +171,9 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
   Widget _buildCabeceraFiltros() {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(bottom: BorderSide(color: Colors.grey.shade300)),
+      decoration: const BoxDecoration(
+        color: TokensColor.superficie,
+        border: Border(bottom: BorderSide(color: TokensColor.borde)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,9 +211,9 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
+          const Text(
             'Retención automática: 90 días (purga semanal domingos 03:00 UTC)',
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11, color: TokensColor.textoSecundario),
           ),
         ],
       ),
@@ -240,7 +240,7 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: const BorderSide(color: TokensColor.borde),
       ),
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -278,14 +278,14 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             '$fechaStr · $usuario${rol.isNotEmpty ? ' ($rol)' : ''} · Desde: $origen',
-            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+            style: const TextStyle(fontSize: 11.5, color: TokensColor.textoSecundario),
           ),
         ),
         children: [
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(10),
-            color: Colors.grey.shade100,
+            color: TokensColor.superficieElevada,
             child: SelectableText(
               detalleJson,
               style: const TextStyle(fontFamily: 'monospace', fontSize: 11),

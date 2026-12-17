@@ -6,6 +6,7 @@ import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/servicios/servicio_inventario.dart';
 import 'package:bipenc/servicios/servicio_procesamiento_imagen.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 /// Modal para procesamiento en lote de fotos en crudo con IA.
 /// Aisla el producto eliminando el fondo y genera WebP optimizado (<100 KB).
@@ -36,12 +37,13 @@ class _ModalProcesarBorradoresIaState extends State<ModalProcesarBorradoresIa> {
     final progreso = total > 0 ? (_indiceActual / total).clamp(0.0, 1.0) : 0.0;
 
     return AlertDialog(
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       title: const Row(
         children: [
-          Icon(Icons.auto_awesome, color: Colors.amberAccent),
+          Icon(Icons.auto_awesome, color: TokensColor.dorado),
           SizedBox(width: 8),
-          Text('Procesador IA en Lote', style: TextStyle(color: Colors.white, fontSize: 18)),
+          Text('Procesador IA en Lote',
+              style: TextStyle(color: TokensColor.textoPrimario, fontSize: 18)),
         ],
       ),
       content: SizedBox(
@@ -54,8 +56,9 @@ class _ModalProcesarBorradoresIaState extends State<ModalProcesarBorradoresIa> {
             const SizedBox(height: 16),
             LinearProgressIndicator(
               value: _enProceso ? progreso : (_indiceActual > 0 ? 1.0 : 0.0),
-              backgroundColor: Colors.white12,
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.tealAccent),
+              backgroundColor: TokensColor.borde,
+              valueColor:
+                  const AlwaysStoppedAnimation<Color>(TokensColor.primario),
             ),
             const SizedBox(height: 12),
             _buildMensajeEstado(total),
@@ -69,7 +72,7 @@ class _ModalProcesarBorradoresIaState extends State<ModalProcesarBorradoresIa> {
   Widget _buildDescripcion(int total) {
     return Text(
       'Se aislarán $total prendas eliminando el fondo con IA y optimizándolas a WebP transparente (<100 KB) para catálogo.',
-      style: const TextStyle(color: Colors.white70, fontSize: 13),
+      style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 13),
     );
   }
 
@@ -77,7 +80,7 @@ class _ModalProcesarBorradoresIaState extends State<ModalProcesarBorradoresIa> {
     return Text(
       _enProceso ? 'Procesando $_indiceActual de $total: $_estadoMensaje' : _estadoMensaje,
       style: TextStyle(
-        color: _enProceso ? Colors.amberAccent : Colors.tealAccent,
+        color: _enProceso ? TokensColor.advertencia : TokensColor.primario,
         fontSize: 12,
         fontWeight: FontWeight.w600,
       ),
@@ -89,17 +92,22 @@ class _ModalProcesarBorradoresIaState extends State<ModalProcesarBorradoresIa> {
       return [
         const Padding(
           padding: EdgeInsets.all(8.0),
-          child: Text('Procesando...', style: TextStyle(color: Colors.white38, fontSize: 12)),
+          child: Text('Procesando...',
+              style: TextStyle(color: TokensColor.textoMuted, fontSize: 12)),
         ),
       ];
     }
     return [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cerrar', style: TextStyle(color: Colors.white54)),
+        child: const Text('Cerrar',
+            style: TextStyle(color: TokensColor.textoSecundario)),
       ),
       FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: Colors.teal),
+        style: FilledButton.styleFrom(
+          backgroundColor: TokensColor.primario,
+          foregroundColor: Colors.white,
+        ),
         icon: const Icon(Icons.play_arrow, size: 18),
         label: const Text('Comenzar IA'),
         onPressed: total == 0 ? null : _iniciarProcesamiento,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 /// REFACTOR: Selector de método de pago y captura de montos.
 class SelectorPago extends StatelessWidget {
@@ -51,17 +52,17 @@ class SelectorPago extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
                       color: isActive
-                          ? Colors.teal
-                          : Colors.white.withValues(alpha: 0.07),
+                          ? TokensColor.primario
+                          : TokensColor.superficie,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                           color:
-                              isActive ? Colors.tealAccent : Colors.white12),
+                              isActive ? TokensColor.primario : TokensColor.borde),
                       boxShadow: isActive
                           ? [
                               BoxShadow(
-                                  color: Colors.tealAccent
-                                      .withValues(alpha: 0.3),
+                                  color: TokensColor.primario
+                                      .withValues(alpha: 0.2),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3))
                             ]
@@ -71,7 +72,7 @@ class SelectorPago extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color:
-                                isActive ? Colors.black : Colors.white70,
+                                isActive ? Colors.white : TokensColor.textoSecundario,
                             fontSize: 12,
                             fontWeight: FontWeight.w700)),
                   ),
@@ -89,20 +90,21 @@ class SelectorPago extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(vertical: 10),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: TokensColor.superficie,
                   borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: TokensColor.borde),
                 ),
                 width: 180,
                 height: 220,
                 child: const Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.qr_code_2, size: 120, color: Colors.black87),
+                    Icon(Icons.qr_code_2, size: 120, color: TokensColor.textoPrimario),
                     SizedBox(height: 12),
                     Text('QR Estático Negocio',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            color: Colors.black87,
+                            color: TokensColor.textoPrimario,
                             fontWeight: FontWeight.w700)),
                   ],
                 ),
@@ -110,8 +112,8 @@ class SelectorPago extends StatelessWidget {
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                     backgroundColor:
-                        vueltoConfirmado ? Colors.green : Colors.teal,
-                    foregroundColor: Colors.black,
+                        vueltoConfirmado ? TokensColor.exito : TokensColor.primario,
+                    foregroundColor: Colors.white,
                     minimumSize: const Size(180, 44)),
                 onPressed: onConfirmVuelto,
                 icon: Icon(vueltoConfirmado
@@ -145,7 +147,7 @@ class SelectorPago extends StatelessWidget {
         children: [
           const Text(
             'Paso 1: escribe o toca un atajo de monto',
-            style: TextStyle(color: Colors.white38, fontSize: 12),
+            style: TextStyle(color: TokensColor.textoMuted, fontSize: 12),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -163,20 +165,20 @@ class SelectorPago extends StatelessWidget {
             controller: montoCtrl,
             keyboardType:
                 const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(color: Colors.white, fontSize: 20),
+            style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 20),
             onChanged: (_) => onMontoChanged(),
             decoration: const InputDecoration(
               labelText: 'Monto recibido',
-              labelStyle: TextStyle(color: Colors.white54),
+              labelStyle: TextStyle(color: TokensColor.textoSecundario),
               prefixText: 'S/. ',
               prefixStyle: TextStyle(
-                  color: Colors.teal,
+                  color: TokensColor.primario,
                   fontWeight: FontWeight.bold,
                   fontSize: 20),
               enabledBorder:
-                  UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                  UnderlineInputBorder(borderSide: BorderSide(color: TokensColor.borde)),
               focusedBorder:
-                  UnderlineInputBorder(borderSide: BorderSide(color: Colors.tealAccent)),
+                  UnderlineInputBorder(borderSide: BorderSide(color: TokensColor.bordeFoco)),
             ),
           ),
         ],
@@ -188,9 +190,9 @@ class SelectorPago extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.2),
+        color: TokensColor.superficieElevada,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: TokensColor.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,12 +201,12 @@ class SelectorPago extends StatelessWidget {
           _rowResumen('Recibido', pos.montoRecibido),
           const SizedBox(height: 6),
           const Text('Vuelto calculado',
-              style: TextStyle(color: Colors.white70, fontSize: 12)),
+              style: TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text('S/.${pos.vuelto.toStringAsFixed(2)}',
                 style: const TextStyle(
-                    color: Colors.greenAccent,
+                    color: TokensColor.exito,
                     fontSize: 44,
                     fontWeight: FontWeight.w900)),
           ),
@@ -213,8 +215,8 @@ class SelectorPago extends StatelessWidget {
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor:
-                    vueltoConfirmado ? Colors.greenAccent : Colors.white12,
-                foregroundColor: vueltoConfirmado ? Colors.black : Colors.white,
+                    vueltoConfirmado ? TokensColor.exito : TokensColor.primarioContenedor,
+                foregroundColor: vueltoConfirmado ? Colors.white : TokensColor.primario,
               ),
               onPressed: onConfirmVuelto,
               icon: const Icon(Icons.handshake_outlined),
@@ -229,10 +231,10 @@ class SelectorPago extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.check_circle_outline,
-                    size: 16, color: Colors.greenAccent),
+                    size: 16, color: TokensColor.exito),
                 SizedBox(width: 6),
                 Text('Pago exacto — sin vuelto',
-                    style: TextStyle(color: Colors.greenAccent, fontSize: 12)),
+                    style: TextStyle(color: TokensColor.exito, fontSize: 12)),
               ],
             ),
           ],
@@ -245,8 +247,8 @@ class SelectorPago extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        border: Border.all(color: Colors.white12),
+        color: TokensColor.superficie,
+        border: Border.all(color: TokensColor.borde),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -254,7 +256,7 @@ class SelectorPago extends StatelessWidget {
         children: [
           Text(title,
               style: const TextStyle(
-                  color: Colors.white70,
+                  color: TokensColor.textoSecundario,
                   fontWeight: FontWeight.w600,
                   fontSize: 13)),
           const SizedBox(height: 8),
@@ -268,9 +270,9 @@ class SelectorPago extends StatelessWidget {
     return ActionChip(
       label: Text(label,
           style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.w600)),
-      backgroundColor: Colors.white.withValues(alpha: 0.08),
-      side: const BorderSide(color: Colors.white24),
+              color: TokensColor.textoPrimario, fontWeight: FontWeight.w600)),
+      backgroundColor: TokensColor.superficieElevada,
+      side: const BorderSide(color: TokensColor.borde),
       onPressed: () => onQuickAmount(value),
     );
   }
@@ -282,10 +284,10 @@ class SelectorPago extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label,
-              style: const TextStyle(color: Colors.white60, fontSize: 12)),
+              style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
           Text('S/.${value.toStringAsFixed(2)}',
               style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w600)),
+                  color: TokensColor.textoPrimario, fontWeight: FontWeight.w600)),
         ],
       ),
     );

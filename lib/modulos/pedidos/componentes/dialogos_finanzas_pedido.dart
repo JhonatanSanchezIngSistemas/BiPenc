@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import '../../../datos/modelos/pedido.dart';
 import '../../../servicios/servicio_pedidos.dart';
 
@@ -14,16 +15,16 @@ class DialogosFinanzasPedido {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
+        backgroundColor: TokensColor.superficie,
         title: const Text('Registrar Abono',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: TokensColor.textoPrimario)),
         content: TextField(
           controller: ctrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: TokensColor.textoPrimario),
           decoration: const InputDecoration(
             labelText: 'Monto abonado (S/.)',
-            labelStyle: TextStyle(color: Colors.white54),
+            labelStyle: TextStyle(color: TokensColor.textoSecundario),
           ),
         ),
         actions: [
@@ -45,7 +46,8 @@ class DialogosFinanzasPedido {
       if (!context.mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Monto inválido'), backgroundColor: Colors.red),
+            content: Text('Monto inválido'),
+            backgroundColor: TokensColor.error),
       );
       return null;
     }
@@ -61,7 +63,7 @@ class DialogosFinanzasPedido {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('No se pudo guardar abono'),
-            backgroundColor: Colors.red),
+            backgroundColor: TokensColor.error),
       );
       return null;
     }
@@ -73,7 +75,7 @@ class DialogosFinanzasPedido {
               ? 'Lista cancelada totalmente'
               : 'Abono registrado',
         ),
-        backgroundColor: Colors.teal,
+        backgroundColor: TokensColor.exito,
       ),
     );
 
@@ -94,8 +96,9 @@ class DialogosFinanzasPedido {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
-        title: const Text('Editar Datos', style: TextStyle(color: Colors.white)),
+        backgroundColor: TokensColor.superficie,
+        title: const Text('Editar Datos',
+            style: TextStyle(color: TokensColor.textoPrimario)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -103,18 +106,18 @@ class DialogosFinanzasPedido {
               controller: totalCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: TokensColor.textoPrimario),
               decoration: const InputDecoration(labelText: 'Total lista'),
             ),
             TextField(
               controller: telCtrl,
               keyboardType: TextInputType.phone,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: TokensColor.textoPrimario),
               decoration: const InputDecoration(labelText: 'Teléfono'),
             ),
             TextField(
               controller: respCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: TokensColor.textoPrimario),
               decoration: const InputDecoration(labelText: 'Responsable'),
             ),
           ],
@@ -136,7 +139,8 @@ class DialogosFinanzasPedido {
       if (!context.mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Total inválido'), backgroundColor: Colors.red),
+            content: Text('Total inválido'),
+            backgroundColor: TokensColor.error),
       );
       return null;
     }
@@ -156,7 +160,7 @@ class DialogosFinanzasPedido {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('No se pudo actualizar'),
-            backgroundColor: Colors.red),
+            backgroundColor: TokensColor.error),
       );
       return null;
     }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../servicios/supabase/servicio_usuarios.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class TabUsuarios extends StatefulWidget {
   final List<Map<String, dynamic>> usuarios;
@@ -64,16 +65,20 @@ class _TabUsuariosState extends State<TabUsuarios> {
                 child: TextField(
                   controller: _searchCtrl,
                   onChanged: (_) => setState(() {}),
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: TokensColor.textoPrimario),
                   decoration: InputDecoration(
                     hintText: 'Buscar usuario (nombre, alias)',
-                    hintStyle: const TextStyle(color: Colors.white38),
-                    prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                    hintStyle: const TextStyle(color: TokensColor.textoMuted),
+                    prefixIcon: const Icon(Icons.search, color: TokensColor.textoSecundario),
                     filled: true,
-                    fillColor: const Color(0xFF141C2B),
+                    fillColor: TokensColor.superficie,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                      borderSide: const BorderSide(color: TokensColor.borde),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: TokensColor.borde),
                     ),
                   ),
                 ),
@@ -91,7 +96,7 @@ class _TabUsuariosState extends State<TabUsuarios> {
           child: filtrados.isEmpty
               ? const Center(
                   child: Text('Sin usuarios coincidentes',
-                      style: TextStyle(color: Colors.white54)))
+                      style: TextStyle(color: TokensColor.textoSecundario)))
               : ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: filtrados.length,
@@ -105,18 +110,18 @@ class _TabUsuariosState extends State<TabUsuarios> {
                     final estado = (u['estado'] ?? 'ACTIVO').toString().toUpperCase();
 
                     return Card(
-                      color: Colors.grey.shade900,
+                      color: TokensColor.superficie,
                       margin: const EdgeInsets.only(bottom: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: Colors.white10),
+                        side: const BorderSide(color: TokensColor.borde),
                       ),
                       child: ListTile(
                         title: Text('$nombre $apellido',
                             style: const TextStyle(
-                                color: Colors.white, fontWeight: FontWeight.bold)),
+                                color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
                         subtitle: Text('Alias: $alias • Estado: $estado',
-                            style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                            style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -124,7 +129,7 @@ class _TabUsuariosState extends State<TabUsuarios> {
                               value: const {'ADMIN', 'ALMACEN', 'VENTAS'}.contains(rol)
                                   ? rol
                                   : 'VENTAS',
-                              dropdownColor: Colors.grey.shade900,
+                              dropdownColor: TokensColor.superficie,
                               underline: const SizedBox.shrink(),
                               items: const [
                                 DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
@@ -138,8 +143,8 @@ class _TabUsuariosState extends State<TabUsuarios> {
                             ),
                             const SizedBox(width: 6),
                             PopupMenuButton<String>(
-                              icon: const Icon(Icons.more_vert, color: Colors.white54),
-                              color: const Color(0xFF1A1A2E),
+                              icon: const Icon(Icons.more_vert, color: TokensColor.textoSecundario),
+                              color: TokensColor.superficie,
                               onSelected: (value) async {
                                 if (value == 'RESET_PASS') {
                                   await _resetPasswordDialog(context, id, '$nombre $apellido');
@@ -154,19 +159,19 @@ class _TabUsuariosState extends State<TabUsuarios> {
                               itemBuilder: (context) => [
                                 const PopupMenuItem(
                                   value: 'ACTIVO',
-                                  child: Text('ACTIVAR', style: TextStyle(color: Colors.greenAccent)),
+                                  child: Text('ACTIVAR', style: TextStyle(color: TokensColor.exito, fontWeight: FontWeight.w600)),
                                 ),
                                 const PopupMenuItem(
                                   value: 'INACTIVO',
-                                  child: Text('DESACTIVAR', style: TextStyle(color: Colors.amberAccent)),
+                                  child: Text('DESACTIVAR', style: TextStyle(color: TokensColor.advertencia, fontWeight: FontWeight.w600)),
                                 ),
                                 const PopupMenuItem(
                                   value: 'RESET_PASS',
-                                  child: Text('CAMBIAR CLAVE', style: TextStyle(color: Colors.lightBlueAccent)),
+                                  child: Text('CAMBIAR CLAVE', style: TextStyle(color: TokensColor.primario, fontWeight: FontWeight.w600)),
                                 ),
                                 const PopupMenuItem(
                                   value: 'ELIMINAR',
-                                  child: Text('ELIMINAR', style: TextStyle(color: Colors.redAccent)),
+                                  child: Text('ELIMINAR', style: TextStyle(color: TokensColor.error, fontWeight: FontWeight.w600)),
                                 ),
                               ],
                             ),
@@ -195,8 +200,8 @@ class _TabUsuariosState extends State<TabUsuarios> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF1A1A2E),
-          title: const Text('Crear usuario', style: TextStyle(color: Colors.white)),
+          backgroundColor: TokensColor.superficie,
+          title: const Text('Crear usuario', style: TextStyle(color: TokensColor.textoPrimario)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -253,7 +258,7 @@ class _TabUsuariosState extends State<TabUsuarios> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: rol,
-                  dropdownColor: const Color(0xFF1A1A2E),
+                  dropdownColor: TokensColor.superficie,
                   items: const [
                     DropdownMenuItem(value: 'VENTAS', child: Text('VENTAS')),
                     DropdownMenuItem(value: 'ALMACEN', child: Text('ALMACEN')),
@@ -262,10 +267,14 @@ class _TabUsuariosState extends State<TabUsuarios> {
                   onChanged: (value) => rol = value ?? 'VENTAS',
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: const Color(0xFF141C2B),
+                    fillColor: TokensColor.superficieElevada,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
+                      borderSide: const BorderSide(color: TokensColor.borde),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: TokensColor.borde),
                     ),
                   ),
                 ),
@@ -302,9 +311,9 @@ class _TabUsuariosState extends State<TabUsuarios> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: TokensColor.superficie,
         title: Text('Nueva clave: $nombreCompleto',
-            style: const TextStyle(color: Colors.white, fontSize: 15)),
+            style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 15)),
         content: _simpleField(passCtrl, 'Nueva contraseña (mín. 6 caracteres)'),
         actions: [
           TextButton(
@@ -326,16 +335,16 @@ class _TabUsuariosState extends State<TabUsuarios> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        title: const Text('Eliminar usuario', style: TextStyle(color: Colors.white)),
+        backgroundColor: TokensColor.superficie,
+        title: const Text('Eliminar usuario', style: TextStyle(color: TokensColor.textoPrimario)),
         content: Text('¿Eliminar permanentemente a $nombreCompleto?',
-            style: const TextStyle(color: Colors.white70)),
+            style: const TextStyle(color: TokensColor.textoSecundario)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Cancelar')),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              style: FilledButton.styleFrom(backgroundColor: TokensColor.error),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Eliminar')),
         ],
@@ -355,8 +364,8 @@ class _TabUsuariosState extends State<TabUsuarios> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        title: const Text('Editar usuario', style: TextStyle(color: Colors.white)),
+        backgroundColor: TokensColor.superficie,
+        title: const Text('Editar usuario', style: TextStyle(color: TokensColor.textoPrimario)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -390,15 +399,19 @@ class _TabUsuariosState extends State<TabUsuarios> {
   Widget _simpleField(TextEditingController ctrl, String hint) {
     return TextField(
       controller: ctrl,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: TokensColor.textoPrimario),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white38),
+        hintStyle: const TextStyle(color: TokensColor.textoMuted),
         filled: true,
-        fillColor: const Color(0xFF141C2B),
+        fillColor: TokensColor.superficieElevada,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: TokensColor.borde),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: TokensColor.borde),
         ),
       ),
     );

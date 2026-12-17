@@ -103,7 +103,7 @@ class SheetDetalleProducto extends StatelessWidget {
         height: 4,
         margin: const EdgeInsets.only(bottom: 14),
         decoration: BoxDecoration(
-          color: Colors.white24,
+          color: TokensColor.borde,
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -137,11 +137,11 @@ class SheetDetalleProducto extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
+                  color: TokensColor.primario.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(Icons.zoom_out_map,
-                    color: Colors.white70, size: 16),
+                    color: Colors.white, size: 16),
               ),
             ),
           ],
@@ -169,20 +169,20 @@ class SheetDetalleProducto extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.deepOrange.shade900.withValues(alpha: 0.35),
+        color: TokensColor.advertenciaContenedor,
         borderRadius: TokensRadio.md,
-        border: Border.all(color: Colors.orangeAccent, width: 1.2),
+        border: Border.all(color: TokensColor.advertencia, width: 1.2),
       ),
       child: Row(
         children: [
           const Icon(Icons.warning_amber_rounded,
-              color: Colors.orangeAccent, size: 18),
+              color: TokensColor.advertenciaTexto, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'Falta completar: ${faltantes.join(', ')}',
               style: const TextStyle(
-                color: Colors.orangeAccent,
+                color: TokensColor.advertenciaTexto,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -215,14 +215,14 @@ class SheetDetalleProducto extends StatelessWidget {
             _datoCol(
               'Mayorista',
               'S/.${producto.precioMayorista.toStringAsFixed(2)}',
-              Colors.amberAccent,
+              TokensColor.doradoTexto,
             ),
           _datoCol(
             'Stock',
             '${producto.stockActual}',
             producto.stockActual > 0
                 ? TokensColor.textoPrimario
-                : Colors.redAccent,
+                : TokensColor.error,
           ),
         ],
       ),
@@ -234,7 +234,8 @@ class SheetDetalleProducto extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(color: Colors.white54, fontSize: 11)),
+            style: const TextStyle(
+                color: TokensColor.textoSecundario, fontSize: 11)),
         const SizedBox(height: 2),
         Text(value,
             style: TextStyle(

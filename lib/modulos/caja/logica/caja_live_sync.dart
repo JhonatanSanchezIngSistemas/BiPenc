@@ -8,6 +8,7 @@ import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_configuracion.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Gestiona conectividad de red, alertas de cola de sincronización y
@@ -132,7 +133,7 @@ class CajaLiveSync {
                 ? 'En línea ✅'
                 : '🔴 Modo Offline — datos en SQLite'),
           ]),
-          backgroundColor: _isOnline ? Colors.teal : Colors.red.shade700,
+          backgroundColor: _isOnline ? TokensColor.exito : TokensColor.error,
           duration: Duration(seconds: _isOnline ? 2 : 4),
         ));
       }

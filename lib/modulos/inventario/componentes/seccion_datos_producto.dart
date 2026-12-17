@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'campos_formulario_producto.dart';
 
 class SeccionDatosProducto extends StatelessWidget {
@@ -54,8 +55,8 @@ class SeccionDatosProducto extends StatelessWidget {
             const SizedBox(width: 8),
             IconButton.filled(
               style: IconButton.styleFrom(
-                backgroundColor: Colors.teal,
-                foregroundColor: Colors.black,
+                backgroundColor: TokensColor.primario,
+                foregroundColor: Colors.white,
               ),
               onPressed: onEscanearSku,
               icon: const Icon(Icons.qr_code_scanner),
@@ -110,8 +111,8 @@ class SeccionDatosProducto extends StatelessWidget {
             Expanded(
               child: DropdownButtonFormField<String>(
                 initialValue: categoriaSeleccionada,
-                dropdownColor: Colors.grey.shade900,
-                style: const TextStyle(color: Colors.white),
+                dropdownColor: TokensColor.superficie,
+                style: const TextStyle(color: TokensColor.textoPrimario),
                 decoration: CamposFormularioProducto.decoracion(
                     'Categoría', Icons.category_outlined),
                 items: [
@@ -122,7 +123,7 @@ class SeccionDatosProducto extends StatelessWidget {
                     child: Text(
                       nuevaCategoriaLabel,
                       style: const TextStyle(
-                        color: Colors.tealAccent,
+                        color: TokensColor.primario,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -140,7 +141,7 @@ class SeccionDatosProducto extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              style: IconButton.styleFrom(backgroundColor: Colors.redAccent),
+              style: IconButton.styleFrom(backgroundColor: TokensColor.error),
               tooltip: 'Eliminar categoría',
               onPressed: puedeEliminarCategoria ? onEliminarCategoria : null,
               icon: const Icon(Icons.delete_outline, color: Colors.white),

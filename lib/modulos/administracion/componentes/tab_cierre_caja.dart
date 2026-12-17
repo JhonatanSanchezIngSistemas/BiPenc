@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../servicios/servicio_pdf.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class TabCierreCaja extends StatefulWidget {
   final double totalHoy;
@@ -65,7 +66,7 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('No se pudo generar el PDF'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: TokensColor.error,
           ),
         );
       }
@@ -81,8 +82,8 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
     return RefreshIndicator(
       onRefresh: widget.onRefresh ?? () async {},
       displacement: 20,
-      color: Colors.tealAccent,
-      backgroundColor: Colors.grey.shade900,
+      color: TokensColor.primario,
+      backgroundColor: TokensColor.superficie,
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -93,11 +94,8 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
                 width: 4,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: Colors.tealAccent,
+                  color: TokensColor.primario,
                   borderRadius: BorderRadius.circular(2),
-                  boxShadow: [
-                    BoxShadow(color: Colors.tealAccent.withValues(alpha: 0.5), blurRadius: 8),
-                  ],
                 ),
               ),
               const SizedBox(width: 12),
@@ -107,7 +105,7 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
                   const Text(
                     'CONTROL DE CIERRE',
                     style: TextStyle(
-                      color: Colors.tealAccent,
+                      color: TokensColor.primario,
                       fontWeight: FontWeight.w900,
                       fontSize: 10,
                       letterSpacing: 2.0,
@@ -115,8 +113,8 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
                   ),
                   Text(
                     fechaLabel.toUpperCase(),
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.6),
+                    style: const TextStyle(
+                      color: TokensColor.textoSecundario,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -139,20 +137,20 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
               _metricDiamondCard(
                 label: 'BALANCE TOTAL',
                 value: widget.totalHoy,
-                color: Colors.amberAccent,
+                color: TokensColor.doradoTexto,
                 icon: Icons.account_balance_wallet,
                 isTotal: true,
               ),
               _metricDiamondCard(
                 label: 'EFECTIVO',
                 value: widget.efectivoHoy,
-                color: Colors.tealAccent,
+                color: TokensColor.exito,
                 icon: Icons.payments_outlined,
               ),
               _metricDiamondCard(
                 label: 'DIGITAL (Y/P)',
                 value: widget.yapePlinHoy,
-                color: Colors.purpleAccent,
+                color: TokensColor.primario,
                 icon: Icons.qr_code_2,
               ),
               _countDiamondCard(
@@ -168,7 +166,7 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
           const Text(
             'EXPORTAR REPORTES',
             style: TextStyle(
-              color: Colors.white24,
+              color: TokensColor.textoSecundario,
               fontWeight: FontWeight.bold,
               fontSize: 11,
               letterSpacing: 1.5,
@@ -182,7 +180,7 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
                   onTap: _enviarWhatsApp,
                   icon: Icons.chat_bubble_outline,
                   label: 'WhatsApp',
-                  color: Colors.greenAccent,
+                  color: TokensColor.exito,
                 ),
               ),
               const SizedBox(width: 12),
@@ -191,7 +189,7 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
                   onTap: _exportingPdf ? null : _exportarPdf,
                   icon: Icons.picture_as_pdf_outlined,
                   label: 'PDF Oficial',
-                  color: Colors.redAccent,
+                  color: TokensColor.error,
                   isLoading: _exportingPdf,
                 ),
               ),
@@ -200,11 +198,11 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
           const SizedBox(height: 40),
           
           // Disclaimer/Info
-          Center(
+          const Center(
             child: Text(
               'Este resumen incluye todas las ventas confirmadas hasta el momento.\nLos pedidos cancelados no afectan el balance.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.15), fontSize: 10),
+              style: TextStyle(color: TokensColor.textoMuted, fontSize: 10),
             ),
           ),
         ],
@@ -223,9 +221,9 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.15)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
@@ -234,7 +232,7 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
             Positioned(
               right: -10,
               bottom: -10,
-              child: Icon(icon, size: 60, color: color.withValues(alpha: 0.05)),
+              child: Icon(icon, size: 60, color: color.withValues(alpha: 0.08)),
             ),
             Padding(
               padding: const EdgeInsets.all(16),
@@ -245,20 +243,20 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(label, style: const TextStyle(color: Colors.white38, fontSize: 9, fontWeight: FontWeight.bold)),
+                      Text(label, style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 9, fontWeight: FontWeight.bold)),
                       Icon(icon, color: color, size: 16),
                     ],
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('S/.', style: TextStyle(color: Colors.white24, fontSize: 10)),
+                      const Text('S/.', style: TextStyle(color: TokensColor.textoMuted, fontSize: 10)),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
                           value.toStringAsFixed(2),
                           style: TextStyle(
-                            color: Colors.white,
+                            color: TokensColor.textoPrimario,
                             fontSize: isTotal ? 22 : 18,
                             fontWeight: FontWeight.w900,
                             fontFamily: 'Courier', // Look mas contable
@@ -280,9 +278,9 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.03),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        border: Border.all(color: TokensColor.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,13 +289,13 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label, style: const TextStyle(color: Colors.white38, fontSize: 9, fontWeight: FontWeight.bold)),
-              Icon(icon, color: Colors.white38, size: 16),
+              Text(label, style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 9, fontWeight: FontWeight.bold)),
+              Icon(icon, color: TokensColor.textoSecundario, size: 16),
             ],
           ),
           Text(
             '$value',
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
+            style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 24, fontWeight: FontWeight.w900),
           ),
         ],
       ),

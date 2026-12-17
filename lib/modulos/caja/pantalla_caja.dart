@@ -91,7 +91,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Bienvenido a BiPenc, $nombre'),
-        backgroundColor: Colors.teal,
+        backgroundColor: TokensColor.exito,
         duration: const Duration(seconds: 3),
       ),
     );
@@ -168,7 +168,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
       // No encontrado → snackbar con opción de vincular
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('No encontrado: $code'),
-        backgroundColor: Colors.orange,
+        backgroundColor: TokensColor.advertencia,
         duration: const Duration(seconds: 3),
         action: SnackBarAction(
           label: 'Vincular',
@@ -212,33 +212,36 @@ class _PantallaCajaState extends State<PantallaCaja> {
     final accion = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
+        backgroundColor: TokensColor.superficie,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(children: [
-          Icon(Icons.search_off, color: Colors.amber),
+          Icon(Icons.search_off, color: TokensColor.advertencia),
           SizedBox(width: 8),
           Text('Producto no encontrado',
-              style: TextStyle(color: Colors.white, fontSize: 16)),
+              style: TextStyle(color: TokensColor.textoPrimario, fontSize: 16)),
         ]),
         content: Text(
           'No se encontró ningún producto con el código:\n\n"$code"',
-          style: const TextStyle(color: Colors.white70),
+          style: const TextStyle(color: TokensColor.textoSecundario),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'cancel'),
             child: const Text('Cancelar',
-                style: TextStyle(color: Colors.white54)),
+                style: TextStyle(color: TokensColor.textoMuted)),
           ),
           TextButton.icon(
             onPressed: () => Navigator.pop(ctx, 'vincular'),
-            icon: const Icon(Icons.link, size: 16, color: Colors.tealAccent),
+            icon: const Icon(Icons.link, size: 16, color: TokensColor.primario),
             label: const Text('Vincular a existente',
-                style: TextStyle(color: Colors.tealAccent)),
+                style: TextStyle(color: TokensColor.primario)),
           ),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: Colors.teal),
+            style: FilledButton.styleFrom(
+              backgroundColor: TokensColor.primario,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, 'crear'),
             icon: const Icon(Icons.add, size: 16),
             label: const Text('Crear nuevo'),
@@ -268,7 +271,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
     }
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
       content: Text('Modo Ráfaga activo'),
-      backgroundColor: Colors.teal,
+      backgroundColor: TokensColor.primario,
       duration: Duration(milliseconds: 1200),
     ));
   }
@@ -280,7 +283,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(
@@ -306,7 +309,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: TokensColor.borde,
                         borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
@@ -316,24 +319,30 @@ class _PantallaCajaState extends State<PantallaCaja> {
                     Expanded(
                       child: TextField(
                         controller: buscadorCtrl,
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: TokensColor.textoPrimario),
                         decoration: InputDecoration(
                           hintText: 'Buscar por código o nombre',
-                          hintStyle: const TextStyle(color: Colors.white38),
+                          hintStyle: const TextStyle(color: TokensColor.textoMuted),
                           prefixIcon:
-                              const Icon(Icons.search, color: Colors.teal),
+                              const Icon(Icons.search, color: TokensColor.primario),
                           filled: true,
-                          fillColor: Colors.white.withValues(alpha: 0.05),
+                          fillColor: TokensColor.superficieElevada,
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide.none),
+                              borderSide: const BorderSide(color: TokensColor.borde)),
+                          enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: TokensColor.borde)),
+                          focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: TokensColor.bordeFoco)),
                         ),
                         onSubmitted: fetch,
                       ),
                     ),
                     IconButton(
                       icon:
-                          const Icon(Icons.qr_code_scanner, color: Colors.teal),
+                          const Icon(Icons.qr_code_scanner, color: TokensColor.primario),
                       onPressed: () async {
                         final code = await openScanner(context,
                             title: 'Consulta rápida');
@@ -350,26 +359,26 @@ class _PantallaCajaState extends State<PantallaCaja> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.05),
+                        color: TokensColor.superficieElevada,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white12)),
+                        border: Border.all(color: TokensColor.borde)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(producto!.nombre,
                             style: const TextStyle(
-                                color: Colors.white,
+                                color: TokensColor.textoPrimario,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16)),
                         const SizedBox(height: 4),
                         Text(producto!.presentaciones.first.name,
                             style: const TextStyle(
-                                color: Colors.white54, fontSize: 12)),
+                                color: TokensColor.textoSecundario, fontSize: 12)),
                         const SizedBox(height: 6),
                         Text(
                             'Precio: S/.${producto!.precioBase.toStringAsFixed(2)}',
                             style: const TextStyle(
-                                color: Colors.tealAccent,
+                                color: TokensColor.primario,
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800)),
                       ],
@@ -377,7 +386,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
                   )
                 else
                   const Text('Busca o escanea para ver precio rápido',
-                      style: TextStyle(color: Colors.white38)),
+                      style: TextStyle(color: TokensColor.textoMuted)),
                 const SizedBox(height: 12),
               ],
             ),
@@ -394,18 +403,18 @@ class _PantallaCajaState extends State<PantallaCaja> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
+        backgroundColor: TokensColor.superficie,
         title: const Text('Producto genérico',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: TokensColor.textoPrimario)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nombreCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: TokensColor.textoPrimario),
               decoration: const InputDecoration(
                 labelText: 'Nombre',
-                labelStyle: TextStyle(color: Colors.white54),
+                labelStyle: TextStyle(color: TokensColor.textoSecundario),
               ),
             ),
             const SizedBox(height: 12),
@@ -413,10 +422,10 @@ class _PantallaCajaState extends State<PantallaCaja> {
               controller: precioCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: TokensColor.textoPrimario),
               decoration: const InputDecoration(
                 labelText: 'Precio',
-                labelStyle: TextStyle(color: Colors.white54),
+                labelStyle: TextStyle(color: TokensColor.textoSecundario),
                 prefixText: 'S/. ',
               ),
             ),
@@ -518,7 +527,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
 
   Widget _buildMovilLayout(ProveedorCaja pos, Widget seccionEscaneo, bool isAdmin) {
     return Scaffold(
-      backgroundColor: TokensDiseno.fondoOscuro,
+      backgroundColor: TokensColor.fondo,
       body: DecoratedBox(
         decoration: _fondoGradiente,
         child: SafeArea(
@@ -537,7 +546,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
                 onAgregarGenerico: () => _agregarGenericoDialog(pos),
               ),
               seccionEscaneo,
-              const Divider(height: 1, color: Colors.white12, indent: 12, endIndent: 12),
+              const Divider(height: 1, color: TokensColor.borde, indent: 12, endIndent: 12),
               Expanded(
                 child: ResumenCarrito(
                   pos: pos,
@@ -563,7 +572,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
     int flexRight = 5,
   }) {
     return Scaffold(
-      backgroundColor: TokensDiseno.fondoOscuro,
+      backgroundColor: TokensColor.fondo,
       body: DecoratedBox(
         decoration: _fondoGradiente,
         child: SafeArea(
@@ -591,7 +600,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
                   ],
                 ),
               ),
-              const VerticalDivider(width: 1, color: Colors.white12),
+              const VerticalDivider(width: 1, color: TokensColor.borde),
               Expanded(
                 flex: flexRight,
                 child: Column(
@@ -621,7 +630,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
     final venta = await showModalBottomSheet<Venta>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => PanelCobro(pos: pos),
@@ -649,7 +658,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
       final accion = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: TokensColor.superficieElevada,
+          backgroundColor: TokensColor.superficie,
           shape: const RoundedRectangleBorder(
               borderRadius: TokensRadio.lg),
           title: Row(children: [
@@ -667,11 +676,11 @@ class _PantallaCajaState extends State<PantallaCaja> {
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'skip'),
               child:
-                  const Text('OMITIR', style: TextStyle(color: Colors.white38)),
+                  const Text('OMITIR', style: TextStyle(color: TokensColor.textoMuted)),
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.blueGrey,
+                backgroundColor: TokensColor.textoSecundario,
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(ctx, 'pdf'),
@@ -680,8 +689,8 @@ class _PantallaCajaState extends State<PantallaCaja> {
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.tealAccent,
-                foregroundColor: Colors.black,
+                backgroundColor: TokensColor.primario,
+                foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(ctx, 'thermal'),
               icon: const Icon(Icons.print, size: 18),
@@ -704,7 +713,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
                     child:
                         Text('Impresora no conectada. La venta fue guardada.')),
               ]),
-              backgroundColor: Colors.orange,
+              backgroundColor: TokensColor.advertencia,
               duration: Duration(seconds: 4),
             ),
           );
@@ -736,7 +745,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('No se pudo generar PDF: $e'),
-                backgroundColor: Colors.redAccent,
+                backgroundColor: TokensColor.error,
               ),
             );
           }
@@ -776,7 +785,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
                 right: 12,
                 child: FloatingActionButton(
                   mini: true,
-                  backgroundColor: Colors.redAccent,
+                  backgroundColor: TokensColor.error,
                   foregroundColor: Colors.white,
                   heroTag: 'closeRafaga',
                   onPressed: () {

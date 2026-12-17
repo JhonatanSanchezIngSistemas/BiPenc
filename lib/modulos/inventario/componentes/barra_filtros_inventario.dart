@@ -40,7 +40,7 @@ class BarraFiltrosInventario extends StatelessWidget
         if (totalBorradoresConFoto > 0)
           IconButton(
             tooltip: 'Procesar $totalBorradoresConFoto fotos con IA',
-            icon: const Icon(Icons.auto_awesome, color: Colors.amberAccent),
+            icon: const Icon(Icons.auto_awesome, color: TokensColor.dorado),
             onPressed: onAbrirProcesamientoIa,
           ),
         StreamBuilder<bool>(
@@ -54,7 +54,8 @@ class BarraFiltrosInventario extends StatelessWidget
                   : 'Impresora desconectada — Configurar',
               icon: Icon(
                 conectada ? Icons.print_rounded : Icons.print_disabled_rounded,
-                color: conectada ? TokensColor.primario : Colors.white38,
+                color:
+                    conectada ? TokensColor.primario : TokensColor.textoMuted,
               ),
               onPressed: conectada
                   ? onImprimirEtiquetas
@@ -67,13 +68,14 @@ class BarraFiltrosInventario extends StatelessWidget
       title: TextField(
         controller: searchController,
         onChanged: onSearchChanged,
-        style: const TextStyle(color: Colors.white),
+        style: const TextStyle(color: TokensColor.textoPrimario),
         decoration: InputDecoration(
           hintText: 'Buscar por nombre, SKU o marca...',
-          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+          hintStyle: const TextStyle(color: TokensColor.textoMuted),
           border: InputBorder.none,
           icon: IconButton(
-            icon: const Icon(Icons.qr_code_scanner, color: Colors.teal),
+            icon:
+                const Icon(Icons.qr_code_scanner, color: TokensColor.primario),
             onPressed: () async {
               final code =
                   await openScanner(context, title: 'Escanear para filtrar');
@@ -84,7 +86,7 @@ class BarraFiltrosInventario extends StatelessWidget
             },
           ),
           suffixIcon: IconButton(
-            icon: const Icon(Icons.clear, color: Colors.white70),
+            icon: const Icon(Icons.clear, color: TokensColor.textoSecundario),
             onPressed: () {
               searchController.clear();
               onSearchChanged('');
@@ -115,12 +117,10 @@ class BarraFiltrosInventario extends StatelessWidget
                     ),
                   ),
                   selected: activo,
-                  selectedColor: TokensColor.primario.withValues(alpha: 0.18),
-                  backgroundColor: Colors.white.withValues(alpha: 0.06),
+                  selectedColor: TokensColor.primarioContenedor,
+                  backgroundColor: TokensColor.superficieElevada,
                   side: BorderSide(
-                    color: activo
-                        ? TokensColor.primario
-                        : Colors.white.withValues(alpha: 0.12),
+                    color: activo ? TokensColor.primario : TokensColor.borde,
                   ),
                   onSelected: (_) => onSelectFiltro(cat),
                 ),

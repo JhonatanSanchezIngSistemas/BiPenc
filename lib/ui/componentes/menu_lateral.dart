@@ -49,7 +49,7 @@ class MenuLateral extends StatelessWidget {
                 onTap: () => context.go('/pedidos'),
                 isActive: currentPath.startsWith('/pedidos'),
               ),
-              const Divider(color: Colors.white10, indent: 20, endIndent: 20),
+              const Divider(color: TokensColor.borde, indent: 20, endIndent: 20),
               _DrawerItem(
                 icon: Icons.inventory_2_outlined,
                 label: 'Inventario',
@@ -63,13 +63,13 @@ class MenuLateral extends StatelessWidget {
                 isActive: currentPath.startsWith('/boletas'),
               ),
               if (isAdmin) ...[
-                const Divider(color: Colors.white10, indent: 20, endIndent: 20),
+                const Divider(color: TokensColor.borde, indent: 20, endIndent: 20),
                 const Padding(
                   padding: EdgeInsets.only(left: 20, top: 10, bottom: 5),
                   child: Text(
                     'ADMINISTRACIÓN',
                     style: TextStyle(
-                      color: Colors.white38,
+                      color: TokensColor.textoMuted,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.2,
@@ -104,11 +104,11 @@ class MenuLateral extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(color: Colors.white10, height: 1),
+        const Divider(color: TokensColor.borde, height: 1),
         _DrawerItem(
           icon: Icons.logout_rounded,
           label: 'Cerrar Sesión',
-          color: Colors.redAccent,
+          color: TokensColor.error,
           onTap: () async {
             final confirm = await showDialog<bool>(
               context: context,
@@ -117,7 +117,7 @@ class MenuLateral extends StatelessWidget {
                 content: const Text('¿Estás seguro de que deseas salir?'),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-                  TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Salir', style: TextStyle(color: Colors.redAccent))),
+                  TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Salir', style: TextStyle(color: TokensColor.error))),
                 ],
               ),
             );
@@ -131,7 +131,7 @@ class MenuLateral extends StatelessWidget {
           padding: EdgeInsets.all(16.0),
           child: Text(
             'BiPenc Diamond Edition v1.0.1+2',
-            style: TextStyle(color: Colors.white24, fontSize: 10),
+            style: TextStyle(color: TokensColor.textoMuted, fontSize: 10),
           ),
         ),
       ],

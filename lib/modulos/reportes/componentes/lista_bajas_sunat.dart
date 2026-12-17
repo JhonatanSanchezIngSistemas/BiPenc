@@ -1,3 +1,4 @@
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:flutter/material.dart';
 
 /// Listado modular de Comunicaciones de Baja (RA) registradas ante SUNAT.
@@ -33,7 +34,7 @@ class ListaBajasSunat extends StatelessWidget {
             Center(
               child: Text(
                 'No hay comunicaciones de baja SUNAT registradas',
-                style: TextStyle(color: Colors.white60),
+                style: TextStyle(color: TokensColor.textoMuted),
               ),
             ),
           ],
@@ -86,11 +87,11 @@ class _TarjetaBajaSunat extends StatelessWidget {
     final tieneId = (baja['id'] ?? '').toString().trim().isNotEmpty;
 
     return Card(
-      color: const Color(0xFF151C2F),
+      color: TokensColor.superficie,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Colors.white12),
+        side: const BorderSide(color: TokensColor.borde),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -103,7 +104,7 @@ class _TarjetaBajaSunat extends StatelessWidget {
                   child: Text(
                     ra,
                     style: const TextStyle(
-                      color: Colors.tealAccent,
+                      color: TokensColor.primario,
                       fontWeight: FontWeight.w800,
                       fontSize: 14,
                     ),
@@ -116,7 +117,7 @@ class _TarjetaBajaSunat extends StatelessWidget {
             Text(
               'Comprobante: $corr  •  Fecha: $fecha',
               style: const TextStyle(
-                color: Colors.white,
+                color: TokensColor.textoPrimario,
                 fontWeight: FontWeight.w600,
                 fontSize: 12.5,
               ),
@@ -125,7 +126,7 @@ class _TarjetaBajaSunat extends StatelessWidget {
             Text(
               'Ticket SUNAT: $ticket',
               style: const TextStyle(
-                color: Colors.amberAccent,
+                color: TokensColor.advertenciaTexto,
                 fontFamily: 'monospace',
                 fontSize: 12,
               ),
@@ -133,18 +134,18 @@ class _TarjetaBajaSunat extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Motivo: $motivo',
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
             ),
             const SizedBox(height: 2),
             Text(
               'Solicitado por: $solicitante',
-              style: const TextStyle(color: Colors.white54, fontSize: 11.5),
+              style: const TextStyle(color: TokensColor.textoMuted, fontSize: 11.5),
             ),
             if (desc.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
                 'SUNAT: $desc',
-                style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 11.5),
               ),
             ],
             if (esPendiente && tieneId) ...[
@@ -193,23 +194,43 @@ class _BadgeEstadoBaja extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (estado) {
-      'aceptado' => ('ACEPTADO', Colors.greenAccent),
-      'rechazado' => ('RECHAZADO', Colors.redAccent),
-      'pendiente' => ('PENDIENTE', Colors.amberAccent),
-      _ => (estado.toUpperCase(), Colors.white70),
+    final (label, bgColor, textColor, borderColor) = switch (estado) {
+      'aceptado' => (
+        'ACEPTADO',
+        TokensColor.exitoContenedor,
+        TokensColor.exitoTexto,
+        TokensColor.exito,
+      ),
+      'rechazado' => (
+        'RECHAZADO',
+        TokensColor.errorContenedor,
+        TokensColor.errorTexto,
+        TokensColor.error,
+      ),
+      'pendiente' => (
+        'PENDIENTE',
+        TokensColor.advertenciaContenedor,
+        TokensColor.advertenciaTexto,
+        TokensColor.advertencia,
+      ),
+      _ => (
+        estado.toUpperCase(),
+        TokensColor.superficieElevada,
+        TokensColor.textoSecundario,
+        TokensColor.borde,
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
+        color: bgColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.55)),
+        border: Border.all(color: borderColor.withValues(alpha: 0.45)),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: textColor,
           fontWeight: FontWeight.w800,
           fontSize: 10.5,
         ),

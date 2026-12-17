@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:bipenc/servicios/servicio_pedidos.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class ModalCrearPedido extends StatefulWidget {
   final VoidCallback onCreated;
@@ -72,7 +73,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('Ingresa nombre del cliente'),
-            backgroundColor: Colors.red),
+            backgroundColor: TokensColor.error),
       );
       return;
     }
@@ -84,7 +85,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('Ingresa total válido (S/.)'),
-            backgroundColor: Colors.red),
+            backgroundColor: TokensColor.error),
       );
       return;
     }
@@ -92,7 +93,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('El pagado debe estar entre 0 y el total'),
-            backgroundColor: Colors.red),
+            backgroundColor: TokensColor.error),
       );
       return;
     }
@@ -123,7 +124,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('No se pudo crear el pedido'),
-            backgroundColor: Colors.red,
+            backgroundColor: TokensColor.error,
           ));
         }
         return;
@@ -133,7 +134,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✅ Pedido creado'),
-            backgroundColor: Colors.teal,
+            backgroundColor: TokensColor.exito,
           ),
         );
         widget.onCreated();
@@ -169,7 +170,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: TokensColor.error,
           ),
         );
       }
@@ -196,7 +197,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
           const Text(
             'Crear Lista de Pedidos',
             style: TextStyle(
-              color: Colors.white,
+              color: TokensColor.textoPrimario,
               fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
@@ -206,20 +207,20 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
           // Cliente
           TextField(
             controller: _clienteCtrl,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: TokensColor.textoPrimario),
             decoration: InputDecoration(
               labelText: 'Nombre del Cliente',
-              labelStyle: const TextStyle(color: Colors.white54),
-              prefixIcon: const Icon(Icons.person, color: Colors.teal),
+              labelStyle: const TextStyle(color: TokensColor.textoSecundario),
+              prefixIcon: const Icon(Icons.person, color: TokensColor.primario),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.05),
+              fillColor: TokensColor.superficieElevada,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
             ),
           ),
@@ -228,17 +229,17 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
             initialValue: _destinatario,
             decoration: InputDecoration(
               labelText: 'Destinatario',
-              labelStyle: const TextStyle(color: Colors.white54),
-              prefixIcon: const Icon(Icons.child_friendly, color: Colors.teal),
+              labelStyle: const TextStyle(color: TokensColor.textoSecundario),
+              prefixIcon: const Icon(Icons.child_friendly, color: TokensColor.primario),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.05),
+              fillColor: TokensColor.superficieElevada,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
             ),
-            dropdownColor: Colors.grey.shade900,
-            style: const TextStyle(color: Colors.white),
+            dropdownColor: TokensColor.superficie,
+            style: const TextStyle(color: TokensColor.textoPrimario),
             items: const [
               DropdownMenuItem(value: 'NIÑO', child: Text('Niño')),
               DropdownMenuItem(value: 'NIÑA', child: Text('Niña')),
@@ -251,17 +252,17 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
           InputDecorator(
             decoration: InputDecoration(
               labelText: 'Responsables',
-              labelStyle: const TextStyle(color: Colors.white54),
-              prefixIcon: const Icon(Icons.badge_outlined, color: Colors.teal),
+              labelStyle: const TextStyle(color: TokensColor.textoSecundario),
+              prefixIcon: const Icon(Icons.badge_outlined, color: TokensColor.primario),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.05),
+              fillColor: TokensColor.superficieElevada,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
             ),
             child: Column(
@@ -273,7 +274,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
                   children: _responsablesSeleccionados.isEmpty
                       ? const [
                           Text('Sin asignar',
-                              style: TextStyle(color: Colors.white38))
+                              style: TextStyle(color: TokensColor.textoMuted))
                         ]
                       : _responsablesSeleccionados
                           .map((r) => Chip(
@@ -295,21 +296,21 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
           const SizedBox(height: 16),
           TextField(
             controller: _telefonoCtrl,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: TokensColor.textoPrimario),
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
               labelText: 'Teléfono (opcional)',
-              labelStyle: const TextStyle(color: Colors.white54),
-              prefixIcon: const Icon(Icons.phone, color: Colors.teal),
+              labelStyle: const TextStyle(color: TokensColor.textoSecundario),
+              prefixIcon: const Icon(Icons.phone, color: TokensColor.primario),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.05),
+              fillColor: TokensColor.superficieElevada,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
             ),
           ),
@@ -321,23 +322,23 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
               Expanded(
                 child: TextField(
                   controller: _totalCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: TokensColor.textoPrimario),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
                     labelText: 'Total (S/.)',
-                    labelStyle: const TextStyle(color: Colors.white54),
+                    labelStyle: const TextStyle(color: TokensColor.textoSecundario),
                     prefixIcon:
-                        const Icon(Icons.receipt_long, color: Colors.teal),
+                        const Icon(Icons.receipt_long, color: TokensColor.primario),
                     filled: true,
-                    fillColor: Colors.white.withValues(alpha: 0.05),
+                    fillColor: TokensColor.superficieElevada,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Colors.white12),
+                      borderSide: const BorderSide(color: TokensColor.borde),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Colors.white12),
+                      borderSide: const BorderSide(color: TokensColor.borde),
                     ),
                   ),
                 ),
@@ -346,23 +347,23 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
               Expanded(
                 child: TextField(
                   controller: _pagadoCtrl,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: TokensColor.textoPrimario),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
                     labelText: 'Pagado (S/.)',
-                    labelStyle: const TextStyle(color: Colors.white54),
+                    labelStyle: const TextStyle(color: TokensColor.textoSecundario),
                     prefixIcon:
-                        const Icon(Icons.attach_money, color: Colors.teal),
+                        const Icon(Icons.attach_money, color: TokensColor.primario),
                     filled: true,
-                    fillColor: Colors.white.withValues(alpha: 0.05),
+                    fillColor: TokensColor.superficieElevada,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Colors.white12),
+                      borderSide: const BorderSide(color: TokensColor.borde),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Colors.white12),
+                      borderSide: const BorderSide(color: TokensColor.borde),
                     ),
                   ),
                 ),
@@ -372,22 +373,22 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
           const SizedBox(height: 12),
           TextField(
             controller: _bultosCtrl,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: TokensColor.textoPrimario),
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
               labelText: 'Bultos (opcional)',
-              labelStyle: const TextStyle(color: Colors.white54),
+              labelStyle: const TextStyle(color: TokensColor.textoSecundario),
               prefixIcon:
-                  const Icon(Icons.inventory_2_outlined, color: Colors.teal),
+                  const Icon(Icons.inventory_2_outlined, color: TokensColor.primario),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.05),
+              fillColor: TokensColor.superficieElevada,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
             ),
           ),
@@ -395,22 +396,22 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
 
           TextField(
             controller: _notasCtrl,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: TokensColor.textoPrimario),
             maxLines: 2,
             decoration: InputDecoration(
               labelText: 'Notas',
-              labelStyle: const TextStyle(color: Colors.white54),
+              labelStyle: const TextStyle(color: TokensColor.textoSecundario),
               prefixIcon:
-                  const Icon(Icons.note_alt_outlined, color: Colors.teal),
+                  const Icon(Icons.note_alt_outlined, color: TokensColor.primario),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.05),
+              fillColor: TokensColor.superficieElevada,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
             ),
           ),
@@ -433,39 +434,39 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: 'Fecha de Recojo',
-                labelStyle: const TextStyle(color: Colors.white54),
+                labelStyle: const TextStyle(color: TokensColor.textoSecundario),
                 prefixIcon:
-                    const Icon(Icons.calendar_today, color: Colors.teal),
+                    const Icon(Icons.calendar_today, color: TokensColor.primario),
                 filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.05),
+                fillColor: TokensColor.superficieElevada,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Colors.white12),
+                  borderSide: const BorderSide(color: TokensColor.borde),
                 ),
               ),
               child: Text(
                 DateFormat('dd/MM/yyyy').format(_fechaRecojo),
-                style: const TextStyle(color: Colors.white, fontSize: 16),
+                style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 16),
               ),
             ),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _horaCtrl,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: TokensColor.textoPrimario),
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
               labelText: 'Hora de Recojo (HH:mm)',
-              labelStyle: const TextStyle(color: Colors.white54),
-              prefixIcon: const Icon(Icons.schedule, color: Colors.teal),
+              labelStyle: const TextStyle(color: TokensColor.textoSecundario),
+              prefixIcon: const Icon(Icons.schedule, color: TokensColor.primario),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.05),
+              fillColor: TokensColor.superficieElevada,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.white12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
               suffixIcon: IconButton(
-                icon: const Icon(Icons.access_time, color: Colors.white54),
+                icon: const Icon(Icons.access_time, color: TokensColor.textoSecundario),
                 onPressed: () async {
                   FocusScope.of(context).unfocus();
                   final picked = await showTimePicker(
@@ -511,14 +512,14 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.black,
+                        color: Colors.white,
                       ),
                     )
                   : const Icon(Icons.add),
               label: Text(_isCreating ? 'Creando...' : 'Crear Pedido'),
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.teal,
-                foregroundColor: Colors.black,
+                backgroundColor: TokensColor.primario,
+                foregroundColor: Colors.white,
               ),
             ),
           ),
@@ -533,14 +534,14 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setStateDialog) => AlertDialog(
-          backgroundColor: Colors.grey.shade900,
+          backgroundColor: TokensColor.superficie,
           title: const Text('Asignar responsables',
-              style: TextStyle(color: Colors.white)),
+              style: TextStyle(color: TokensColor.textoPrimario)),
           content: SizedBox(
             width: 340,
             child: _responsablesDisponibles.isEmpty
                 ? const Text('No se encontraron usuarios registrados',
-                    style: TextStyle(color: Colors.white54))
+                    style: TextStyle(color: TokensColor.textoSecundario))
                 : ListView(
                     shrinkWrap: true,
                     children: _responsablesDisponibles
@@ -556,7 +557,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
                                 });
                               },
                               title: Text(u,
-                                  style: const TextStyle(color: Colors.white)),
+                                  style: const TextStyle(color: TokensColor.textoPrimario)),
                               controlAffinity: ListTileControlAffinity.leading,
                             ))
                         .toList(),

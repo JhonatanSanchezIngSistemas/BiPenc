@@ -68,7 +68,7 @@ class _PantallaLogsDebugState extends State<PantallaLogsDebug> {
           ? const Center(
               child: Text(
                 'Sin registros aún',
-                style: TextStyle(color: Colors.white54),
+                style: TextStyle(color: TokensColor.textoSecundario),
               ),
             )
           : ListView.builder(
@@ -88,8 +88,8 @@ class _PantallaLogsDebugState extends State<PantallaLogsDebug> {
                       fontFamily: 'monospace',
                       fontSize: 11,
                       color: isErr
-                          ? Colors.redAccent
-                          : (isWarn ? Colors.amberAccent : Colors.white70),
+                          ? TokensColor.error
+                          : (isWarn ? TokensColor.advertencia : TokensColor.textoPrimario),
                     ),
                   ),
                 );
@@ -98,7 +98,7 @@ class _PantallaLogsDebugState extends State<PantallaLogsDebug> {
       floatingActionButton: FloatingActionButton.small(
         onPressed: () => setState(() {}),
         backgroundColor: TokensColor.primario,
-        foregroundColor: Colors.black,
+        foregroundColor: Colors.white,
         child: const Icon(Icons.refresh),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:bipenc/ui/diseno/tokens.dart';
 import '../../servicios/servicio_db_local.dart';
 import '../../servicios/cola_impresion.dart';
 
@@ -39,17 +40,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: TokensColor.fondo,
       body: DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF101216),
-              Color(0xFF151820),
-              Color(0xFF101216),
-            ],
-          ),
+          color: TokensColor.fondo,
         ),
         child: SafeArea(
           child: RefreshIndicator(
@@ -80,8 +74,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
                             title: 'Pendiente sync',
                             value: '${s.pendientesSync}',
                             color: s.pendientesSync > 0
-                                ? const Color(0xFFF59E0B)
-                                : const Color(0xFF3B82F6),
+                                ? TokensColor.advertencia
+                                : TokensColor.primario,
                             icon: Icons.sync_outlined,
                           ),
                         ),
@@ -91,8 +85,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
                             title: 'Cola impresión',
                             value: '${s.pendientesPrint}',
                             color: s.pendientesPrint > 0
-                                ? const Color(0xFFF59E0B)
-                                : const Color(0xFF10B981),
+                                ? TokensColor.advertencia
+                                : TokensColor.exito,
                             icon: Icons.print_outlined,
                           ),
                         ),
@@ -114,25 +108,25 @@ class _PantallaInicioState extends State<PantallaInicio> {
                     _FichaAccionGrid(
                       title: 'Venta POS',
                       icon: Icons.point_of_sale,
-                      color: Colors.teal,
+                      color: TokensColor.primario,
                       onTap: () => context.go('/pos'),
                     ),
                     _FichaAccionGrid(
                       title: 'Pedidos',
                       icon: Icons.list_alt,
-                      color: Colors.orangeAccent,
+                      color: TokensColor.advertencia,
                       onTap: () => context.go('/pedidos'),
                     ),
                     _FichaAccionGrid(
                       title: 'Inventario',
                       icon: Icons.inventory_2_outlined,
-                      color: Colors.cyanAccent,
+                      color: TokensColor.info,
                       onTap: () => context.go('/inventario'),
                     ),
                     _FichaAccionGrid(
                       title: 'Reportes',
                       icon: Icons.analytics_outlined,
-                      color: Colors.greenAccent,
+                      color: TokensColor.exito,
                       onTap: () => context.go('/boletas'),
                     ),
                   ],
@@ -156,7 +150,7 @@ class _TituloSeccion extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(
-        color: Colors.white70,
+        color: TokensColor.textoSecundario,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.3,
       ),
@@ -183,8 +177,8 @@ class _TarjetaMetrica extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        color: const Color(0xFF151C2C),
-        border: Border.all(color: Colors.white12),
+        color: TokensColor.superficie,
+        border: Border.all(color: TokensColor.borde),
       ),
       child: Row(
         children: [
@@ -202,9 +196,9 @@ class _TarjetaMetrica extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                Text(title, style: const TextStyle(color: TokensColor.textoMuted, fontSize: 11)),
                 const SizedBox(height: 2),
-                Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                Text(value, style: const TextStyle(color: TokensColor.textoPrimario, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -235,14 +229,14 @@ class _FichaAccionGrid extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: const Color(0xFF141A29),
-          border: Border.all(color: Colors.white10),
+          color: TokensColor.superficie,
+          border: Border.all(color: TokensColor.borde),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              const Color(0xFF141A29),
-              color.withValues(alpha: 0.05),
+              TokensColor.superficie,
+              color.withValues(alpha: 0.06),
             ],
           ),
         ),
@@ -262,7 +256,7 @@ class _FichaAccionGrid extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Colors.white,
+                color: TokensColor.textoPrimario,
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
               ),

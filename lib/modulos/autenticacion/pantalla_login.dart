@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+import 'package:bipenc/ui/diseno/tokens.dart';
 import '../../ui/comun/adaptabilidad.dart';
 import '../../ui/boton_biometrico.dart';
 import '../../servicios/servicio_backend.dart';
@@ -117,7 +118,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Huella activada. Tu PIN de 6 dígitos sigue siendo obligatorio como respaldo.'),
-              backgroundColor: Colors.teal,
+              backgroundColor: TokensColor.exito,
             ),
           );
         }
@@ -204,7 +205,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
       setState(() => _isProcessingForm = false);
       if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(error), backgroundColor: TokensColor.error),
         );
       } else {
         await _ingresarApp();
@@ -222,7 +223,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('No se pudo cargar tu perfil. Inicia sesión nuevamente.'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: TokensColor.error,
         ),
       );
       return;
@@ -267,7 +268,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
               ),
               if (errorMsg != null) ...[
                 const SizedBox(height: 8),
-                Text(errorMsg!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                Text(errorMsg!, style: const TextStyle(color: TokensColor.error, fontSize: 12)),
               ],
             ],
           ),
@@ -316,13 +317,10 @@ class _PantallaLoginState extends State<PantallaLogin> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
+        backgroundColor: TokensColor.fondo,
         body: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF0B1320), Color(0xFF101827), Color(0xFF0A0A0A)],
-            ),
+            color: TokensColor.fondo,
           ),
         ),
       );
@@ -334,14 +332,11 @@ class _PantallaLoginState extends State<PantallaLogin> {
     final esTablet = context.esTablet;
 
     return Scaffold(
+      backgroundColor: TokensColor.fondo,
       resizeToAvoidBottomInset: true,
       body: DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0B1320), Color(0xFF101827), Color(0xFF0A0A0A)],
-          ),
+          color: TokensColor.fondo,
         ),
         child: SafeArea(
           child: Stack(
@@ -380,8 +375,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   child: Center(
                     child: Text(
                       'v${_packageInfo!.version}+${_packageInfo!.buildNumber} | BiPenc Official',
-                      style: TextStyle(
-                        color: Colors.grey.shade700,
+                      style: const TextStyle(
+                        color: TokensColor.textoMuted,
                         fontSize: 11,
                         letterSpacing: 0.5,
                       ),
@@ -455,7 +450,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: const BoxDecoration(
-        color: Colors.white10,
+        color: TokensColor.primarioContenedor,
         shape: BoxShape.circle,
       ),
       child: ClipOval(
@@ -479,7 +474,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 fontWeight: FontWeight.w800,
                 letterSpacing: 4,
                 fontSize: keyboardVisible ? 24 : 32,
-                color: Colors.tealAccent,
+                color: TokensColor.primario,
               ),
         ),
         if (!keyboardVisible) ...[
@@ -487,7 +482,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
           Text(
             'Sistema de Ventas',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.grey.shade600,
+                  color: TokensColor.textoSecundario,
                   letterSpacing: 2,
                 ),
           ),
@@ -503,8 +498,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
       children: [
         Container(
           padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: Colors.tealAccent.withValues(alpha: 0.1),
+          decoration: const BoxDecoration(
+            color: TokensColor.primarioContenedor,
             shape: BoxShape.circle,
           ),
           child: ClipOval(
@@ -521,15 +516,15 @@ class _PantallaLoginState extends State<PantallaLogin> {
           'BiPenc Diamond Edition',
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.w900,
-                color: Colors.tealAccent,
+                color: TokensColor.primario,
                 letterSpacing: 1.5,
               ),
         ),
         const SizedBox(height: 8),
-        Text(
+        const Text(
           'Ecosistema POS & Facturación Offline-First',
           style: TextStyle(
-            color: Colors.grey.shade400,
+            color: TokensColor.textoSecundario,
             fontSize: 16,
             letterSpacing: 0.5,
           ),
@@ -548,9 +543,9 @@ class _PantallaLoginState extends State<PantallaLogin> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 18, color: Colors.tealAccent),
+        Icon(icon, size: 18, color: TokensColor.primario),
         const SizedBox(width: 10),
-        Text(text, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+        Text(text, style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 13)),
       ],
     );
   }
@@ -564,9 +559,9 @@ class _PantallaLoginState extends State<PantallaLogin> {
           isLoading: _isAuthenticating,
         ),
         const SizedBox(height: 16),
-        Text(
+        const Text(
           'Toca para ingresar',
-          style: TextStyle(color: Colors.tealAccent.withValues(alpha: 0.8)),
+          style: TextStyle(color: TokensColor.primario),
         ),
         const SizedBox(height: 24),
         Container(
@@ -576,7 +571,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
               const Text(
                 'Ingresa tu PIN de 6 dígitos',
                 style: TextStyle(
-                  color: Colors.white70,
+                  color: TokensColor.textoSecundario,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
@@ -594,7 +589,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   LengthLimitingTextInputFormatter(6),
                 ],
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: TokensColor.textoPrimario,
                   letterSpacing: 8,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -606,15 +601,15 @@ class _PantallaLoginState extends State<PantallaLogin> {
                     _validarPinDesbloqueo(val);
                   }
                 },
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   hintText: '• • • • • •',
-                  hintStyle: const TextStyle(color: Colors.grey, letterSpacing: 4),
+                  hintStyle: TextStyle(color: TokensColor.textoMuted, letterSpacing: 4),
                   counterText: '',
                   enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.grey.shade700),
+                    borderSide: BorderSide(color: TokensColor.borde),
                   ),
-                  focusedBorder: const UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.tealAccent),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: TokensColor.bordeFoco),
                   ),
                 ),
               ),
@@ -624,8 +619,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
                     ? null
                     : () => _validarPinDesbloqueo(_pinUnlockCtrl.text.trim()),
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.tealAccent,
-                  foregroundColor: Colors.black,
+                  backgroundColor: TokensColor.primario,
+                  foregroundColor: Colors.white,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                 ),
@@ -637,10 +632,10 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 onChanged: _isAuthenticating ? null : _toggleHuellaOpcional,
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                activeThumbColor: Colors.tealAccent,
+                activeThumbColor: TokensColor.primario,
                 title: const Text(
                   'Usar huella (opcional)',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                  style: TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
                 ),
               ),
             ],
@@ -665,7 +660,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
           },
           child: const Text(
             'Cerrar Sesión',
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(color: TokensColor.textoMuted),
           ),
         ),
       ],
@@ -684,9 +679,9 @@ class _PantallaLoginState extends State<PantallaLogin> {
           height: 14,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: filled ? Colors.tealAccent : Colors.transparent,
+            color: filled ? TokensColor.primario : Colors.transparent,
             border: Border.all(
-              color: filled ? Colors.tealAccent : Colors.grey.shade600,
+              color: filled ? TokensColor.primario : TokensColor.borde,
               width: 1.5,
             ),
           ),
@@ -716,7 +711,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
       messenger.showSnackBar(
         const SnackBar(
           content: Text('PIN incorrecto'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: TokensColor.error,
         ),
       );
     }
@@ -730,14 +725,14 @@ class _PantallaLoginState extends State<PantallaLogin> {
         vertical: keyboardVisible ? 16 : 24,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF121B2B),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade800),
-        boxShadow: const [
+        border: Border.all(color: TokensColor.borde),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x22000000),
+            color: TokensColor.textoPrimario.withValues(alpha: 0.06),
             blurRadius: 14,
-            offset: Offset(0, 8),
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -751,7 +746,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
               const Text(
                 'Iniciar Sesión',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: TokensColor.textoPrimario,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
@@ -795,7 +790,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
               suffix: IconButton(
                 icon: Icon(
                   _showPass ? Icons.visibility : Icons.visibility_off,
-                  color: Colors.grey,
+                  color: TokensColor.textoMuted,
                 ),
                 onPressed: () => setState(() => _showPass = !_showPass),
               ),
@@ -804,8 +799,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
           FilledButton(
             onPressed: _isProcessingForm ? null : _submitForm,
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.tealAccent,
-              foregroundColor: Colors.black,
+              backgroundColor: TokensColor.primario,
+              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -815,7 +810,10 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Text(
                     'Ingresar',
@@ -851,31 +849,31 @@ class _PantallaLoginState extends State<PantallaLogin> {
       maxLength: maxLength,
       inputFormatters: formatters,
       validator: validator,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: TokensColor.textoPrimario),
       decoration: InputDecoration(
         labelText: label,
         counterText: '',
-        prefixIcon: Icon(icon, color: Colors.grey),
+        prefixIcon: Icon(icon, color: TokensColor.textoMuted),
         suffixIcon: suffix,
-        labelStyle: const TextStyle(color: Colors.grey),
+        labelStyle: const TextStyle(color: TokensColor.textoSecundario),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade700),
+          borderSide: const BorderSide(color: TokensColor.borde),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.tealAccent),
+          borderSide: const BorderSide(color: TokensColor.bordeFoco),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.redAccent),
+          borderSide: const BorderSide(color: TokensColor.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.redAccent),
+          borderSide: const BorderSide(color: TokensColor.error),
         ),
         filled: true,
-        fillColor: Colors.black12,
+        fillColor: TokensColor.superficieElevada,
       ),
     );
   }

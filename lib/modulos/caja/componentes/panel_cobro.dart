@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/servicios/servicio_pedidos.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 import 'selector_pago.dart';
 
@@ -80,7 +81,7 @@ class _PanelCobroState extends State<PanelCobro> {
           content: Text(widget.pos.totalCobrar > (monto ?? 0)
               ? 'Monto insuficiente — faltan S/.${(widget.pos.totalCobrar - (monto ?? 0)).toStringAsFixed(2)}'
               : 'El carrito está vacío'),
-          backgroundColor: Colors.red,
+          backgroundColor: TokensColor.error,
         ),
       );
       return;
@@ -95,7 +96,7 @@ class _PanelCobroState extends State<PanelCobro> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Para Factura Electrónica se requiere RUC de 11 dígitos'),
-            backgroundColor: Colors.orange,
+            backgroundColor: TokensColor.advertencia,
           ),
         );
         setState(() => _isProcessing = false);
@@ -108,7 +109,7 @@ class _PanelCobroState extends State<PanelCobro> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Por norma SUNAT, ventas > S/ 700 requieren DNI obligatorio'),
-            backgroundColor: Colors.orange,
+            backgroundColor: TokensColor.advertencia,
           ),
         );
         setState(() => _isProcessing = false);
@@ -124,7 +125,7 @@ class _PanelCobroState extends State<PanelCobro> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Ingresa el Nombre o Razón Social del cliente'),
-            backgroundColor: Colors.orange,
+            backgroundColor: TokensColor.advertencia,
           ),
         );
         setState(() => _isProcessing = false);
@@ -163,7 +164,7 @@ class _PanelCobroState extends State<PanelCobro> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text('Error al procesar: $e'),
-              backgroundColor: Colors.red),
+              backgroundColor: TokensColor.error),
         );
       }
     }
@@ -195,7 +196,7 @@ class _PanelCobroState extends State<PanelCobro> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: TokensColor.borde,
                         borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 16),
 
@@ -206,13 +207,13 @@ class _PanelCobroState extends State<PanelCobro> {
                 children: [
                   Text('S/.${pos.totalCobrar.toStringAsFixed(2)}',
                       style: const TextStyle(
-                          color: Colors.white,
+                          color: TokensColor.textoPrimario,
                           fontSize: 26,
                           fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
                   Text('Incluye IGV ${pos.ivaRate * 100 ~/ 1}%',
                       style:
-                          const TextStyle(color: Colors.white54, fontSize: 12)),
+                          const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
                 ],
               ),
             ),
@@ -272,10 +273,10 @@ class _PanelCobroState extends State<PanelCobro> {
                 setState(() => _tipoComprobante = newSelection.first);
               },
               style: SegmentedButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.05),
-                selectedBackgroundColor: Colors.teal.withValues(alpha: 0.8),
+                backgroundColor: TokensColor.superficieElevada,
+                selectedBackgroundColor: TokensColor.primario,
                 selectedForegroundColor: Colors.white,
-                foregroundColor: Colors.white70,
+                foregroundColor: TokensColor.textoSecundario,
               ),
             ),
             const SizedBox(height: 12),
@@ -289,19 +290,25 @@ class _PanelCobroState extends State<PanelCobro> {
                     keyboardType: TextInputType.number,
                     maxLength: 11,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(color: TokensColor.textoPrimario),
                     decoration: InputDecoration(
                       hintText: 'DNI / RUC (opcional)',
                       hintStyle:
-                          const TextStyle(color: Colors.white24, fontSize: 12),
+                          const TextStyle(color: TokensColor.textoMuted, fontSize: 12),
                       prefixIcon: const Icon(Icons.person_search,
-                          color: Colors.white38, size: 18),
+                          color: TokensColor.textoMuted, size: 18),
                       filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.05),
+                      fillColor: TokensColor.superficieElevada,
                       counterText: '',
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide.none),
+                          borderSide: const BorderSide(color: TokensColor.borde)),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: TokensColor.borde)),
+                      focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: TokensColor.bordeFoco)),
                     ),
                     onChanged: (v) {
                       final clean = _sanitizeDocumento(v);
@@ -326,7 +333,7 @@ class _PanelCobroState extends State<PanelCobro> {
                         width: 40,
                         height: 40,
                         child: CircularProgressIndicator(
-                            color: Colors.teal, strokeWidth: 2))
+                            color: TokensColor.primario, strokeWidth: 2))
                     : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -340,15 +347,15 @@ class _PanelCobroState extends State<PanelCobro> {
                                         ? Icons.error_outline
                                         : Icons.cloud_off,
                                 color: _dniApiStatus == 'OK'
-                                    ? Colors.tealAccent
+                                    ? TokensColor.exito
                                     : _dniApiStatus == 'Error API'
-                                        ? Colors.redAccent
-                                        : Colors.orange,
+                                        ? TokensColor.error
+                                        : TokensColor.advertencia,
                                 size: 18,
                               ),
                             ),
                           IconButton(
-                            icon: const Icon(Icons.search, color: Colors.teal),
+                            icon: const Icon(Icons.search, color: TokensColor.primario),
                             onPressed: () {
                               final doc = _sanitizeDocumento(_docCtrl.text);
                               if (doc.length == 8 || doc.length == 11) {
@@ -358,7 +365,7 @@ class _PanelCobroState extends State<PanelCobro> {
                                   const SnackBar(
                                     content: Text(
                                         'Ingresa un DNI (8) o RUC (11) válido'),
-                                    backgroundColor: Colors.orange,
+                                    backgroundColor: TokensColor.advertencia,
                                   ),
                                 );
                               }
@@ -372,11 +379,11 @@ class _PanelCobroState extends State<PanelCobro> {
               const SizedBox(height: 8),
               TextField(
                 controller: _nombreCtrl,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: TokensColor.textoPrimario),
                 decoration: const InputDecoration(
                   labelText: 'Nombre o Razón Social (editable si estás offline)',
-                  labelStyle: TextStyle(color: Colors.white54, fontSize: 12),
-                  prefixIcon: Icon(Icons.person_outline, color: Colors.teal),
+                  labelStyle: TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
+                  prefixIcon: Icon(Icons.person_outline, color: TokensColor.primario),
                   border: OutlineInputBorder(),
                 ),
                 onChanged: (v) => _nombreCliente = v.trim().isEmpty ? null : v.trim(),
@@ -388,27 +395,27 @@ class _PanelCobroState extends State<PanelCobro> {
                 margin: const EdgeInsets.only(top: 6),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
+                  color: TokensColor.primarioContenedor,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white12),
+                  border: Border.all(color: TokensColor.borde),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Resultado',
                         style: TextStyle(
-                            color: Colors.white54,
+                            color: TokensColor.textoSecundario,
                             fontSize: 11,
                             letterSpacing: 0.2)),
                     const SizedBox(height: 4),
                     Text('Nombre: $_nombreCliente',
                         style: const TextStyle(
-                            color: Colors.tealAccent,
+                            color: TokensColor.primario,
                             fontWeight: FontWeight.w700)),
                     if (_docCtrl.text.isNotEmpty)
                       Text('Doc: ${_sanitizeDocumento(_docCtrl.text)}',
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 12)),
+                              color: TokensColor.textoSecundario, fontSize: 12)),
                   ],
                 ),
               ),
@@ -420,8 +427,8 @@ class _PanelCobroState extends State<PanelCobro> {
               label: const Text('CONFIRMAR COBRO',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.teal,
-                foregroundColor: Colors.black,
+                backgroundColor: TokensColor.exito,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
@@ -435,7 +442,7 @@ class _PanelCobroState extends State<PanelCobro> {
                       ? 'Confirma que ya entregaste el vuelto para habilitar el cobro.'
                       : 'Ingresa el monto recibido para continuar.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.orange, fontSize: 12),
+                  style: const TextStyle(color: TokensColor.advertencia, fontSize: 12),
                 ),
               ),
             const SizedBox(height: 4),
@@ -460,8 +467,8 @@ class _PanelCobroState extends State<PanelCobro> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        border: Border.all(color: Colors.white12),
+        color: TokensColor.superficie,
+        border: Border.all(color: TokensColor.borde),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -469,7 +476,7 @@ class _PanelCobroState extends State<PanelCobro> {
         children: [
           Text(title,
               style: const TextStyle(
-                  color: Colors.white70,
+                  color: TokensColor.textoSecundario,
                   fontWeight: FontWeight.w600,
                   fontSize: 13)),
           const SizedBox(height: 8),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'campos_formulario_producto.dart';
 
 /// Sección de almacén, ubicación física y stock inicial del formulario de producto.
@@ -21,9 +22,9 @@ class SeccionAlmacenStock extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey.shade900,
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: TokensColor.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,12 +32,12 @@ class SeccionAlmacenStock extends StatelessWidget {
           const Row(
             children: [
               Icon(Icons.inventory_2_outlined,
-                  color: Colors.tealAccent, size: 20),
+                  color: TokensColor.primario, size: 20),
               SizedBox(width: 8),
               Text(
                 'Almacén, Caja y Conteo Físico',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: TokensColor.textoPrimario,
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
                 ),
@@ -102,25 +103,25 @@ class BannerBorradorRapidoFoto extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.amber.shade900.withValues(alpha: 0.2),
+        color: TokensColor.doradoContenedor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.amber.shade700, width: 0.8),
+        border: Border.all(color: TokensColor.dorado, width: 0.8),
       ),
       child: Row(
         children: [
-          const Icon(Icons.flash_on, color: Colors.amberAccent, size: 20),
+          const Icon(Icons.flash_on, color: TokensColor.dorado, size: 20),
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
               'Foto lista. Puedes guardar borrador y nombrar o poner precios después.',
-              style: TextStyle(color: Colors.white70, fontSize: 11),
+              style: TextStyle(color: TokensColor.doradoTexto, fontSize: 11),
             ),
           ),
           const SizedBox(width: 8),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.amber.shade700,
-              foregroundColor: Colors.black,
+              backgroundColor: TokensColor.dorado,
+              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             ),
             onPressed: onGuardarYSiguiente,

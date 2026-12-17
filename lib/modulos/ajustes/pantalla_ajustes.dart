@@ -15,6 +15,7 @@ import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/datos/modelos/presentacion.dart';
 import 'package:pdf/pdf.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class PantallaAjustes extends StatefulWidget {
   const PantallaAjustes({super.key});
@@ -136,7 +137,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Configuración guardada exitosamente.', style: TextStyle(fontWeight: FontWeight.bold)), backgroundColor: Colors.green),
+          const SnackBar(content: Text('Configuración guardada exitosamente.', style: TextStyle(fontWeight: FontWeight.bold)), backgroundColor: TokensColor.exito),
         );
         Navigator.pop(context);
       }
@@ -170,12 +171,12 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         await currentDB.copy(backupPath);
         
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Respaldo en Frío creado en: $backupPath'), backgroundColor: Colors.green, duration: const Duration(seconds: 4)));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Respaldo en Frío creado en: $backupPath'), backgroundColor: TokensColor.exito, duration: const Duration(seconds: 4)));
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al generar backup: $e'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al generar backup: $e'), backgroundColor: TokensColor.error));
       }
     }
   }
@@ -184,21 +185,21 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
-        title: const Row(children: [Icon(Icons.chat_bubble_outline, color: Colors.greenAccent), SizedBox(width: 8), Text('WhatsApp (Meta)', style: TextStyle(color: Colors.white))]),
+        backgroundColor: TokensColor.superficie,
+        title: const Row(children: [Icon(Icons.chat_bubble_outline, color: TokensColor.exito), SizedBox(width: 8), Text('WhatsApp (Meta)', style: TextStyle(color: TokensColor.textoPrimario))]),
         content: const Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Para integrar WhatsApp Business API (Cloud), debes registrar la app en el portal de Meta Developers.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+            Text('Para integrar WhatsApp Business API (Cloud), debes registrar la app en el portal de Meta Developers.', style: TextStyle(color: TokensColor.textoSecundario, fontSize: 13)),
             SizedBox(height: 12),
-            Text('Package Name:', style: TextStyle(color: Colors.teal, fontWeight: FontWeight.bold, fontSize: 12)),
-            Text('com.jhonatan.bipenc', style: TextStyle(color: Colors.white)),
+            Text('Package Name:', style: TextStyle(color: TokensColor.primario, fontWeight: FontWeight.bold, fontSize: 12)),
+            Text('com.jhonatan.bipenc', style: TextStyle(color: TokensColor.textoPrimario)),
             SizedBox(height: 12),
-            Text('SHA-256 Check (Terminal):', style: TextStyle(color: Colors.teal, fontWeight: FontWeight.bold, fontSize: 12)),
-            Text('keytool -list -v -keystore ~/.android/debug.keystore', style: TextStyle(color: Colors.white54, fontSize: 11)),
+            Text('SHA-256 Check (Terminal):', style: TextStyle(color: TokensColor.primario, fontWeight: FontWeight.bold, fontSize: 12)),
+            Text('keytool -list -v -keystore ~/.android/debug.keystore', style: TextStyle(color: TokensColor.textoSecundario, fontSize: 11)),
             SizedBox(height: 12),
-            Text('Cierra el reporte de cierre Z y compártelo usando el botón de compartir.', style: TextStyle(color: Colors.white38, fontSize: 11)),
+            Text('Cierra el reporte de cierre Z y compártelo usando el botón de compartir.', style: TextStyle(color: TokensColor.textoMuted, fontSize: 11)),
           ],
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CERRAR'))],
@@ -229,7 +230,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('PIN incorrecto o sin conexión para validar'),
-            backgroundColor: Colors.red,
+            backgroundColor: TokensColor.error,
           ),
         );
       }
@@ -265,7 +266,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error generando PDF: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Error generando PDF: $e'), backgroundColor: TokensColor.error),
         );
       }
     } finally {
@@ -280,7 +281,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('Configura URL y Token primero'),
-            backgroundColor: Colors.orange),
+            backgroundColor: TokensColor.advertencia),
       );
       return;
     }
@@ -292,13 +293,13 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               content: Text(res != null
                   ? 'OK: ${res.nombreCompleto}'
                   : 'Sin respuesta / cache'),
-              backgroundColor: res != null ? Colors.green : Colors.orange),
+              backgroundColor: res != null ? TokensColor.exito : TokensColor.advertencia),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error consultando: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Error consultando: $e'), backgroundColor: TokensColor.error),
         );
       }
     }
@@ -368,29 +369,22 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
     if (!_isAuthenticated) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Acceso Restringido'), backgroundColor: const Color(0xFF121B2B)),
-        body: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-            ),
-          ),
-          child: Center(
+        backgroundColor: TokensColor.fondo,
+        appBar: AppBar(title: const Text('Acceso Restringido'), backgroundColor: TokensColor.superficie),
+        body: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(32.0),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.security, size: 72, color: Colors.teal),
+                  const Icon(Icons.security, size: 72, color: TokensColor.primario),
                   const SizedBox(height: 20),
                   const Text('PIN de Administrador',
                       style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: TokensColor.textoPrimario)),
                   const SizedBox(height: 6),
                   const Text('Ingresa tu PIN de seguridad (6 dígitos)',
-                      style: TextStyle(color: Colors.white54, fontSize: 12)),
+                      style: TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _pinCtrl,
@@ -424,14 +418,14 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
             ),
           ),
-        ),
       );
     }
 
     return Scaffold(
+      backgroundColor: TokensColor.fondo,
       appBar: AppBar(
         title: const Text('Configuración de Negocio'),
-        backgroundColor: const Color(0xFF121B2B),
+        backgroundColor: TokensColor.superficie,
         actions: [
           IconButton(
             tooltip: 'Ver logs de diagnóstico',
@@ -445,15 +439,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           ),
         ],
       ),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-          ),
-        ),
-        child: SingleChildScrollView(
+      body: SingleChildScrollView(
           padding: const EdgeInsets.all(16.0),
           child: Form(
             key: _formKey,
@@ -461,7 +447,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
               Card(
-                color: const Color(0xFF121B2B),
+                color: TokensColor.superficie,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: TokensColor.borde),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: Column(
@@ -500,7 +490,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
               const SizedBox(height: 16),
               Card(
-                color: const Color(0xFF121B2B),
+                color: TokensColor.superficie,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: TokensColor.borde),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: Column(
@@ -539,7 +533,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
               const SizedBox(height: 16),
               Card(
-                color: const Color(0xFF121B2B),
+                color: TokensColor.superficie,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: TokensColor.borde),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: Column(
@@ -631,8 +629,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                             icon: const Icon(Icons.upload),
                             label: const Text('Cargar logo'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.tealAccent,
-                              side: const BorderSide(color: Colors.tealAccent),
+                              foregroundColor: TokensColor.primario,
+                              side: const BorderSide(color: TokensColor.primario),
                             ),
                           ),
                         ],
@@ -667,8 +665,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                         icon: const Icon(Icons.search),
                         label: const Text('Probar consulta DNI (12345678)'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.tealAccent,
-                          side: const BorderSide(color: Colors.tealAccent),
+                          foregroundColor: TokensColor.primario,
+                          side: const BorderSide(color: TokensColor.primario),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -680,8 +678,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                           child: Text(_previewing ? 'Generando...' : 'Previsualizar PDF'),
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.teal,
-                          foregroundColor: Colors.black,
+                          backgroundColor: TokensColor.primario,
+                          foregroundColor: Colors.white,
                         ),
                       ),
                     ],
@@ -706,7 +704,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 title: const Text('Subir Fotos/Backups Solo con Wi-Fi'),
                 subtitle: const Text('Evita consumir el plan de datos móviles del dispositivo.'),
                 value: _soloWifi,
-                activeThumbColor: Colors.teal,
+                activeThumbColor: TokensColor.primario,
                 onChanged: (val) {
                   setState(() => _soloWifi = val);
                 },
@@ -720,21 +718,20 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                   child: Text('Generar Copia de Seguridad (Respaldo en Frío)', style: TextStyle(fontSize: 16)),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.teal,
-                  side: const BorderSide(color: Colors.teal),
+                  foregroundColor: TokensColor.primario,
+                  side: const BorderSide(color: TokensColor.primario),
                 ),
               ),
               const SizedBox(height: 12),
               TextButton.icon(
                 onPressed: _mostrarAyudaWhatsApp,
-                icon: const Icon(Icons.chat_bubble_outline, color: Colors.greenAccent),
-                label: const Text('Configuración WhatsApp (Meta/SHA-256)', style: TextStyle(color: Colors.greenAccent)),
+                icon: const Icon(Icons.chat_bubble_outline, color: TokensColor.exito),
+                label: const Text('Configuración WhatsApp (Meta/SHA-256)', style: TextStyle(color: TokensColor.exito)),
               ),
               ],
             ),
           ),
         ),
-      ),
     );
   }
 }

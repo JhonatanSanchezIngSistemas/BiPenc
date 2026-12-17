@@ -18,6 +18,7 @@ import '../../servicios/sunat/servicio_sunat.dart';
 import 'componentes/lista_bajas_sunat.dart';
 import 'logica/boletas_historial_merger.dart';
 import 'package:bipenc/datos/logica/calculador_fiscal.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import '../../utilidades/registro_app.dart';
 
 class PantallaBoletas extends StatefulWidget {
@@ -137,8 +138,10 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       SnackBar(
         content: Text(msg),
         backgroundColor: res.ok
-            ? (res.estadoSunat == 'aceptado' ? Colors.green : Colors.orange)
-            : Colors.redAccent,
+            ? (res.estadoSunat == 'aceptado'
+                ? TokensColor.exito
+                : TokensColor.advertencia)
+            : TokensColor.error,
       ),
     );
   }
@@ -258,7 +261,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
         const SnackBar(
           content: Text(
               'La boleta está anulada. No se puede reimprimir como válida.'),
-          backgroundColor: Colors.orange,
+          backgroundColor: TokensColor.advertencia,
         ),
       );
       return;
@@ -276,7 +279,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
         content: Text(ok
             ? 'Reimpresión enviada'
             : 'No se pudo imprimir ahora, quedó en cola'),
-        backgroundColor: ok ? Colors.green : Colors.orange,
+        backgroundColor: ok ? TokensColor.exito : TokensColor.advertencia,
       ),
     );
   }
@@ -347,21 +350,21 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0F0F1A),
-        title:
-            const Text('Preview Ticket', style: TextStyle(color: Colors.white)),
+        backgroundColor: TokensColor.superficie,
+        title: const Text('Preview Ticket',
+            style: TextStyle(color: TokensColor.textoPrimario)),
         content: SingleChildScrollView(
           child: Text(
             text,
-            style:
-                const TextStyle(fontFamily: 'monospace', color: Colors.white70),
+            style: const TextStyle(
+                fontFamily: 'monospace', color: TokensColor.textoSecundario),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cerrar',
-                style: TextStyle(color: Colors.tealAccent)),
+                style: TextStyle(color: TokensColor.primario)),
           )
         ],
       ),
@@ -374,7 +377,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('La boleta está anulada.'),
-          backgroundColor: Colors.orange,
+          backgroundColor: TokensColor.advertencia,
         ),
       );
       return;
@@ -444,7 +447,8 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
           content: Text(
             'SUNAT (${res.estadoSunat.toUpperCase()}): ${res.sunatDescription ?? correlativo}',
           ),
-          backgroundColor: aceptado ? Colors.green.shade700 : Colors.orange.shade800,
+          backgroundColor:
+              aceptado ? TokensColor.exito : TokensColor.advertencia,
         ),
       );
     } catch (e) {
@@ -452,7 +456,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error SUNAT ($correlativo): $e'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: TokensColor.error,
         ),
       );
     }
@@ -464,7 +468,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Acceso restringido: No tienes permiso para anular comprobantes.'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: TokensColor.error,
         ),
       );
       return;
@@ -510,7 +514,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('El motivo para baja SUNAT debe tener al menos 5 caracteres.'),
-            backgroundColor: Colors.orange,
+            backgroundColor: TokensColor.advertencia,
           ),
         );
         return;
@@ -535,7 +539,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('No se pudo anular localmente'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: TokensColor.error,
         ),
       );
       return;
@@ -566,7 +570,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
               ? 'Boleta anulada y sincronizada (SUNAT pendiente)'
               : 'Boleta anulada localmente (pendiente de sincronizar/SUNAT)',
         ),
-        backgroundColor: cloudOk ? Colors.green : Colors.orange,
+        backgroundColor: cloudOk ? TokensColor.exito : TokensColor.advertencia,
       ),
     );
   }
@@ -658,7 +662,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
           content: Text(
             res.error ?? res.descripcion ?? 'No se pudo comunicar la baja a SUNAT.',
           ),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: TokensColor.error,
         ),
       );
       return;
@@ -694,7 +698,9 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     ResultadoBajaSunat res,
   ) {
     final estadoUpper = res.estadoSunat.toUpperCase();
-    final color = res.estadoSunat == 'aceptado' ? Colors.greenAccent : Colors.amberAccent;
+    final color = res.estadoSunat == 'aceptado'
+        ? TokensColor.exitoTexto
+        : TokensColor.advertenciaTexto;
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -745,16 +751,13 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
       (s, v) => s + ((v['total'] ?? 0) as num).toDouble(),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Boletas')),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-          ),
-        ),
-        child: Column(
+      backgroundColor: TokensColor.fondo,
+      appBar: AppBar(
+        title: const Text('Boletas'),
+        backgroundColor: TokensColor.superficie,
+        foregroundColor: TokensColor.textoPrimario,
+      ),
+      body: Column(
           children: [
             Padding(
               padding: const EdgeInsets.all(12),
@@ -789,7 +792,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                         child: _Metrica(
                           label: 'Visibles',
                           value: '${esVistaBajas ? bajasVisibles.length : visibles.length}',
-                          color: Colors.tealAccent,
+                          color: TokensColor.primario,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -797,7 +800,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                         child: _Metrica(
                           label: 'Anuladas',
                           value: '$anuladasCount',
-                          color: Colors.orangeAccent,
+                          color: TokensColor.error,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -805,7 +808,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                         child: _Metrica(
                           label: 'Pend. Sync',
                           value: '$pendientesSync',
-                          color: Colors.amber,
+                          color: TokensColor.advertencia,
                         ),
                       ),
                     ],
@@ -863,27 +866,32 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                               final Color cardBg;
                               final Color borderCol;
                               final String badgeText;
+                              final Color badgeBg;
                               final Color badgeColor;
                               if (anulada) {
-                                cardBg = const Color(0xFF261317);
-                                borderCol = Colors.redAccent.withValues(alpha: 0.55);
+                                cardBg = TokensColor.superficie;
+                                borderCol = TokensColor.error.withValues(alpha: 0.45);
                                 badgeText = 'ANULADO';
-                                badgeColor = Colors.redAccent;
+                                badgeBg = TokensColor.errorContenedor;
+                                badgeColor = TokensColor.errorTexto;
                               } else if (!esComprobanteSunat) {
-                                cardBg = const Color(0xFF121B2B);
-                                borderCol = Colors.white12;
+                                cardBg = TokensColor.superficie;
+                                borderCol = TokensColor.borde;
                                 badgeText = 'NOTA INTERNA';
-                                badgeColor = Colors.blueGrey;
+                                badgeBg = TokensColor.superficieElevada;
+                                badgeColor = TokensColor.textoSecundario;
                               } else if (sunatAceptado) {
-                                cardBg = const Color(0xFF0E291F);
-                                borderCol = Colors.greenAccent.withValues(alpha: 0.7);
+                                cardBg = TokensColor.superficie;
+                                borderCol = TokensColor.exito.withValues(alpha: 0.45);
                                 badgeText = 'SUNAT ACEPTADO';
-                                badgeColor = Colors.greenAccent;
+                                badgeBg = TokensColor.exitoContenedor;
+                                badgeColor = TokensColor.exitoTexto;
                               } else {
-                                cardBg = const Color(0xFF2B1F0E);
-                                borderCol = Colors.orangeAccent.withValues(alpha: 0.75);
+                                cardBg = TokensColor.superficie;
+                                borderCol = TokensColor.advertencia.withValues(alpha: 0.5);
                                 badgeText = 'PENDIENTE SUNAT';
-                                badgeColor = Colors.orangeAccent;
+                                badgeBg = TokensColor.advertenciaContenedor;
+                                badgeColor = TokensColor.advertenciaTexto;
                               }
 
                               return Card(
@@ -900,17 +908,20 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                       Expanded(
                                         child: Text(
                                           corrStr.isNotEmpty ? corrStr : 'Ticket #${v['id']}',
-                                          style: const TextStyle(fontWeight: FontWeight.w600),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            color: TokensColor.textoPrimario,
+                                          ),
                                         ),
                                       ),
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 8, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: badgeColor.withValues(alpha: 0.16),
+                                          color: badgeBg,
                                           borderRadius: BorderRadius.circular(999),
                                           border: Border.all(
-                                              color: badgeColor.withValues(alpha: 0.65)),
+                                              color: borderCol),
                                         ),
                                         child: Text(
                                           badgeText,
@@ -961,8 +972,8 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                               : Icons.cloud_upload_outlined,
                                           color: (!anulada && esComprobanteSunat)
                                               ? (sunatAceptado
-                                                  ? Colors.greenAccent
-                                                  : Colors.orangeAccent)
+                                                  ? TokensColor.exito
+                                                  : TokensColor.advertencia)
                                               : null,
                                         ),
                                         onPressed: (anulada || !esComprobanteSunat)
@@ -994,14 +1005,14 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                         ? 'Bajas SUNAT visibles: ${bajasVisibles.length}'
                         : 'Total visible: S/.${totalVisible.toStringAsFixed(2)}',
                     style: const TextStyle(
-                        color: Colors.white70, fontWeight: FontWeight.w700),
+                        color: TokensColor.textoSecundario,
+                        fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -1020,14 +1031,15 @@ class _Metrica extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        color: color.withValues(alpha: 0.16),
-        border: Border.all(color: color.withValues(alpha: 0.36)),
+        color: TokensColor.superficie,
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              style: const TextStyle(
+                  color: TokensColor.textoSecundario, fontSize: 11)),
           const SizedBox(height: 1),
           Text(value,
               style: TextStyle(color: color, fontWeight: FontWeight.bold)),
@@ -1071,14 +1083,15 @@ class _FilaFiltro extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
-          color: active ? Colors.teal : Colors.white10,
-          border: Border.all(color: active ? Colors.tealAccent : Colors.white24),
+          color: active ? TokensColor.primario : TokensColor.superficie,
+          border: Border.all(
+              color: active ? TokensColor.primario : TokensColor.borde),
         ),
         child: Text(
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: active ? Colors.black : Colors.white70,
+            color: active ? Colors.white : TokensColor.textoSecundario,
             fontWeight: FontWeight.w700,
             fontSize: 11,
           ),

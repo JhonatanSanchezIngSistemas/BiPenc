@@ -12,6 +12,7 @@ import '../../servicios/servicio_db_local.dart';
 import '../caja/proveedor_caja.dart';
 import '../../servicios/servicio_despacho.dart';
 import 'package:bipenc/datos/logica/calculador_fiscal.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class PantallaPanelConfiguracion extends StatelessWidget {
   const PantallaPanelConfiguracion({super.key});
@@ -21,16 +22,9 @@ class PantallaPanelConfiguracion extends StatelessWidget {
     final bool isAdmin = ServicioSesion().rol == RolesApp.admin;
 
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
+      backgroundColor: TokensColor.fondo,
+      body: SafeArea(
+        child: Column(
             children: [
               // ── HEADER SENSORIAL (Sin AppBar) ────────────────────────────────
               _buildMinimalHeader(),
@@ -50,7 +44,7 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                         title: 'Monitoreo y Auditoría',
                         subtitle: 'Métricas de ingresos, logs de seguridad y anulaciones',
                         icon: Icons.admin_panel_settings_outlined,
-                        color: Colors.amber,
+                        color: TokensColor.doradoTexto,
                         onTap: () => context.push('/admin/dashboard'),
                       ),
                       const SizedBox(height: 24),
@@ -62,7 +56,7 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                       title: 'Gestión de Inventario',
                       subtitle: 'Productos, precios y presentaciones',
                       icon: Icons.inventory_2_outlined,
-                      color: Colors.teal,
+                      color: TokensColor.primario,
                       onTap: () => context.push('/inventario'),
                     ),
                     const SizedBox(height: 20),
@@ -71,7 +65,7 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                       title: 'Impresora Térmica',
                       subtitle: 'Configurar BT-210 y cabeceras',
                       icon: Icons.print_outlined,
-                      color: Colors.blueAccent,
+                      color: TokensColor.info,
                       onTap: () => context.push('/settings/printer'),
                     ),
                     const SizedBox(height: 20),
@@ -80,7 +74,7 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                       title: 'Boletas y Reimpresión',
                       subtitle: 'Buscar por número, reimprimir y exportar PDF',
                       icon: Icons.receipt_long_outlined,
-                      color: Colors.orangeAccent,
+                      color: TokensColor.advertencia,
                       onTap: () => context.push('/boletas'),
                     ),
                     const SizedBox(height: 20),
@@ -89,7 +83,7 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                       title: 'Listas Escolares',
                       subtitle: 'Llegadas, fotos, pagos y prioridad de entrega',
                       icon: Icons.list_alt_outlined,
-                      color: Colors.amberAccent,
+                      color: TokensColor.doradoTexto,
                       onTap: () => context.push('/pedidos'),
                     ),
                     const SizedBox(height: 20),
@@ -98,7 +92,7 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                       title: 'Caja por Turno',
                       subtitle: 'Apertura, cierre, diferencias y reporte',
                       icon: Icons.point_of_sale_outlined,
-                      color: Colors.greenAccent,
+                      color: TokensColor.exito,
                       onTap: () => context.push('/cierre_caja'),
                     ),
                     const SizedBox(height: 24),
@@ -120,13 +114,13 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                         }
                         if (context.mounted) context.go('/login');
                       },
-                      icon: const Icon(Icons.logout, color: Colors.redAccent),
+                      icon: const Icon(Icons.logout, color: TokensColor.error),
                       label: const Text('CERRAR SESIÓN',
                           style: TextStyle(
-                              color: Colors.redAccent,
+                              color: TokensColor.error,
                               fontWeight: FontWeight.bold)),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.redAccent),
+                        side: const BorderSide(color: TokensColor.error),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
@@ -139,30 +133,29 @@ class PantallaPanelConfiguracion extends StatelessWidget {
             ],
           ),
         ),
-      ),
     );
   }
 
   Widget _buildMinimalHeader() {
-    return Padding(
-      padding: const EdgeInsets.all(24.0),
+    return const Padding(
+      padding: EdgeInsets.all(24.0),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: Colors.teal.withValues(alpha: 0.1),
-            child: const Icon(Icons.shield_outlined, color: Colors.tealAccent),
+            backgroundColor: TokensColor.primarioContenedor,
+            child: Icon(Icons.shield_outlined, color: TokensColor.primario),
           ),
-          const SizedBox(width: 16),
-          const Column(
+          SizedBox(width: 16),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Consola Administrativa',
                   style: TextStyle(
-                      color: Colors.white,
+                      color: TokensColor.textoPrimario,
                       fontSize: 20,
                       fontWeight: FontWeight.bold)),
               Text('Panel de operación del negocio',
-                  style: TextStyle(color: Colors.white38, fontSize: 12)),
+                  style: TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
             ],
           ),
         ],
@@ -191,11 +184,11 @@ class PantallaPanelConfiguracion extends StatelessWidget {
   }
 
   Widget _statusLabel(String label, bool active, IconData icon) {
-    final color = active ? Colors.greenAccent : Colors.redAccent;
+    final color = active ? TokensColor.exito : TokensColor.error;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
+        color: color.withValues(alpha: 0.08),
         border: Border.all(color: color.withValues(alpha: 0.3)),
         borderRadius: BorderRadius.circular(8),
       ),
@@ -217,12 +210,16 @@ class PantallaPanelConfiguracion extends StatelessWidget {
       future: ServicioDbLocal.getUltimasVentas(limit: 5),
       builder: (context, snapshot) {
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return const Card(
-            color: Colors.transparent,
-            child: Padding(
+          return Card(
+            color: TokensColor.superficie,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: TokensColor.borde),
+            ),
+            child: const Padding(
               padding: EdgeInsets.all(20),
               child: Text('Sin ventas hoy',
-                  style: TextStyle(color: Colors.white24, fontSize: 12)),
+                  style: TextStyle(color: TokensColor.textoMuted, fontSize: 12)),
             ),
           );
         }
@@ -232,14 +229,14 @@ class PantallaPanelConfiguracion extends StatelessWidget {
             final bool despachado = (v['despachado'] ?? 0) == 1;
 
             return Card(
-              color: Colors.grey.shade900,
+              color: TokensColor.superficie,
               margin: const EdgeInsets.only(bottom: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(
                     color: despachado
-                        ? Colors.teal.withValues(alpha: 0.3)
-                        : Colors.amber.withValues(alpha: 0.3)),
+                        ? TokensColor.exito.withValues(alpha: 0.35)
+                        : TokensColor.advertencia.withValues(alpha: 0.35)),
               ),
               child: ListTile(
                 dense: true,
@@ -247,20 +244,20 @@ class PantallaPanelConfiguracion extends StatelessWidget {
                   despachado
                       ? Icons.check_circle_outline
                       : Icons.pending_actions,
-                  color: despachado ? Colors.tealAccent : Colors.amber,
+                  color: despachado ? TokensColor.exito : TokensColor.advertencia,
                 ),
                 title: Text('Ticket ${v['correlativo'] ?? v['id']}',
                     style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold)),
+                        color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
                 subtitle: Text('Total: S/. ${total.toStringAsFixed(2)}',
                     style:
-                        const TextStyle(color: Colors.white38, fontSize: 11)),
+                        const TextStyle(color: TokensColor.textoSecundario, fontSize: 11)),
                 trailing: despachado
                     ? const Icon(Icons.print_outlined,
-                        color: Colors.white24, size: 18)
+                        color: TokensColor.textoMuted, size: 18)
                     : const Text('PICKING',
                         style: TextStyle(
-                            color: Colors.amber,
+                            color: TokensColor.advertencia,
                             fontSize: 10,
                             fontWeight: FontWeight.bold)),
                 onTap: () async {
@@ -320,7 +317,7 @@ class PantallaPanelConfiguracion extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         style: const TextStyle(
-            color: Colors.white38,
+            color: TokensColor.textoSecundario,
             fontSize: 11,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.2),
@@ -338,10 +335,10 @@ class PantallaPanelConfiguracion extends StatelessWidget {
     Widget? trailing,
   }) {
     return Card(
-      color: Colors.grey.shade900,
+      color: TokensColor.superficie,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Colors.white10)),
+          side: const BorderSide(color: TokensColor.borde)),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         leading: Container(
@@ -353,11 +350,11 @@ class PantallaPanelConfiguracion extends StatelessWidget {
         ),
         title: Text(title,
             style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.bold)),
+                color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
         subtitle: Text(subtitle,
-            style: const TextStyle(color: Colors.white38, fontSize: 12)),
+            style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
         trailing:
-            trailing ?? const Icon(Icons.chevron_right, color: Colors.white24),
+            trailing ?? const Icon(Icons.chevron_right, color: TokensColor.textoMuted),
         onTap: onTap,
       ),
     );
@@ -373,25 +370,25 @@ class PantallaPanelConfiguracion extends StatelessWidget {
         : 'SIN ALIAS';
     final rol = perfil?.rol ?? 'VENTAS';
     return Card(
-          color: Colors.grey.shade900,
+          color: TokensColor.superficie,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: Colors.white10)),
+              side: const BorderSide(color: TokensColor.borde)),
           child: ListTile(
             contentPadding: const EdgeInsets.all(16),
-            leading: CircleAvatar(
+            leading: const CircleAvatar(
               radius: 24,
-              backgroundColor: Colors.teal.withValues(alpha: 0.2),
-              child: const Icon(Icons.person, color: Colors.white),
+              backgroundColor: TokensColor.primarioContenedor,
+              child: Icon(Icons.person, color: TokensColor.primario),
             ),
             title: Text(nombre,
                 style: const TextStyle(
-                    color: Colors.white,
+                    color: TokensColor.textoPrimario,
                     fontWeight: FontWeight.bold,
                     fontSize: 16)),
             subtitle: Text('Alias: $alias  •  Rol: $rol',
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white24),
+                style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
+            trailing: const Icon(Icons.chevron_right, color: TokensColor.textoMuted),
             onTap: () => context.push('/settings/profile'),
           ),
         );

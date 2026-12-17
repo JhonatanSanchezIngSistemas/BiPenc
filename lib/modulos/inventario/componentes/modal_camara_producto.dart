@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:bipenc/servicios/servicio_camara.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class ModalCamaraProducto extends StatelessWidget {
   final ServicioCamara cameraService;
@@ -9,7 +10,8 @@ class ModalCamaraProducto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (cameraService.controller == null) {
-      return const Center(child: CircularProgressIndicator(color: Colors.teal));
+      return const Center(
+          child: CircularProgressIndicator(color: TokensColor.primario));
     }
     return Stack(
       fit: StackFit.expand,
@@ -20,7 +22,7 @@ class ModalCamaraProducto extends StatelessWidget {
             width: 240,
             height: 240,
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.teal, width: 2),
+              border: Border.all(color: TokensColor.primario, width: 2),
               borderRadius: BorderRadius.circular(12),
             ),
           ),
@@ -32,7 +34,7 @@ class ModalCamaraProducto extends StatelessWidget {
           child: Text(
             'Centra el producto en el recuadro\nsobre fondo liso para mejor resultado',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white70, fontSize: 12),
+            style: TextStyle(color: Colors.white, fontSize: 12),
           ),
         ),
         Positioned(
@@ -46,7 +48,8 @@ class ModalCamaraProducto extends StatelessWidget {
                 final file = await cameraService.takePicture();
                 if (context.mounted) Navigator.pop(context, file);
               },
-              child: const Icon(Icons.camera, color: Colors.black, size: 40),
+              child: const Icon(Icons.camera,
+                  color: TokensColor.primario, size: 40),
             ),
           ),
         ),

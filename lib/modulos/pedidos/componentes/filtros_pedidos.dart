@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 enum FiltroPedidos { todos, porCobrar, canceladas }
 
@@ -25,9 +26,9 @@ class EncabezadoResumenPedidos extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.grey.shade900,
+            color: TokensColor.superficie,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white12),
+            border: Border.all(color: TokensColor.borde),
           ),
           child: Row(
             children: [
@@ -35,7 +36,7 @@ class EncabezadoResumenPedidos extends StatelessWidget {
                 child: ChipMetrica(
                   label: 'Listas',
                   value: '$total',
-                  color: Colors.tealAccent,
+                  color: TokensColor.primario,
                 ),
               ),
               const SizedBox(width: 8),
@@ -43,7 +44,7 @@ class EncabezadoResumenPedidos extends StatelessWidget {
                 child: ChipMetrica(
                   label: 'Canceladas',
                   value: '$canceladas',
-                  color: Colors.greenAccent,
+                  color: TokensColor.exito,
                 ),
               ),
               const SizedBox(width: 8),
@@ -51,7 +52,7 @@ class EncabezadoResumenPedidos extends StatelessWidget {
                 child: ChipMetrica(
                   label: 'Por Cobrar',
                   value: 'S/.${pendiente.toStringAsFixed(2)}',
-                  color: Colors.orangeAccent,
+                  color: TokensColor.advertencia,
                 ),
               ),
             ],
@@ -108,7 +109,8 @@ class ChipMetrica extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              style: const TextStyle(
+                  color: TokensColor.textoSecundario, fontSize: 11)),
           const SizedBox(height: 2),
           Text(value,
               style: TextStyle(color: color, fontWeight: FontWeight.bold)),
@@ -138,17 +140,17 @@ class ChipFiltro extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            color: active ? Colors.teal : Colors.grey.shade900,
+            color: active ? TokensColor.primario : TokensColor.superficie,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: active ? Colors.tealAccent : Colors.white12,
+              color: active ? TokensColor.primario : TokensColor.borde,
             ),
           ),
           child: Text(
             text,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: active ? Colors.black : Colors.white70,
+              color: active ? Colors.white : TokensColor.textoSecundario,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),

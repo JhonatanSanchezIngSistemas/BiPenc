@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/datos/modelos/presentacion.dart';
 import 'package:bipenc/ui/comun/imagen_robusta.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/servicios/servicio_etiqueta_pdf.dart';
 
 class ModalDetalleProducto extends StatelessWidget {
@@ -42,7 +43,7 @@ class ModalDetalleProducto extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       decoration: const BoxDecoration(
-        color: Color(0xFF121B2B),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
@@ -56,7 +57,7 @@ class ModalDetalleProducto extends StatelessWidget {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: TokensColor.borde,
                     borderRadius: BorderRadius.circular(100),
                   ),
                 ),
@@ -79,7 +80,7 @@ class ModalDetalleProducto extends StatelessWidget {
                         Text(
                           producto.nombre,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: TokensColor.textoPrimario,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
@@ -88,17 +89,17 @@ class ModalDetalleProducto extends StatelessWidget {
                         Text(
                           'SKU: ${producto.skuCode}',
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 12),
+                              color: TokensColor.textoSecundario, fontSize: 12),
                         ),
                         Text(
                           'Marca: ${producto.marca.isEmpty ? "Sin marca" : producto.marca}',
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 12),
+                              color: TokensColor.textoSecundario, fontSize: 12),
                         ),
                         Text(
                           'Categoría: ${producto.categoria.isEmpty ? "Sin categoría" : producto.categoria}',
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 12),
+                              color: TokensColor.textoSecundario, fontSize: 12),
                         ),
                       ],
                     ),
@@ -110,21 +111,22 @@ class ModalDetalleProducto extends StatelessWidget {
                 const Text(
                   'Descripción',
                   style: TextStyle(
-                      color: Colors.tealAccent,
+                      color: TokensColor.primario,
                       fontSize: 12,
                       fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   producto.descripcion!.trim(),
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  style: const TextStyle(
+                      color: TokensColor.textoSecundario, fontSize: 12),
                 ),
                 const SizedBox(height: 12),
               ],
               const Text(
                 'Precios',
                 style: TextStyle(
-                    color: Colors.tealAccent,
+                    color: TokensColor.primario,
                     fontSize: 12,
                     fontWeight: FontWeight.w700),
               ),
@@ -132,7 +134,7 @@ class ModalDetalleProducto extends StatelessWidget {
               _FilaPrecio(
                 label: pUnit.name,
                 amount: pUnit.getPriceByType('NORMAL'),
-                accent: Colors.tealAccent,
+                accent: TokensColor.primario,
                 enabled: !readOnly && onAddWithPresentation != null,
                 onTap: () {
                   onAddWithPresentation?.call(pUnit);
@@ -143,7 +145,7 @@ class ModalDetalleProducto extends StatelessWidget {
                 _FilaPrecio(
                   label: pMayo.name,
                   amount: pMayo.getPriceByType('NORMAL'),
-                  accent: Colors.amberAccent,
+                  accent: TokensColor.advertencia,
                   enabled: !readOnly && onAddWithPresentation != null,
                   onTap: () {
                     onAddWithPresentation?.call(pMayo);
@@ -154,7 +156,7 @@ class ModalDetalleProducto extends StatelessWidget {
                 _FilaPrecio(
                   label: pEspe.name,
                   amount: pEspe.getPriceByType('NORMAL'),
-                  accent: Colors.blueAccent,
+                  accent: TokensColor.info,
                   enabled: !readOnly && onAddWithPresentation != null,
                   onTap: () {
                     onAddWithPresentation?.call(pEspe);
@@ -169,8 +171,8 @@ class ModalDetalleProducto extends StatelessWidget {
                   icon: const Icon(Icons.edit_note),
                   label: const Text('Precio manual en venta'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.orange,
-                    foregroundColor: Colors.black,
+                    backgroundColor: TokensColor.primario,
+                    foregroundColor: TokensColor.superficie,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -179,8 +181,8 @@ class ModalDetalleProducto extends StatelessWidget {
                   icon: const Icon(Icons.print_outlined),
                   label: const Text('Imprimir etiqueta A4'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.tealAccent,
-                    side: const BorderSide(color: Colors.tealAccent),
+                    foregroundColor: TokensColor.primario,
+                    side: const BorderSide(color: TokensColor.primario),
                   ),
                 ),
               ],
@@ -215,29 +217,38 @@ class ModalDetalleProducto extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
-        title:
-            const Text('Precio manual', style: TextStyle(color: Colors.white)),
+        backgroundColor: TokensColor.superficie,
+        title: const Text(
+          'Precio manual',
+          style: TextStyle(color: TokensColor.textoPrimario),
+        ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: TokensColor.textoPrimario),
           decoration: const InputDecoration(
             prefixText: 'S/. ',
-            prefixStyle: TextStyle(color: Colors.teal),
+            prefixStyle: TextStyle(color: TokensColor.primario),
             enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: Colors.teal)),
+                borderSide: BorderSide(color: TokensColor.borde)),
+            focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: TokensColor.primario)),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child:
-                const Text('Cancelar', style: TextStyle(color: Colors.white54)),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: TokensColor.textoSecundario),
+            ),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.teal),
+            style: FilledButton.styleFrom(
+              backgroundColor: TokensColor.primario,
+              foregroundColor: TokensColor.superficie,
+            ),
             onPressed: () {
               final p = double.tryParse(ctrl.text.replaceAll(',', '.'));
               if (p != null && p > 0) {
@@ -246,7 +257,7 @@ class ModalDetalleProducto extends StatelessWidget {
               Navigator.pop(ctx);
               Navigator.pop(context);
             },
-            child: const Text('Aplicar', style: TextStyle(color: Colors.black)),
+            child: const Text('Aplicar'),
           ),
         ],
       ),
@@ -288,13 +299,14 @@ class _FilaPrecio extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.04),
+          color: TokensColor.fondo,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(color: TokensColor.borde),
         ),
         child: Row(
           children: [
-            Text(label, style: const TextStyle(color: Colors.white)),
+            Text(label,
+                style: const TextStyle(color: TokensColor.textoPrimario)),
             const Spacer(),
             Text(
               'S/. ${amount.toStringAsFixed(2)}',
@@ -303,7 +315,7 @@ class _FilaPrecio extends StatelessWidget {
             if (enabled) ...[
               const SizedBox(width: 8),
               const Icon(Icons.add_circle_outline,
-                  size: 18, color: Colors.white70),
+                  size: 18, color: TokensColor.textoSecundario),
             ],
           ],
         ),

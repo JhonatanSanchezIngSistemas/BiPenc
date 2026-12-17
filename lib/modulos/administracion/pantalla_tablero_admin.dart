@@ -13,6 +13,7 @@ import '../../servicios/supabase/servicio_ventas.dart';
 import '../../servicios/supabase/servicio_monitoreo.dart';
 import '../../servicios/servicio_db_local.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 import 'componentes/tab_productos.dart';
 import 'componentes/tab_usuarios.dart';
@@ -277,32 +278,32 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
   Widget build(BuildContext context) {
     if (!_isAdmin) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0A0F1A),
+        backgroundColor: TokensColor.fondo,
         appBar: AppBar(
-          title: const Text('Acceso restringido', style: TextStyle(color: Colors.white)),
-          backgroundColor: Colors.black,
-          iconTheme: const IconThemeData(color: Colors.white70),
+          title: const Text('Acceso restringido', style: TextStyle(color: TokensColor.textoPrimario)),
+          backgroundColor: TokensColor.superficie,
+          iconTheme: const IconThemeData(color: TokensColor.textoPrimario),
         ),
         body: const Center(
           child: Text(
             'Solo administradores pueden acceder a este panel.',
-            style: TextStyle(color: Colors.white54),
+            style: TextStyle(color: TokensColor.textoSecundario),
             textAlign: TextAlign.center,
           ),
         ),
       );
     }
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0F1A), 
+      backgroundColor: TokensColor.fondo,
       appBar: AppBar(
-        title: const Text('Comando Súper-Admin', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amberAccent)),
-        backgroundColor: Colors.black,
-        iconTheme: const IconThemeData(color: Colors.amberAccent),
+        title: const Text('Comando Súper-Admin', style: TextStyle(fontWeight: FontWeight.bold, color: TokensColor.primario)),
+        backgroundColor: TokensColor.superficie,
+        iconTheme: const IconThemeData(color: TokensColor.primario),
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.amber,
-          labelColor: Colors.amber,
-          unselectedLabelColor: Colors.white54,
+          indicatorColor: TokensColor.primario,
+          labelColor: TokensColor.primario,
+          unselectedLabelColor: TokensColor.textoSecundario,
           tabs: const [
             Tab(icon: Icon(Icons.bar_chart), text: 'Métricas'),
             Tab(icon: Icon(Icons.receipt_long), text: 'Ventas en Vivo'),
@@ -360,7 +361,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
               } catch (e) {
                 if (!mounted) return;
                 messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
+                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
               }
             },
             onEstado: (id, estado) async {
@@ -373,7 +374,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
               } catch (e) {
                 if (!mounted) return;
                 messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
+                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
               }
             },
             onDelete: (id) async {
@@ -386,7 +387,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
               } catch (e) {
                 if (!mounted) return;
                 messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
+                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
               }
             },
             onResetPassword: (id, nuevaClave) async {
@@ -399,7 +400,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
               } catch (e) {
                 if (!mounted) return;
                 messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
+                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
               }
             },
           ),
@@ -434,26 +435,26 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
 
   Widget _buildMetricasTab() {
     if (_isLoadingMetricas) {
-      return const Center(child: CircularProgressIndicator(color: Colors.amber));
+      return const Center(child: CircularProgressIndicator(color: TokensColor.primario));
     }
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('INGRESOS GLOBALES DE HOY (TODAS LAS CAJAS)', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold, fontSize: 12)),
+          const Text('INGRESOS GLOBALES DE HOY (TODAS LAS CAJAS)', style: TextStyle(color: TokensColor.textoSecundario, fontWeight: FontWeight.bold, fontSize: 12)),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _metricCard('TOTAL', _ventasNubeTotalHoy, color: Colors.amberAccent, icon: Icons.attach_money)),
+              Expanded(child: _metricCard('TOTAL', _ventasNubeTotalHoy, color: TokensColor.doradoTexto, icon: Icons.attach_money)),
               const SizedBox(width: 12),
-              Expanded(child: _metricCard('EFECTIVO', _ventasNubeEfectivo, color: Colors.greenAccent, icon: Icons.money)),
+              Expanded(child: _metricCard('EFECTIVO', _ventasNubeEfectivo, color: TokensColor.exito, icon: Icons.money)),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _metricCard('YAPE/PLIN', _ventasNubeYape, color: Colors.purpleAccent, icon: Icons.phone_android)),
+              Expanded(child: _metricCard('YAPE/PLIN', _ventasNubeYape, color: TokensColor.primario, icon: Icons.phone_android)),
               const SizedBox(width: 12),
               Expanded(
                 child: GestureDetector(
@@ -461,15 +462,15 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.blueAccent.withValues(alpha: 0.1),
+                      color: TokensColor.primarioContenedor,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.3)),
+                      border: Border.all(color: TokensColor.primario.withValues(alpha: 0.25)),
                     ),
                     child: const Column(
                       children: [
-                        Icon(Icons.inventory_2, color: Colors.blueAccent, size: 32),
+                        Icon(Icons.inventory_2, color: TokensColor.primario, size: 32),
                         SizedBox(height: 8),
-                        Text('Editar Precios', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        Text('Editar Precios', style: TextStyle(color: TokensColor.primario, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -479,20 +480,20 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
           ),
           const SizedBox(height: 24),
           const Text('MANTENIMIENTO DE DATOS',
-              style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 1.2)),
+              style: TextStyle(color: TokensColor.error, fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 1.2)),
           const SizedBox(height: 12),
           _buildCriticalAction(
             title: 'Sincronizar Catálogo con la Nube',
             subtitle: 'Sube productos locales a Supabase.',
             icon: Icons.cloud_upload_outlined,
-            color: Colors.blueAccent,
+            color: TokensColor.primario,
             onTap: () async {
               final confirm = await showDialog<bool>(
                 context: context,
                 builder: (ctx) => AlertDialog(
-                  backgroundColor: const Color(0xFF1A1A2E),
-                  title: const Text('Confirmar Sincronización', style: TextStyle(color: Colors.white)),
-                  content: const Text('Esto subirá todo tu catálogo local a la nube. ¿Continuar?', style: TextStyle(color: Colors.white70)),
+                  backgroundColor: TokensColor.superficie,
+                  title: const Text('Confirmar Sincronización', style: TextStyle(color: TokensColor.textoPrimario)),
+                  content: const Text('Esto subirá todo tu catálogo local a la nube. ¿Continuar?', style: TextStyle(color: TokensColor.textoSecundario)),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCELAR')),
                     FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SUBIR')),
@@ -509,27 +510,27 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
                   }
                 } catch (e) {
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
                   }
                 }
               }
             },
           ),
           const SizedBox(height: 24),
-          const Text('AUDITORÍA Y SEGURIDAD (LOCAL)', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold, fontSize: 12)),
+          const Text('AUDITORÍA Y SEGURIDAD (LOCAL)', style: TextStyle(color: TokensColor.textoSecundario, fontWeight: FontWeight.bold, fontSize: 12)),
           const SizedBox(height: 12),
           _card(
             child: _audits.isEmpty
-                ? const Padding(padding: EdgeInsets.all(16), child: Text('No hay registros aún', style: TextStyle(color: Colors.white54)))
+                ? const Padding(padding: EdgeInsets.all(16), child: Text('No hay registros aún', style: TextStyle(color: TokensColor.textoSecundario)))
                 : Column(
                     children: _audits.map((e) => ListTile(
                           dense: true,
-                          leading: const Icon(Icons.security, color: Colors.white24, size: 18),
-                          title: Text(e['accion'] ?? '', style: const TextStyle(color: Colors.white)),
-                          subtitle: Text('${e['usuario'] ?? '—'} • ${e['detalle'] ?? ''}', style: const TextStyle(color: Colors.white54)),
+                          leading: const Icon(Icons.security, color: TokensColor.textoMuted, size: 18),
+                          title: Text(e['accion'] ?? '', style: const TextStyle(color: TokensColor.textoPrimario)),
+                          subtitle: Text('${e['usuario'] ?? '—'} • ${e['detalle'] ?? ''}', style: const TextStyle(color: TokensColor.textoSecundario)),
                           trailing: Text(
                             DateFormat('dd/MM HH:mm').format(DateTime.fromMillisecondsSinceEpoch(e['created_at'] as int)),
-                            style: const TextStyle(color: Colors.white38, fontSize: 11),
+                            style: const TextStyle(color: TokensColor.textoMuted, fontSize: 11),
                           ),
                         )).toList(),
                   ),
@@ -541,7 +542,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
 
   Widget _buildVentasVivasTab() {
     if (_ventasRecientesNube.isEmpty) {
-      return const Center(child: Text('Esperando ventas en vivo...', style: TextStyle(color: Colors.white54)));
+      return const Center(child: Text('Esperando ventas en vivo...', style: TextStyle(color: TokensColor.textoSecundario)));
     }
     return ListView.builder(
       padding: const EdgeInsets.all(12),
@@ -555,20 +556,20 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
         final fecha = DateTime.tryParse(v['created_at'] ?? '')?.toLocal();
 
         return Card(
-          color: Colors.grey.shade900,
+          color: TokensColor.superficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: anulado ? Colors.red.withValues(alpha: 0.3) : Colors.white10),
+            side: BorderSide(color: anulado ? TokensColor.error.withValues(alpha: 0.35) : TokensColor.borde),
           ),
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: anulado ? Colors.red.withValues(alpha: 0.1) : Colors.amber.withValues(alpha: 0.1),
-              child: Icon(anulado ? Icons.cancel : Icons.point_of_sale, color: anulado ? Colors.redAccent : Colors.amberAccent, size: 18),
+              backgroundColor: anulado ? TokensColor.errorContenedor : TokensColor.doradoContenedor,
+              child: Icon(anulado ? Icons.cancel : Icons.point_of_sale, color: anulado ? TokensColor.error : TokensColor.doradoTexto, size: 18),
             ),
             title: Text('Ticket ${v['correlativo'] ?? v['id']} • $alias',
-                style: TextStyle(color: anulado ? Colors.white54 : Colors.white, fontWeight: FontWeight.bold, decoration: anulado ? TextDecoration.lineThrough : null)),
-            subtitle: Text('$metod • ${fecha != null ? DateFormat('hh:mm a').format(fecha) : ''}', style: const TextStyle(color: Colors.white38, fontSize: 12)),
-            trailing: Text('S/. ${total.toStringAsFixed(2)}', style: TextStyle(color: anulado ? Colors.redAccent : Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 16)),
+                style: TextStyle(color: anulado ? TokensColor.textoMuted : TokensColor.textoPrimario, fontWeight: FontWeight.bold, decoration: anulado ? TextDecoration.lineThrough : null)),
+            subtitle: Text('$metod • ${fecha != null ? DateFormat('hh:mm a').format(fecha) : ''}', style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
+            trailing: Text('S/. ${total.toStringAsFixed(2)}', style: TextStyle(color: anulado ? TokensColor.error : TokensColor.exito, fontWeight: FontWeight.bold, fontSize: 16)),
             onTap: () => _mostrarDetalleVenta(v),
           ),
         );
@@ -596,14 +597,14 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: TokensColor.superficie,
         title: Text('Detalle de venta $correlativo',
-            style: const TextStyle(color: Colors.white)),
+            style: const TextStyle(color: TokensColor.textoPrimario)),
         content: SizedBox(
           width: 420,
           child: items.isEmpty
               ? const Text('Sin ítems disponibles',
-                  style: TextStyle(color: Colors.white54))
+                  style: TextStyle(color: TokensColor.textoSecundario))
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -612,14 +613,14 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text(
                           'Cliente: ${cliente.isNotEmpty ? cliente : '—'} • Doc: ${doc.isNotEmpty ? doc : '—'}',
-                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
                         ),
                       ),
                     Flexible(
                       child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: items.length,
-                        separatorBuilder: (_, __) => const Divider(color: Colors.white12),
+                        separatorBuilder: (_, __) => const Divider(color: TokensColor.borde),
                         itemBuilder: (context, i) {
                           final it = items[i];
                           final nombre = (it['nombre'] ??
@@ -633,13 +634,13 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
                           final subtotal = (it['subtotal'] as num?)?.toDouble() ?? (cantidad * precio);
                           return ListTile(
                             dense: true,
-                            title: Text(nombre, style: const TextStyle(color: Colors.white)),
+                            title: Text(nombre, style: const TextStyle(color: TokensColor.textoPrimario)),
                             subtitle: Text(
                               '${pres.isNotEmpty ? pres : '—'} • Cant: ${cantidad.toStringAsFixed(2)}',
-                              style: const TextStyle(color: Colors.white54, fontSize: 11),
+                              style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 11),
                             ),
                             trailing: Text('S/. ${subtotal.toStringAsFixed(2)}',
-                                style: const TextStyle(color: Colors.tealAccent, fontWeight: FontWeight.bold)),
+                                style: const TextStyle(color: TokensColor.primario, fontWeight: FontWeight.bold)),
                           );
                         },
                       ),
@@ -656,7 +657,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
 
   Widget _buildPedidosGlobalesTab() {
     if (_pedidosGlobales.isEmpty) {
-      return const Center(child: Text('No hay listas ni pedidos en la nube', style: TextStyle(color: Colors.white54)));
+      return const Center(child: Text('No hay listas ni pedidos en la nube', style: TextStyle(color: TokensColor.textoSecundario)));
     }
     return ListView.builder(
       padding: const EdgeInsets.all(12),
@@ -668,17 +669,17 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
         final vendedor = p['alias_vendedor'] ?? 'N/A';
         final created = DateTime.tryParse(p['created_at'] ?? '')?.toLocal();
 
-        Color colorEstado = Colors.amber;
-        if (estado == 'COMPLETADO') colorEstado = Colors.green;
-        if (estado == 'CANCELADO') colorEstado = Colors.red;
+        Color colorEstado = TokensColor.advertencia;
+        if (estado == 'COMPLETADO') colorEstado = TokensColor.exito;
+        if (estado == 'CANCELADO') colorEstado = TokensColor.error;
 
         return Card(
-          color: Colors.grey.shade900,
+          color: TokensColor.superficie,
           margin: const EdgeInsets.only(bottom: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Colors.white10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: TokensColor.borde)),
           child: ListTile(
-            title: Text(cliente, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            subtitle: Text('Tomado por: $vendedor • ${created != null ? DateFormat('dd/MM hh:mm a').format(created) : ''}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            title: Text(cliente, style: const TextStyle(color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
+            subtitle: Text('Tomado por: $vendedor • ${created != null ? DateFormat('dd/MM hh:mm a').format(created) : ''}', style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
@@ -690,9 +691,9 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
             ),
             onTap: () {
                showDialog(context: context, builder: (c) => AlertDialog(
-                 backgroundColor: Colors.grey.shade900,
-                 title: const Text('Detalle Rápido Admin', style: TextStyle(color: Colors.white)),
-                 content: Text('Vendedor: $vendedor\nCliente: $cliente\nEstado: $estado\nTienes permiso para editar esto desde la pestaña Listas Escolares (Todas).', style: const TextStyle(color: Colors.white70)),
+                 backgroundColor: TokensColor.superficie,
+                 title: const Text('Detalle Rápido Admin', style: TextStyle(color: TokensColor.textoPrimario)),
+                 content: Text('Vendedor: $vendedor\nCliente: $cliente\nEstado: $estado\nTienes permiso para editar esto desde la pestaña Listas Escolares (Todas).', style: const TextStyle(color: TokensColor.textoSecundario)),
                ));
             },
           ),
@@ -709,22 +710,25 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     required VoidCallback onTap,
   }) {
     return ListTile(
-      tileColor: color.withValues(alpha: 0.05),
+      tileColor: TokensColor.superficie,
       leading: Icon(icon, color: color),
-      title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 13)),
-      subtitle: Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-      trailing: const Icon(Icons.chevron_right, color: Colors.white24),
+      title: Text(title, style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 13, fontWeight: FontWeight.w600)),
+      subtitle: Text(subtitle, style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 11)),
+      trailing: const Icon(Icons.chevron_right, color: TokensColor.textoMuted),
       onTap: onTap,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: TokensColor.borde),
+      ),
     );
   }
 
   Widget _card({required Widget child}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: TokensColor.borde),
       ),
       child: child,
     );
@@ -734,9 +738,9 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -745,7 +749,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
             children: [
               Icon(icon, color: color, size: 16),
               const SizedBox(width: 6),
-              Text(title, style: TextStyle(color: color.withValues(alpha: 0.8), fontWeight: FontWeight.w600, fontSize: 11)),
+              Text(title, style: TextStyle(color: color.withValues(alpha: 0.9), fontWeight: FontWeight.w600, fontSize: 11)),
             ],
           ),
           const SizedBox(height: 12),

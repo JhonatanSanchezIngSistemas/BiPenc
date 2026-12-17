@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/ui/comun/imagen_robusta.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/ui/modales/modal_detalle_producto.dart';
 import 'hoja_vincular_codigo.dart';
 
@@ -20,19 +21,19 @@ class ResumenCarrito extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.shopping_cart_outlined,
-                  size: 56, color: Colors.white12),
+                  size: 56, color: TokensColor.textoMuted),
               const SizedBox(height: 10),
               const Text('Carrito vacío',
-                  style: TextStyle(color: Colors.white24, fontSize: 15)),
+                  style: TextStyle(color: TokensColor.textoMuted, fontSize: 15)),
               const SizedBox(height: 14),
               FilledButton.icon(
                 onPressed: onScanProduct,
                 icon: const Icon(Icons.qr_code_scanner),
                 label: const Text('ESCANEAR PRODUCTO'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.05),
-                  foregroundColor: Colors.tealAccent,
-                  side: const BorderSide(color: Colors.teal),
+                  backgroundColor: TokensColor.primarioContenedor,
+                  foregroundColor: TokensColor.primario,
+                  side: const BorderSide(color: TokensColor.primario),
                 ),
               ),
             ],
@@ -74,12 +75,12 @@ class FilaItemCarrito extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: const Color(0xFF171A21),
+      color: TokensColor.superficie,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: const BorderSide(color: TokensColor.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,7 +96,7 @@ class FilaItemCarrito extends StatelessWidget {
                   ),
                   onLongPress: () => _editarItemCompleto(context),
                   child: Container(
-                    color: const Color(0xFF1E232D),
+                    color: TokensColor.superficieElevada,
                     child: ImagenRobusta(
                       imagePath: item.producto.imagenPath,
                       width: 240,
@@ -111,11 +112,11 @@ class FilaItemCarrito extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
+                        color: TokensColor.textoPrimario.withValues(alpha: 0.65),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(Icons.close,
-                          size: 14, color: Colors.white70),
+                          size: 14, color: Colors.white),
                     ),
                   ),
                 ),
@@ -130,7 +131,7 @@ class FilaItemCarrito extends StatelessWidget {
                 Text(
                   item.producto.nombre,
                   style: const TextStyle(
-                      color: Colors.white,
+                      color: TokensColor.textoPrimario,
                       fontSize: 12,
                       fontWeight: FontWeight.w600),
                   maxLines: 2,
@@ -144,12 +145,12 @@ class FilaItemCarrito extends StatelessWidget {
                     children: [
                       Text('S/.${item.subtotal.toStringAsFixed(2)}',
                           style: const TextStyle(
-                              color: Colors.tealAccent,
+                              color: TokensColor.primario,
                               fontWeight: FontWeight.bold,
                               fontSize: 13.5)),
                       Text('@${item.precioActual.toStringAsFixed(2)}',
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 10.5)),
+                              color: TokensColor.textoSecundario, fontSize: 10.5)),
                     ],
                   ),
                 ),
@@ -162,13 +163,13 @@ class FilaItemCarrito extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       iconSize: 24,
-                      color: Colors.white70,
+                      color: TokensColor.textoSecundario,
                       onPressed: () => pos.actualizarCantidad(index, -1),
                       icon: const Icon(Icons.remove_circle_outline),
                     ),
                     Text('${item.cantidad}',
                         style: const TextStyle(
-                            color: Colors.white,
+                            color: TokensColor.textoPrimario,
                             fontWeight: FontWeight.bold,
                             fontSize: 14)),
                     IconButton(
@@ -176,7 +177,7 @@ class FilaItemCarrito extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       iconSize: 24,
-                      color: Colors.tealAccent,
+                      color: TokensColor.primario,
                       onPressed: () => pos.actualizarCantidad(index, 1),
                       icon: const Icon(Icons.add_circle_outline),
                     ),
@@ -196,34 +197,34 @@ class FilaItemCarrito extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
+        backgroundColor: TokensColor.superficie,
         title: const Text('Precio Especial',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: TokensColor.textoPrimario)),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: TokensColor.textoPrimario),
           decoration: const InputDecoration(
             prefixText: 'S/. ',
-            prefixStyle: TextStyle(color: Colors.teal),
+            prefixStyle: TextStyle(color: TokensColor.primario),
             enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: Colors.teal)),
+                borderSide: BorderSide(color: TokensColor.bordeFoco)),
           ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Cancelar',
-                  style: TextStyle(color: Colors.white54))),
+                  style: TextStyle(color: TokensColor.textoSecundario))),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.teal),
+            style: FilledButton.styleFrom(backgroundColor: TokensColor.primario),
             onPressed: () {
               final p = double.tryParse(ctrl.text);
               if (p != null && p > 0) pos.setPrecioManual(index, p);
               Navigator.pop(ctx);
             },
-            child: const Text('Aplicar', style: TextStyle(color: Colors.black)),
+            child: const Text('Aplicar', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -239,7 +240,7 @@ class FilaItemCarrito extends StatelessWidget {
     // Para productos reales: opciones incluyendo edición y corrección de vínculo
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
@@ -251,13 +252,13 @@ class FilaItemCarrito extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: TokensColor.borde,
                     borderRadius: BorderRadius.circular(4))),
             const SizedBox(height: 12),
             ListTile(
-              leading: const Icon(Icons.edit_outlined, color: Colors.white70),
+              leading: const Icon(Icons.edit_outlined, color: TokensColor.textoSecundario),
               title: const Text('Ver detalle / Editar precio',
-                  style: TextStyle(color: Colors.white)),
+                  style: TextStyle(color: TokensColor.textoPrimario)),
               onTap: () {
                 Navigator.pop(ctx);
                 showModalBottomSheet(
@@ -275,12 +276,12 @@ class FilaItemCarrito extends StatelessWidget {
             // Botón Corregir Vínculo — solo si el producto tiene código de barras
             ListTile(
               leading: const Icon(Icons.swap_horiz_rounded,
-                  color: Colors.tealAccent),
+                  color: TokensColor.primario),
               title: const Text('Corregir vínculo de código',
-                  style: TextStyle(color: Colors.tealAccent)),
+                  style: TextStyle(color: TokensColor.primario)),
               subtitle: const Text(
                 '¿El código escaneado era de otro producto?',
-                style: TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(color: TokensColor.textoSecundario, fontSize: 11),
               ),
               onTap: () async {
                 Navigator.pop(ctx);
@@ -311,28 +312,28 @@ class FilaItemCarrito extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
+        backgroundColor: TokensColor.superficie,
         title: const Text('Editar Producto Rápido',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: TokensColor.textoPrimario)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nombreCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: TokensColor.textoPrimario),
               decoration: const InputDecoration(
                   labelText: 'Nombre',
-                  labelStyle: TextStyle(color: Colors.white54)),
+                  labelStyle: TextStyle(color: TokensColor.textoSecundario)),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: precioCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: TokensColor.textoPrimario),
               decoration: const InputDecoration(
                 labelText: 'Precio',
-                labelStyle: TextStyle(color: Colors.white54),
+                labelStyle: TextStyle(color: TokensColor.textoSecundario),
                 prefixText: 'S/. ',
               ),
             ),

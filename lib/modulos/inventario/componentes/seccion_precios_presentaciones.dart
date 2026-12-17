@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'campos_formulario_producto.dart';
 import 'borrador_presentacion.dart';
 
@@ -55,13 +56,13 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         ExpansionTile(
-          collapsedIconColor: Colors.white70,
-          iconColor: Colors.tealAccent,
+          collapsedIconColor: TokensColor.textoSecundario,
+          iconColor: TokensColor.primario,
           title: const Text('Presentaciones adicionales (dinámicas)',
-              style: TextStyle(color: Colors.white)),
+              style: TextStyle(color: TokensColor.textoPrimario)),
           subtitle: const Text(
               'Opcional: agrega las que necesites (docena, pack, caja, resma...)',
-              style: TextStyle(color: Colors.white54)),
+              style: TextStyle(color: TokensColor.textoSecundario)),
           children: [
             ...presentaciones.asMap().entries.map((entry) {
               final index = entry.key;
@@ -71,9 +72,9 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.03),
+                    color: TokensColor.superficieElevada,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(color: TokensColor.borde),
                   ),
                   child: Column(
                     children: [
@@ -91,7 +92,7 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
                             tooltip: 'Eliminar presentación',
                             onPressed: () => onEliminarPresentacion(index),
                             icon: const Icon(Icons.delete_outline,
-                                color: Colors.redAccent),
+                                color: TokensColor.error),
                           ),
                         ],
                       ),

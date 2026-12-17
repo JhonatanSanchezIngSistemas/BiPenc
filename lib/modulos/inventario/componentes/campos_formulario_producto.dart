@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class CamposFormularioProducto {
   CamposFormularioProducto._();
@@ -15,7 +16,7 @@ class CamposFormularioProducto {
       controller: ctrl,
       validator: validator,
       keyboardType: keyboardType,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: TokensColor.textoPrimario),
       decoration: _inputDeco(label, icon, hint: hint),
     );
   }
@@ -28,12 +29,12 @@ class CamposFormularioProducto {
     return TextFormField(
       controller: ctrl,
       validator: validator,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: TokensColor.textoPrimario),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: _inputDeco(label, Icons.attach_money).copyWith(
         prefixText: 'S/. ',
-        prefixStyle:
-            const TextStyle(color: Colors.teal, fontWeight: FontWeight.bold),
+        prefixStyle: const TextStyle(
+            color: TokensColor.primario, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -41,7 +42,7 @@ class CamposFormularioProducto {
   static Widget campoNumero(TextEditingController ctrl, String label) {
     return TextFormField(
       controller: ctrl,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: TokensColor.textoPrimario),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: _inputDeco(label, Icons.functions_outlined),
     );
@@ -55,26 +56,26 @@ class CamposFormularioProducto {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      labelStyle: const TextStyle(color: Colors.white54),
-      hintStyle: const TextStyle(color: Colors.white24),
-      prefixIcon: Icon(icon, color: Colors.teal),
+      labelStyle: const TextStyle(color: TokensColor.textoSecundario),
+      hintStyle: const TextStyle(color: TokensColor.textoMuted),
+      prefixIcon: Icon(icon, color: TokensColor.primario),
       filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.05),
+      fillColor: TokensColor.superficieElevada,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.white12),
+        borderSide: const BorderSide(color: TokensColor.borde),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.white12),
+        borderSide: const BorderSide(color: TokensColor.borde),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.teal),
+        borderSide: const BorderSide(color: TokensColor.bordeFoco),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.red),
+        borderSide: const BorderSide(color: TokensColor.error),
       ),
     );
   }

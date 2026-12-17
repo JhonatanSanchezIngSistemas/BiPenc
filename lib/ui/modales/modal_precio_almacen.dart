@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import '../../datos/modelos/producto.dart';
 import '../../datos/modelos/presentacion.dart';
 import '../comun/imagen_robusta.dart';
@@ -38,7 +39,7 @@ class ModalPrecioAlmacen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       decoration: const BoxDecoration(
-        color: Color(0xFF1E1E2C),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
@@ -62,7 +63,7 @@ class ModalPrecioAlmacen extends StatelessWidget {
                     Text(
                       producto.nombre,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
+                        color: TokensColor.textoPrimario,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -76,7 +77,7 @@ class ModalPrecioAlmacen extends StatelessWidget {
                     // Acción para editar precios (placeholder para futura expansión)
                     Navigator.pop(context);
                   },
-                  icon: const Icon(Icons.edit_note, color: Colors.white54),
+                  icon: const Icon(Icons.edit_note, color: TokensColor.textoSecundario),
                 ),
             ],
           ),
@@ -84,7 +85,7 @@ class ModalPrecioAlmacen extends StatelessWidget {
           const Text(
             'ALMACÉN DE PRECIOS',
             style: TextStyle(
-              color: Colors.white54,
+              color: TokensColor.textoMuted,
               fontSize: 12,
               fontWeight: FontWeight.bold,
               letterSpacing: 1.2,
@@ -97,7 +98,7 @@ class ModalPrecioAlmacen extends StatelessWidget {
             title: 'Precio Unitario',
             subtitle: 'Venta al detalle',
             presentacion: pUnit,
-            color: Colors.blueAccent,
+            color: TokensColor.primario,
           ),
           const SizedBox(height: 12),
           _buildPriceItem(
@@ -105,7 +106,7 @@ class ModalPrecioAlmacen extends StatelessWidget {
             title: 'Precio Mayorista',
             subtitle: 'A partir de 3 unidades',
             presentacion: pMayo,
-            color: Colors.orangeAccent,
+            color: TokensColor.advertencia,
           ),
           const SizedBox(height: 12),
           _buildPriceItem(
@@ -113,7 +114,7 @@ class ModalPrecioAlmacen extends StatelessWidget {
             title: 'Precio Especial',
             subtitle: 'Clientes frecuentes / Promoción',
             presentacion: pEspe,
-            color: Colors.purpleAccent,
+            color: TokensColor.info,
           ),
           const SizedBox(height: 12),
         ],
@@ -137,9 +138,9 @@ class ModalPrecioAlmacen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.03),
+          color: TokensColor.fondo,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+          border: Border.all(color: TokensColor.borde),
         ),
         child: Row(
           children: [
@@ -159,14 +160,14 @@ class ModalPrecioAlmacen extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: TokensColor.textoPrimario,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      color: Colors.white54,
+                      color: TokensColor.textoSecundario,
                       fontSize: 11,
                     ),
                   ),

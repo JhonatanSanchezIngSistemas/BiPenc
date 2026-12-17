@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class PantallaPerfil extends StatefulWidget {
   const PantallaPerfil({super.key});
@@ -86,7 +87,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Selecciona tu fecha de nacimiento para continuar'),
-          backgroundColor: Colors.orange,
+          backgroundColor: TokensColor.advertencia,
         ),
       );
       return;
@@ -108,7 +109,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       SnackBar(
         content:
             Text(ok ? 'Perfil actualizado' : 'No se pudo actualizar perfil'),
-        backgroundColor: ok ? Colors.green : Colors.redAccent,
+        backgroundColor: ok ? TokensColor.exito : TokensColor.error,
       ),
     );
     if (ok && _esOnboarding) {
@@ -143,7 +144,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(err ?? 'Contraseña actualizada'),
-        backgroundColor: err == null ? Colors.green : Colors.redAccent,
+        backgroundColor: err == null ? TokensColor.exito : TokensColor.error,
       ),
     );
   }
@@ -164,7 +165,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       SnackBar(
         content:
             Text(err ?? 'Correo actualizado. Revisa confirmación en tu email.'),
-        backgroundColor: err == null ? Colors.green : Colors.redAccent,
+        backgroundColor: err == null ? TokensColor.exito : TokensColor.error,
       ),
     );
   }
@@ -181,7 +182,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('No se pudo subir la foto'),
-            backgroundColor: Colors.redAccent),
+            backgroundColor: TokensColor.error),
       );
       return;
     }
@@ -189,7 +190,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
           content: Text('Foto de perfil cargada'),
-          backgroundColor: Colors.teal),
+          backgroundColor: TokensColor.exito),
     );
   }
 
@@ -210,36 +211,25 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(
-        body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-            ),
-          ),
-          child: Center(child: CircularProgressIndicator()),
-        ),
+        backgroundColor: TokensColor.fondo,
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
+      backgroundColor: TokensColor.fondo,
       appBar: AppBar(
           title: const Text('Mi Cuenta'),
-          backgroundColor: const Color(0xFF121B2B)),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-          ),
-        ),
-        child: ListView(
+          backgroundColor: TokensColor.superficie),
+      body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Card(
-              color: const Color(0xFF121B2B),
+              color: TokensColor.superficie,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: TokensColor.borde),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Form(
@@ -333,8 +323,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                             _formatFecha(_fechaNacimiento),
                             style: TextStyle(
                               color: _fechaNacimiento == null
-                                  ? Colors.white54
-                                  : Colors.white,
+                                  ? TokensColor.textoMuted
+                                  : TokensColor.textoPrimario,
                             ),
                           ),
                         ),
@@ -376,7 +366,11 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             ),
             const SizedBox(height: 16),
             Card(
-              color: const Color(0xFF121B2B),
+              color: TokensColor.superficie,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: TokensColor.borde),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -423,7 +417,6 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             ),
           ],
         ),
-      ),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 /// Modal que aparece cuando un código de barras pertenece a más de un producto.
 /// El usuario elige cuál es el correcto y el seleccionado se retorna como resultado.
@@ -39,7 +40,7 @@ class ResolvedorConflictoProducto extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF111827),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -53,7 +54,7 @@ class ResolvedorConflictoProducto extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: TokensColor.borde,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -66,11 +67,11 @@ class ResolvedorConflictoProducto extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.15),
+                  color: TokensColor.advertenciaContenedor,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.compare_arrows_rounded,
-                    color: Colors.amber, size: 22),
+                    color: TokensColor.advertencia, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -80,14 +81,14 @@ class ResolvedorConflictoProducto extends StatelessWidget {
                     const Text(
                       'Código Ambiguo',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: TokensColor.textoPrimario,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Text(
                       'Código "$codigo" — ¿Cuál es el producto correcto?',
-                      style: const TextStyle(color: Colors.white54, fontSize: 12),
+                      style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
                     ),
                   ],
                 ),
@@ -107,7 +108,7 @@ class ResolvedorConflictoProducto extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(
               'Cancelar',
-              style: TextStyle(color: Colors.white38),
+              style: TextStyle(color: TokensColor.textoMuted),
             ),
           ),
         ],
@@ -133,9 +134,9 @@ class _TarjetaProducto extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.05),
+            color: TokensColor.superficieElevada,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12),
+            border: Border.all(color: TokensColor.borde),
           ),
           child: Row(
             children: [
@@ -162,7 +163,7 @@ class _TarjetaProducto extends StatelessWidget {
                     Text(
                       producto.nombre,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: TokensColor.textoPrimario,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -174,13 +175,13 @@ class _TarjetaProducto extends StatelessWidget {
                       Text(
                         producto.marca,
                         style: const TextStyle(
-                            color: Colors.white54, fontSize: 11),
+                            color: TokensColor.textoSecundario, fontSize: 11),
                       ),
                     const SizedBox(height: 6),
                     Text(
                       precio > 0 ? 'S/. ${precio.toStringAsFixed(2)}' : '—',
                       style: const TextStyle(
-                        color: Colors.tealAccent,
+                        color: TokensColor.primario,
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),
@@ -190,7 +191,7 @@ class _TarjetaProducto extends StatelessWidget {
               ),
 
               // Flecha de acción
-              const Icon(Icons.chevron_right, color: Colors.white24, size: 22),
+              const Icon(Icons.chevron_right, color: TokensColor.textoMuted, size: 22),
             ],
           ),
         ),
@@ -202,9 +203,9 @@ class _TarjetaProducto extends StatelessWidget {
     return Container(
       width: 52,
       height: 52,
-      color: Colors.white10,
+      color: TokensColor.fondo,
       child: const Icon(Icons.inventory_2_outlined,
-          color: Colors.white38, size: 26),
+          color: TokensColor.textoMuted, size: 26),
     );
   }
 }

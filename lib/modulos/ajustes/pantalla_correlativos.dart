@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_configuracion.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 /// Gestión de series y correlativos por tipo de comprobante (boleta/factura).
 /// Sincroniza con Supabase y persiste en SQLite.
@@ -131,7 +132,7 @@ class _PantallaCorrelativosState extends State<PantallaCorrelativos> {
                       const SizedBox(height: 8),
                       Text(_msg!,
                           style: const TextStyle(
-                              color: Colors.green, fontWeight: FontWeight.bold)),
+                              color: TokensColor.exito, fontWeight: FontWeight.bold)),
                     ],
                   ],
                 ),

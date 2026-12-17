@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import '../../datos/modelos/venta.dart';
 
 class ModalListaChequeo extends StatefulWidget {
@@ -39,7 +40,7 @@ class _ModalListaChequeoState extends State<ModalListaChequeo> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       decoration: const BoxDecoration(
-        color: Color(0xFF0F0F1A),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -48,20 +49,37 @@ class _ModalListaChequeoState extends State<ModalListaChequeo> {
         children: [
           Row(
             children: [
-              const Icon(Icons.inventory_2_outlined, color: Colors.tealAccent),
+              const Icon(Icons.inventory_2_outlined,
+                  color: TokensColor.primario),
               const SizedBox(width: 12),
-              Column(
+              const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Verificación de Despacho', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-                  Text('Confirme que los productos están listos', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12)),
+                  Text(
+                    'Verificación de Despacho',
+                    style: TextStyle(
+                      color: TokensColor.textoPrimario,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                  Text(
+                    'Confirme que los productos están listos',
+                    style: TextStyle(
+                      color: TokensColor.textoSecundario,
+                      fontSize: 12,
+                    ),
+                  ),
                 ],
               ),
               const Spacer(),
-              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white38)),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: TokensColor.textoMuted),
+              ),
             ],
           ),
-          const Divider(height: 32, color: Colors.white10),
+          const Divider(height: 32, color: TokensColor.borde),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.4),
             child: ListView.builder(
@@ -73,13 +91,29 @@ class _ModalListaChequeoState extends State<ModalListaChequeo> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: CheckboxListTile(
                     value: _checked[index],
-                    onChanged: (val) => setState(() => _checked[index] = val ?? false),
-                    activeColor: Colors.tealAccent,
-                    checkColor: Colors.black,
-                    tileColor: Colors.white.withValues(alpha: 0.03),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    title: Text(item.producto.nombre, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
-                    subtitle: Text('${item.cantidad} x ${item.presentacion.name}', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
+                    onChanged: (val) =>
+                        setState(() => _checked[index] = val ?? false),
+                    activeColor: TokensColor.primario,
+                    checkColor: TokensColor.superficie,
+                    tileColor: TokensColor.fondo,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: const BorderSide(color: TokensColor.borde),
+                    ),
+                    title: Text(
+                      item.producto.nombre,
+                      style: const TextStyle(
+                        color: TokensColor.textoPrimario,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${item.cantidad} x ${item.presentacion.name}',
+                      style: const TextStyle(
+                        color: TokensColor.textoSecundario,
+                        fontSize: 11,
+                      ),
+                    ),
                     controlAffinity: ListTileControlAffinity.leading,
                   ),
                 );
@@ -98,8 +132,8 @@ class _ModalListaChequeoState extends State<ModalListaChequeo> {
                     icon: const Icon(Icons.check_circle_outline),
                     label: const Text('CONFIRMAR'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.tealAccent,
-                      side: const BorderSide(color: Colors.tealAccent),
+                      foregroundColor: TokensColor.primario,
+                      side: const BorderSide(color: TokensColor.primario),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
@@ -114,8 +148,8 @@ class _ModalListaChequeoState extends State<ModalListaChequeo> {
                     icon: const Icon(Icons.print_outlined),
                     label: const Text('VOLVER A IMPRIMIR'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: Colors.tealAccent,
-                      foregroundColor: Colors.black,
+                      backgroundColor: TokensColor.primario,
+                      foregroundColor: TokensColor.superficie,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
@@ -130,8 +164,8 @@ class _ModalListaChequeoState extends State<ModalListaChequeo> {
               label: const Text('MARCA TODOS PARA CONTINUAR',
                   style: TextStyle(fontWeight: FontWeight.bold)),
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.grey.shade900,
-                foregroundColor: Colors.white30,
+                disabledBackgroundColor: TokensColor.fondo,
+                disabledForegroundColor: TokensColor.textoMuted,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),

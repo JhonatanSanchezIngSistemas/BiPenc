@@ -57,7 +57,7 @@ class AccionesDetalleProducto extends StatelessWidget {
   Widget build(BuildContext context) {
     final estiloPrimario = ElevatedButton.styleFrom(
       backgroundColor: TokensColor.primario,
-      foregroundColor: Colors.black,
+      foregroundColor: Colors.white,
       padding: const EdgeInsets.symmetric(vertical: 13),
     );
     if (!esAdmin && !esAlmacen) {
@@ -115,9 +115,9 @@ class AccionesDetalleProducto extends StatelessWidget {
           child: TextButton.icon(
             onPressed: onEliminar,
             icon: const Icon(Icons.delete_outline,
-                color: Colors.redAccent, size: 18),
+                color: TokensColor.error, size: 18),
             label: const Text('Eliminar producto',
-                style: TextStyle(color: Colors.redAccent)),
+                style: TextStyle(color: TokensColor.error)),
           ),
         ),
       ],

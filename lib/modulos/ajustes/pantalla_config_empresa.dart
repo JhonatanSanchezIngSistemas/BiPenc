@@ -159,14 +159,14 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
         okRemoto
             ? 'Configuración de empresa guardada y sincronizada'
             : 'Guardado local OK (sin conexión para sincronizar)',
-        color: okRemoto ? Colors.teal : Colors.orangeAccent,
+        color: okRemoto ? TokensColor.exito : TokensColor.advertencia,
       );
     } catch (e) {
       RegistroApp.error('Error guardando configuración de empresa',
           tag: 'CONFIG', error: e);
       if (mounted) {
         _mostrarSnack('Error al guardar configuración',
-            color: Colors.redAccent);
+            color: TokensColor.error);
       }
     } finally {
       if (mounted) setState(() => _guardando = false);
@@ -250,38 +250,34 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
     if (_loading) return _buildCargando();
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      backgroundColor: TokensColor.fondo,
       appBar: _buildAppBar(),
-      body: Container(
-        height: double.infinity,
-        decoration: _fondoGradiente(),
-        child: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-              children: [
-                _buildSeccionLogo(),
-                const SizedBox(height: 24),
-                _buildTituloSeccion('IDENTIDAD CORPORATIVA'),
-                const SizedBox(height: 16),
-                ..._buildCamposIdentidad(),
-                const SizedBox(height: 8),
-                _buildTituloSeccion('FISCAL Y MONEDA'),
-                const SizedBox(height: 16),
-                _buildCamposFiscalMoneda(),
-                const SizedBox(height: 8),
-                _buildTituloSeccion('COMPROBANTES Y TICKET'),
-                const SizedBox(height: 16),
-                ..._buildCamposComprobantes(),
-                const SizedBox(height: 16),
-                _buildBotonGuardar(),
-                const SizedBox(height: 24),
-                _buildTituloSeccion('PREVISUALIZACIÓN DE TICKET'),
-                const SizedBox(height: 12),
-                _buildPreviewTicket(),
-              ],
-            ),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            children: [
+              _buildSeccionLogo(),
+              const SizedBox(height: 24),
+              _buildTituloSeccion('IDENTIDAD CORPORATIVA'),
+              const SizedBox(height: 16),
+              ..._buildCamposIdentidad(),
+              const SizedBox(height: 8),
+              _buildTituloSeccion('FISCAL Y MONEDA'),
+              const SizedBox(height: 16),
+              _buildCamposFiscalMoneda(),
+              const SizedBox(height: 8),
+              _buildTituloSeccion('COMPROBANTES Y TICKET'),
+              const SizedBox(height: 16),
+              ..._buildCamposComprobantes(),
+              const SizedBox(height: 16),
+              _buildBotonGuardar(),
+              const SizedBox(height: 24),
+              _buildTituloSeccion('PREVISUALIZACIÓN DE TICKET'),
+              const SizedBox(height: 12),
+              _buildPreviewTicket(),
+            ],
           ),
         ),
       ),
@@ -290,17 +286,17 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
 
   Widget _buildAccesoRestringido() {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0F1A),
+      backgroundColor: TokensColor.fondo,
       appBar: AppBar(
         title: const Text('Acceso restringido',
-            style: TextStyle(color: Colors.white)),
-        backgroundColor: Colors.black,
-        iconTheme: const IconThemeData(color: Colors.white70),
+            style: TextStyle(color: TokensColor.textoPrimario)),
+        backgroundColor: TokensColor.superficie,
+        iconTheme: const IconThemeData(color: TokensColor.textoPrimario),
       ),
       body: const Center(
         child: Text(
           'Solo administradores pueden configurar el negocio.',
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: TokensColor.textoSecundario),
           textAlign: TextAlign.center,
         ),
       ),
@@ -308,21 +304,9 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
   }
 
   Widget _buildCargando() {
-    return Scaffold(
-      body: DecoratedBox(
-        decoration: _fondoGradiente(),
-        child: const Center(child: CircularProgressIndicator()),
-      ),
-    );
-  }
-
-  BoxDecoration _fondoGradiente() {
-    return const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-      ),
+    return const Scaffold(
+      backgroundColor: TokensColor.fondo,
+      body: Center(child: CircularProgressIndicator()),
     );
   }
 
@@ -331,19 +315,13 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
       title: const Text(
         'Configuración de Empresa',
         style: TextStyle(
-            fontWeight: FontWeight.w900, letterSpacing: 0.5, fontSize: 18),
+            color: TokensColor.textoPrimario,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0.5,
+            fontSize: 18),
       ),
-      backgroundColor: Colors.transparent,
+      backgroundColor: TokensColor.superficie,
       elevation: 0,
-      flexibleSpace: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.black.withValues(alpha: 0.8), Colors.transparent],
-          ),
-        ),
-      ),
     );
   }
 
@@ -353,11 +331,11 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
       children: [
         CircleAvatar(
           radius: 36,
-          backgroundColor: Colors.tealAccent.withValues(alpha: 0.08),
+          backgroundColor: TokensColor.primarioContenedor,
           backgroundImage: _logoFile != null ? FileImage(_logoFile!) : null,
           child: _logoFile == null
               ? const Icon(Icons.business_center_outlined,
-                  size: 34, color: Colors.tealAccent)
+                  size: 34, color: TokensColor.primario)
               : null,
         ),
         const SizedBox(width: 16),
@@ -366,8 +344,8 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
           icon: const Icon(Icons.upload_file_outlined, size: 18),
           label: const Text('Seleccionar logo'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.tealAccent,
-            side: BorderSide(color: Colors.tealAccent.withValues(alpha: 0.4)),
+            foregroundColor: TokensColor.primario,
+            side: const BorderSide(color: TokensColor.primario),
           ),
         ),
       ],
@@ -378,7 +356,7 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
     return Text(
       titulo,
       style: const TextStyle(
-        color: Colors.tealAccent,
+        color: TokensColor.primario,
         fontWeight: FontWeight.w900,
         fontSize: 10,
         letterSpacing: 2.2,
@@ -491,12 +469,12 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
+          const Padding(
+            padding: EdgeInsets.only(left: 4, bottom: 8),
             child: Text(
               'MONEDA',
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.4),
+                color: TokensColor.textoSecundario,
                 fontSize: 9,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1.0,
@@ -505,9 +483,9 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
           ),
           DropdownButtonFormField<String>(
             initialValue: _moneda,
-            dropdownColor: const Color(0xFF151E30),
+            dropdownColor: TokensColor.superficie,
             style: const TextStyle(
-                color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                color: TokensColor.textoPrimario, fontSize: 14, fontWeight: FontWeight.w600),
             decoration: _inputDecoration(icon: Icons.payments_outlined),
             items: _monedas
                 .map((m) => DropdownMenuItem(value: m, child: Text(m)))
@@ -551,17 +529,17 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
       width: double.infinity,
       child: FilledButton.icon(
         onPressed: _guardando ? null : _guardar,
-        icon: const Icon(Icons.save_as_outlined, color: Colors.black),
+        icon: const Icon(Icons.save_as_outlined, color: Colors.white),
         label: Text(
           _guardando ? 'GUARDANDO...' : 'GUARDAR Y SINCRONIZAR',
           style: const TextStyle(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.0,
           ),
         ),
         style: FilledButton.styleFrom(
-          backgroundColor: Colors.tealAccent,
+          backgroundColor: TokensColor.primario,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
@@ -586,17 +564,17 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
     ];
 
     return Card(
-      color: Colors.black45,
+      color: TokensColor.superficie,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        side: const BorderSide(color: TokensColor.borde),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Text(
           lineas.join('\n'),
           style: const TextStyle(
-              color: Colors.white70, fontFamily: 'monospace', fontSize: 12),
+              color: TokensColor.textoPrimario, fontFamily: 'monospace', fontSize: 12),
         ),
       ),
     );
@@ -644,8 +622,8 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
             padding: const EdgeInsets.only(left: 4, bottom: 8),
             child: Text(
               label.toUpperCase(),
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.4),
+              style: const TextStyle(
+                color: TokensColor.textoSecundario,
                 fontSize: 9,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1.0,
@@ -659,7 +637,7 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
             onChanged: onChanged,
             maxLines: maxLines,
             style: const TextStyle(
-                color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                color: TokensColor.textoPrimario, fontSize: 14, fontWeight: FontWeight.w600),
             decoration: _inputDecoration(
               icon: icon,
               suffixIcon: suffixIcon,
@@ -681,23 +659,23 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
           Icon(icon, color: TokensColor.primario.withValues(alpha: 0.7), size: 20),
       suffixIcon: suffixIcon,
       helperText: helper,
-      helperStyle: const TextStyle(color: Colors.white24, fontSize: 10),
+      helperStyle: const TextStyle(color: TokensColor.textoMuted, fontSize: 10),
       filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.03),
+      fillColor: TokensColor.superficie,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+        borderSide: const BorderSide(color: TokensColor.borde),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+        borderSide: const BorderSide(color: TokensColor.borde),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Colors.tealAccent, width: 1),
+        borderSide: const BorderSide(color: TokensColor.bordeFoco, width: 1.5),
       ),
-      errorStyle: const TextStyle(color: Colors.redAccent, fontSize: 10),
+      errorStyle: const TextStyle(color: TokensColor.error, fontSize: 10),
     );
   }
 }

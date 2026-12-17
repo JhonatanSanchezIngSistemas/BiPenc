@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 /// Un widget robusto para renderizar imágenes de productos.
 /// Soporta:
@@ -131,11 +132,11 @@ class ImagenRobusta extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      color: Colors.white.withValues(alpha: 0.04),
+      color: TokensColor.fondo,
       alignment: Alignment.center,
       child: Icon(
         Icons.image_outlined,
-        color: Colors.white24,
+        color: TokensColor.textoMuted,
         size: (width != null && width!.isFinite) ? (width! * 0.45).clamp(16, 40) : 28,
       ),
     );
@@ -145,11 +146,11 @@ class ImagenRobusta extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      color: Colors.tealAccent.withValues(alpha: 0.1),
+      color: TokensColor.primarioContenedor,
       alignment: Alignment.center,
       child: Icon(
         fallbackIcon,
-        color: Colors.tealAccent,
+        color: TokensColor.primario,
         size: (width != null && width!.isFinite) ? (width! * 0.5).clamp(16, 48) : 32,
       ),
     );

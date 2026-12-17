@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../servicios/servicio_db_local.dart';
 import '../../servicios/servicio_backend.dart';
 import '../../servicios/servicio_yape.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
 class PantallaCierreCaja extends StatefulWidget {
@@ -178,7 +179,7 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(closed ? 'Turno cerrado correctamente' : 'No se pudo cerrar el turno'),
-        backgroundColor: closed ? Colors.green : Colors.redAccent,
+        backgroundColor: closed ? TokensColor.exito : TokensColor.error,
       ),
     );
   }
@@ -213,16 +214,8 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-            ),
-          ),
-          child: Center(child: CircularProgressIndicator()),
-        ),
+        backgroundColor: TokensColor.fondo,
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -230,16 +223,13 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
     final hayTurnoAbierto = _turnoId != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Caja por Turno'), backgroundColor: const Color(0xFF121B2B)),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0E1422), Color(0xFF101827), Color(0xFF0F0F1A)],
-          ),
-        ),
-        child: RefreshIndicator(
+      backgroundColor: TokensColor.fondo,
+      appBar: AppBar(
+        title: const Text('Caja por Turno'),
+        backgroundColor: TokensColor.superficie,
+        foregroundColor: TokensColor.textoPrimario,
+      ),
+      body: RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
             padding: const EdgeInsets.all(16),
@@ -319,8 +309,7 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildRow(
@@ -362,8 +351,11 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
     );
 
     return Card(
-      color: const Color(0xFF152033),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      color: TokensColor.superficie,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: TokensColor.borde),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -374,7 +366,11 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
                 const Expanded(
                   child: Text(
                     'Reporte del Día y Yapes',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: TokensColor.textoPrimario,
+                    ),
                   ),
                 ),
                 OutlinedButton.icon(
@@ -387,7 +383,7 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
             const SizedBox(height: 8),
             Text(
               'Ventas nube ($fechaLabel): S/. ${totalCloud.toStringAsFixed(2)}  •  Yapes recibidos (${_yapesDia.length}): S/. ${totalYapesCloud.toStringAsFixed(2)}',
-              style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+              style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12.5),
             ),
             const SizedBox(height: 10),
             Row(
@@ -395,7 +391,7 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
                 Icon(
                   _yapeAutorizado ? Icons.verified : Icons.notifications_active_outlined,
                   size: 16,
-                  color: _yapeAutorizado ? Colors.greenAccent : Colors.amberAccent,
+                  color: _yapeAutorizado ? TokensColor.exito : TokensColor.advertencia,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -437,7 +433,7 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
                         'S/. ${monto.toStringAsFixed(2)}',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.greenAccent,
+                          color: TokensColor.exitoTexto,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -446,8 +442,8 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
                         style: TextStyle(
                           fontSize: 10.5,
                           color: estado == 'CONCILIADO'
-                              ? Colors.lightBlueAccent
-                              : Colors.amberAccent,
+                              ? TokensColor.info
+                              : TokensColor.advertenciaTexto,
                         ),
                       ),
                     ],

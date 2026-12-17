@@ -6,6 +6,7 @@ import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_camara.dart';
 import 'package:bipenc/servicios/servicio_inventario.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/ui/modales/modal_escaner.dart';
 import 'componentes/dialogos_formulario_producto.dart';
 import 'componentes/modal_camara_producto.dart';
@@ -93,7 +94,7 @@ class _PantallaFormularioProductoState
       _ctrl.ultimoCapturado = picked;
       await _procesarImagen(picked);
     } catch (e) {
-      _mostrarSnack('Error al abrir galería: $e', Colors.red);
+      _mostrarSnack('Error al abrir galería: $e', TokensColor.error);
     }
   }
 
@@ -111,11 +112,11 @@ class _PantallaFormularioProductoState
         res.exitoRecorte
             ? '✅ Fondo eliminado y optimizado a WebP (< 100 KB)'
             : '⚠️ Optimizado a WebP (< 100 KB) sin recorte.',
-        res.exitoRecorte ? Colors.teal : Colors.orange,
+        res.exitoRecorte ? TokensColor.exito : TokensColor.advertencia,
       );
     } catch (e) {
       if (mounted) setState(() => _ctrl.isProcesandoImagen = false);
-      _mostrarSnack('Error al procesar imagen: $e', Colors.red);
+      _mostrarSnack('Error al procesar imagen: $e', TokensColor.error);
     }
   }
 
@@ -123,10 +124,11 @@ class _PantallaFormularioProductoState
     final res = await _ctrl.guardarBorradorRapido();
     if (!mounted) return;
     if (res.error != null) {
-      _mostrarSnack(res.error!, Colors.orange);
+      _mostrarSnack(res.error!, TokensColor.advertencia);
       return;
     }
-    _mostrarSnack('Borrador guardado: ${res.producto!.nombre}', Colors.teal,
+    _mostrarSnack(
+        'Borrador guardado: ${res.producto!.nombre}', TokensColor.exito,
         duration: const Duration(seconds: 2));
     if (siguienteFoto) {
       _ctrl.limpiarParaSiguienteFoto();
@@ -144,17 +146,18 @@ class _PantallaFormularioProductoState
       final editar = await mostrarDialogoSkuDuplicado(context,
           sku: res.skuDuplicadoCodigo!, existingId: res.skuDuplicadoId);
       if (editar && mounted) {
-        _mostrarSnack('Cargando producto ${res.skuDuplicadoId}...', Colors.blue);
+        _mostrarSnack(
+            'Cargando producto ${res.skuDuplicadoId}...', TokensColor.info);
         final p = await ServicioInventario().getProductById(res.skuDuplicadoId ?? '');
         if (mounted && p != null) context.pushReplacement('/inventario/editar', extra: p);
       }
       return;
     }
     if (!res.ok) {
-      _mostrarSnack(res.error ?? 'Error al guardar', Colors.red);
+      _mostrarSnack(res.error ?? 'Error al guardar', TokensColor.error);
       return;
     }
-    _mostrarSnack('✅ Producto guardado', Colors.teal);
+    _mostrarSnack('✅ Producto guardado', TokensColor.exito);
     context.pop(true);
   }
 
@@ -168,11 +171,14 @@ class _PantallaFormularioProductoState
     final eliminado = await ServicioBackend.eliminarCategoriaSiNoEstaEnUso(categoria);
     if (!mounted) return;
     if (!eliminado) {
-      _mostrarSnack('No se pudo eliminar: categoría en uso o sin conexión', Colors.orange);
+      _mostrarSnack('No se pudo eliminar: categoría en uso o sin conexión',
+          TokensColor.advertencia);
       return;
     }
     await _ctrl.cargarCategorias();
-    if (mounted) _mostrarSnack('Categoría "$categoria" eliminada', Colors.teal);
+    if (mounted) {
+      _mostrarSnack('Categoría "$categoria" eliminada', TokensColor.exito);
+    }
   }
 
   void _mostrarSnack(String msg, Color color,
@@ -188,11 +194,11 @@ class _PantallaFormularioProductoState
     return ListenableBuilder(
       listenable: _ctrl,
       builder: (context, _) => Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: TokensColor.fondo,
         appBar: AppBar(
           title: Text(_ctrl.isEditing ? 'Editar Producto' : 'Registrar Producto'),
-          backgroundColor: Colors.grey.shade900,
-          foregroundColor: Colors.white,
+          backgroundColor: TokensColor.superficie,
+          foregroundColor: TokensColor.textoPrimario,
           actions: [
             IconButton(
               icon: const Icon(Icons.bookmark_add_outlined),
@@ -210,8 +216,8 @@ class _PantallaFormularioProductoState
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _ctrl.isProcesandoImagen ? null : _guardar,
-          backgroundColor: Colors.teal,
-          foregroundColor: Colors.black,
+          backgroundColor: TokensColor.primario,
+          foregroundColor: Colors.white,
           icon: const Icon(Icons.save),
           label: const Text('Guardar', style: TextStyle(fontWeight: FontWeight.bold)),
         ),

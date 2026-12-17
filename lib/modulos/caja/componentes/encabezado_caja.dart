@@ -81,8 +81,8 @@ class EncabezadoCaja extends StatelessWidget {
           const SizedBox(width: 8),
           PopupMenuButton<String>(
             tooltip: 'Más opciones',
-            color: Colors.grey.shade900,
-            icon: const Icon(Icons.more_vert, color: Colors.white70),
+            color: TokensColor.superficie,
+            icon: const Icon(Icons.more_vert, color: TokensColor.textoSecundario),
             onSelected: (value) {
               if (value == 'consulta') onRayito();
             },
@@ -99,7 +99,7 @@ class EncabezadoCaja extends StatelessWidget {
         value: 'consulta',
         child: Row(
           children: [
-            Icon(Icons.flash_on_outlined, size: 18, color: Colors.white70),
+            Icon(Icons.flash_on_outlined, size: 18, color: TokensColor.textoSecundario),
             SizedBox(width: 8),
             Text('Consulta rápida'),
           ],
@@ -133,11 +133,11 @@ class EncabezadoCaja extends StatelessWidget {
   Future<void> _abrirSelectorCarritos(
       BuildContext context, ProveedorCaja pos) async {
     final bool isAdmin = ServicioSesion().rol == RolesApp.admin;
-    final Color activeColor = isAdmin ? Colors.amberAccent : Colors.tealAccent;
+    final Color activeColor = isAdmin ? TokensColor.advertencia : TokensColor.primario;
 
     final selected = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
       builder: (ctx) => Padding(
@@ -151,13 +151,13 @@ class EncabezadoCaja extends StatelessWidget {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 10),
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: TokensColor.borde,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
               const Text('Clientes rápidos',
                   style: TextStyle(
-                      color: Colors.white,
+                      color: TokensColor.textoPrimario,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.2)),
               const SizedBox(height: 6),
@@ -170,13 +170,13 @@ class EncabezadoCaja extends StatelessWidget {
                     isActive
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
-                    color: isActive ? activeColor : Colors.white54,
+                    color: isActive ? activeColor : TokensColor.textoMuted,
                   ),
                   title: Text('C${i + 1}',
-                      style: const TextStyle(color: Colors.white)),
+                      style: const TextStyle(color: TokensColor.textoPrimario)),
                   subtitle: Text(
                     count == 0 ? 'Sin productos' : '$count en carrito',
-                    style: const TextStyle(color: Colors.white54, fontSize: 11),
+                    style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 11),
                   ),
                   trailing:
                       isActive ? const _InsigniaSuave(text: 'Activo') : null,
@@ -212,17 +212,17 @@ class _PildoraCliente extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: isAdmin
-              ? Colors.amber.withValues(alpha: 0.15)
-              : Colors.white.withValues(alpha: 0.08),
+              ? TokensColor.doradoContenedor
+              : TokensColor.primarioContenedor,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
               color: isAdmin
-                  ? Colors.amber.withValues(alpha: 0.5)
-                  : Colors.white24),
+                  ? TokensColor.dorado
+                  : TokensColor.primario.withValues(alpha: 0.3)),
         ),
         child: Text(label,
             style: TextStyle(
-                color: isAdmin ? Colors.amberAccent : Colors.white,
+                color: isAdmin ? TokensColor.doradoTexto : TokensColor.primario,
                 fontWeight: FontWeight.w700)),
       ),
     );
@@ -239,7 +239,7 @@ class _BotonAgregarCliente extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       icon:
-          const Icon(Icons.add_circle_outline, color: Colors.white70, size: 22),
+          const Icon(Icons.add_circle_outline, color: TokensColor.textoSecundario, size: 22),
       tooltip: 'Nuevo cliente (nuevo carrito)',
       onPressed: onTap,
     );
@@ -255,12 +255,12 @@ class _InsigniaSuave extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: TokensColor.primarioContenedor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white24),
+        border: Border.all(color: TokensColor.borde),
       ),
       child: Text(text,
-          style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          style: const TextStyle(color: TokensColor.primario, fontSize: 11)),
     );
   }
 }

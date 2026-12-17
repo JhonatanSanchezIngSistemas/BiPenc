@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../servicios/supabase/servicio_catalogo.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 class TabProductos extends StatefulWidget {
   final List<Map<String, dynamic>> productos;
@@ -45,24 +46,24 @@ class _TabProductosState extends State<TabProductos> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
-              _InfoCard(label: 'Agotados', count: agotadosCount, color: Colors.redAccent),
+              _InfoCard(label: 'Agotados', count: agotadosCount, color: TokensColor.error),
               const SizedBox(width: 12),
-              _InfoCard(label: 'Pendientes', count: pendientesCount, color: Colors.orangeAccent),
+              _InfoCard(label: 'Pendientes', count: pendientesCount, color: TokensColor.advertencia),
               const SizedBox(width: 12),
               FilterChip(
                 label: const Text('ACTIVOS'),
                 selected: _statusFilter == 'ACTIVO',
                 onSelected: (s) => setState(() => _statusFilter = 'ACTIVO'),
-                selectedColor: Colors.teal.withValues(alpha: 0.3),
-                checkmarkColor: Colors.tealAccent,
+                selectedColor: TokensColor.primarioContenedor,
+                checkmarkColor: TokensColor.primario,
               ),
               const SizedBox(width: 8),
               FilterChip(
                 label: const Text('PENDIENTES'),
                 selected: _statusFilter == 'PENDIENTE',
                 onSelected: (s) => setState(() => _statusFilter = 'PENDIENTE'),
-                selectedColor: Colors.orange.withValues(alpha: 0.3),
-                checkmarkColor: Colors.orangeAccent,
+                selectedColor: TokensColor.advertenciaContenedor,
+                checkmarkColor: TokensColor.advertencia,
               ),
             ],
           ),
@@ -72,16 +73,20 @@ class _TabProductosState extends State<TabProductos> {
           child: TextField(
             controller: _searchCtrl,
             onChanged: (_) => setState(() {}),
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: TokensColor.textoPrimario),
             decoration: InputDecoration(
               hintText: 'Buscar en ${_statusFilter.toLowerCase()}...',
-              hintStyle: const TextStyle(color: Colors.white38),
-              prefixIcon: const Icon(Icons.search, color: Colors.white54),
+              hintStyle: const TextStyle(color: TokensColor.textoMuted),
+              prefixIcon: const Icon(Icons.search, color: TokensColor.textoSecundario),
               filled: true,
-              fillColor: const Color(0xFF141C2B),
+              fillColor: TokensColor.superficie,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
+                borderSide: const BorderSide(color: TokensColor.borde),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: TokensColor.borde),
               ),
             ),
           ),
@@ -90,7 +95,7 @@ class _TabProductosState extends State<TabProductos> {
           child: filtrados.isEmpty
               ? const Center(
                   child: Text('Sin productos coincidentes',
-                      style: TextStyle(color: Colors.white54)))
+                      style: TextStyle(color: TokensColor.textoSecundario)))
               : ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: filtrados.length,
@@ -105,19 +110,19 @@ class _TabProductosState extends State<TabProductos> {
                     final updated = DateTime.tryParse((p['updated_at'] ?? '').toString())?.toLocal();
 
                     return Card(
-                      color: Colors.grey.shade900,
+                      color: TokensColor.superficie,
                       margin: const EdgeInsets.only(bottom: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: Colors.white10),
+                        side: const BorderSide(color: TokensColor.borde),
                       ),
                       child: ListTile(
                         leading: _buildStockBadge(stockStatus),
                         title: Text(nombre,
                             style: const TextStyle(
-                                color: Colors.white, fontWeight: FontWeight.bold)),
+                                color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
                         subtitle: Text('SKU: $sku • Marca: $marca',
-                            style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                            style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -127,19 +132,19 @@ class _TabProductosState extends State<TabProductos> {
                               children: [
                                 Text('S/. ${precio.toStringAsFixed(2)}',
                                     style: const TextStyle(
-                                        color: Colors.tealAccent,
+                                        color: TokensColor.primario,
                                         fontWeight: FontWeight.bold)),
                                 Text(estado,
-                                    style: const TextStyle(color: Colors.white38, fontSize: 10)),
+                                    style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 10)),
                                 if (updated != null)
                                   Text(DateFormat('dd/MM HH:mm').format(updated),
-                                      style: const TextStyle(color: Colors.white24, fontSize: 10)),
+                                      style: const TextStyle(color: TokensColor.textoMuted, fontSize: 10)),
                               ],
                             ),
                             const SizedBox(width: 8),
                             PopupMenuButton<String>(
-                              icon: const Icon(Icons.more_vert, color: Colors.white54),
-                              color: const Color(0xFF1A1A2E),
+                              icon: const Icon(Icons.more_vert, color: TokensColor.textoSecundario),
+                              color: TokensColor.superficie,
                               onSelected: (val) async {
                                 final id = p['id'].toString();
                                 final messenger = ScaffoldMessenger.of(context);
@@ -157,7 +162,7 @@ class _TabProductosState extends State<TabProductos> {
                                   } catch (e) {
                                     if (!mounted) return;
                                     messenger.showSnackBar(
-                                      SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
+                                      SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error),
                                     );
                                   }
                                   return;
@@ -171,18 +176,18 @@ class _TabProductosState extends State<TabProductos> {
                                 } catch (e) {
                                   if (!mounted) return;
                                   messenger.showSnackBar(
-                                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
+                                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error),
                                   );
                                 }
                               },
                               itemBuilder: (context) => [
-                                const PopupMenuItem(value: 'PRECIO', child: Row(children: [Icon(Icons.edit_note, size: 18, color: Colors.tealAccent), SizedBox(width: 8), Text('Corregir Precio')])),
+                                const PopupMenuItem(value: 'PRECIO', child: Row(children: [Icon(Icons.edit_note, size: 18, color: TokensColor.primario), SizedBox(width: 8), Text('Corregir Precio')])),
                                 if (p['status'] == 'PENDIENTE')
-                                  const PopupMenuItem(value: 'APROBAR', child: Row(children: [Icon(Icons.check_circle_outline, size: 18, color: Colors.greenAccent), SizedBox(width: 8), Text('Aprobar Producto')])),
+                                  const PopupMenuItem(value: 'APROBAR', child: Row(children: [Icon(Icons.check_circle_outline, size: 18, color: TokensColor.exito), SizedBox(width: 8), Text('Aprobar Producto')])),
                                 const PopupMenuDivider(),
-                                const PopupMenuItem(value: 'DISPONIBLE', child: Text('DISPONIBLE', style: TextStyle(color: Colors.greenAccent))),
-                                const PopupMenuItem(value: 'BAJOSTOCK', child: Text('BAJO STOCK', style: TextStyle(color: Colors.orangeAccent))),
-                                const PopupMenuItem(value: 'AGOTADO', child: Text('AGOTADO', style: TextStyle(color: Colors.redAccent))),
+                                const PopupMenuItem(value: 'DISPONIBLE', child: Text('DISPONIBLE', style: TextStyle(color: TokensColor.exito, fontWeight: FontWeight.w600))),
+                                const PopupMenuItem(value: 'BAJOSTOCK', child: Text('BAJO STOCK', style: TextStyle(color: TokensColor.advertencia, fontWeight: FontWeight.w600))),
+                                const PopupMenuItem(value: 'AGOTADO', child: Text('AGOTADO', style: TextStyle(color: TokensColor.error, fontWeight: FontWeight.w600))),
                               ],
                             ),
                           ],
@@ -204,13 +209,13 @@ class _TabProductosState extends State<TabProductos> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        title: Text('Corregir Precio: ${p['nombre']}', style: const TextStyle(color: Colors.white, fontSize: 16)),
+        backgroundColor: TokensColor.superficie,
+        title: Text('Corregir Precio: ${p['nombre']}', style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 16)),
         content: TextField(
           controller: ctrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.tealAccent, fontSize: 24, fontWeight: FontWeight.bold),
+          style: const TextStyle(color: TokensColor.primario, fontSize: 24, fontWeight: FontWeight.bold),
           decoration: const InputDecoration(
             prefixText: 'S/. ',
             hintText: '0.00',
@@ -232,7 +237,7 @@ class _TabProductosState extends State<TabProductos> {
                 }
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
                 }
               }
             },
@@ -248,15 +253,15 @@ class _TabProductosState extends State<TabProductos> {
     IconData icon;
     switch (status) {
       case 'AGOTADO':
-        color = Colors.redAccent;
+        color = TokensColor.error;
         icon = Icons.block;
         break;
       case 'BAJOSTOCK':
-        color = Colors.orangeAccent;
+        color = TokensColor.advertencia;
         icon = Icons.warning_amber_rounded;
         break;
       default:
-        color = Colors.greenAccent;
+        color = TokensColor.exito;
         icon = Icons.check_circle_outline;
     }
 
@@ -285,15 +290,15 @@ class _InfoCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: TokensColor.superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: color.withValues(alpha: 0.8), fontSize: 11, fontWeight: FontWeight.w600)),
-          Text(count.toString(), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
+          Text(count.toString(), style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 18, fontWeight: FontWeight.bold)),
         ],
       ),
     );

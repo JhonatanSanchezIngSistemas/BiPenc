@@ -7,6 +7,7 @@ import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_busqueda_documento.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Servicio de dominio para búsqueda de productos, vinculación de códigos,
@@ -61,7 +62,7 @@ class CajaBusquedaService {
     scaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Text('Sin stock: ${product.nombre}'),
-        backgroundColor: Colors.redAccent,
+        backgroundColor: TokensColor.error,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -165,17 +166,18 @@ class CajaBusquedaService {
       return supabaseResults;
     } on TimeoutException catch (e) {
       debugPrint('Timeout al buscar productos en Supabase: $e');
-      _mostrarErrorBusqueda('Servidor lento. Intente de nuevo.', Colors.orange);
+      _mostrarErrorBusqueda(
+          'Servidor lento. Intente de nuevo.', TokensColor.advertencia);
       return [];
     } on SocketException catch (e) {
       debugPrint('Error de red (SocketException): $e');
-      _mostrarErrorBusqueda(
-          'Sin conexión. Buscando en caché local...', Colors.orange);
+      _mostrarErrorBusqueda('Sin conexión. Buscando en caché local...',
+          TokensColor.advertencia);
       return [];
     } catch (e, st) {
       debugPrint('Error inesperado buscando productos: $e\n$st');
       _mostrarErrorBusqueda(
-          'Error al buscar productos. Reintente.', Colors.red);
+          'Error al buscar productos. Reintente.', TokensColor.error);
       return [];
     }
   }

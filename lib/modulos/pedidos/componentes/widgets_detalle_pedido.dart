@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 /// Botón para acciones secundarias (Llamar, WhatsApp, Imprimir, etc.) en el detalle del pedido.
 class AccionSecundaria extends StatelessWidget {
@@ -24,17 +25,18 @@ class AccionSecundaria extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white10),
-            color: Colors.white.withValues(alpha: 0.02),
+            border: Border.all(color: TokensColor.borde),
+            color: TokensColor.superficieElevada,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 20, color: Colors.white70),
+              Icon(icon, size: 20, color: TokensColor.textoPrimario),
               const SizedBox(height: 4),
               Text(
                 label,
-                style: const TextStyle(color: Colors.white60, fontSize: 10),
+                style: const TextStyle(
+                    color: TokensColor.textoSecundario, fontSize: 10),
               ),
             ],
           ),
@@ -63,7 +65,7 @@ class BotonWflow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isPrimary ? Colors.tealAccent : Colors.orangeAccent;
+    final color = isPrimary ? TokensColor.primario : TokensColor.advertencia;
 
     return InkWell(
       onTap: onTap,
@@ -73,9 +75,9 @@ class BotonWflow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          color: active ? color.withValues(alpha: 0.15) : Colors.transparent,
+          color: active ? color.withValues(alpha: 0.12) : Colors.transparent,
           border: Border.all(
-            color: active ? color.withValues(alpha: 0.5) : Colors.transparent,
+            color: active ? color.withValues(alpha: 0.45) : TokensColor.borde,
             width: 1,
           ),
         ),
@@ -85,13 +87,13 @@ class BotonWflow extends StatelessWidget {
             Icon(
               active ? Icons.check_circle : icon,
               size: 18,
-              color: active ? color : Colors.white24,
+              color: active ? color : TokensColor.textoMuted,
             ),
             const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
-                color: active ? Colors.white : Colors.white24,
+                color: active ? color : TokensColor.textoMuted,
                 fontSize: 13,
                 fontWeight: active ? FontWeight.bold : FontWeight.normal,
               ),
@@ -120,19 +122,21 @@ class FilaInfo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: Colors.tealAccent),
+        Icon(icon, size: 20, color: TokensColor.primario),
         const SizedBox(width: 12),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               label,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
+              style: const TextStyle(
+                  color: TokensColor.textoMuted, fontSize: 12),
             ),
             const SizedBox(height: 4),
             Text(
               value,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style: const TextStyle(
+                  color: TokensColor.textoPrimario, fontSize: 14),
             ),
           ],
         ),

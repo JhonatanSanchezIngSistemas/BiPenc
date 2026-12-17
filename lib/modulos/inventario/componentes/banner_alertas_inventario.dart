@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 
 /// Banner de alerta cuando existen borradores con foto listos para limpiar con IA.
 class BannerBorradoresIa extends StatelessWidget {
@@ -18,19 +19,19 @@ class BannerBorradoresIa extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.amber.shade900.withValues(alpha: 0.25),
+        color: TokensColor.doradoContenedor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.amberAccent.shade400, width: 1),
+        border: Border.all(color: TokensColor.dorado, width: 1),
       ),
       child: Row(
         children: [
-          const Icon(Icons.auto_awesome, color: Colors.amberAccent, size: 20),
+          const Icon(Icons.auto_awesome, color: TokensColor.dorado, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               '$totalBorradores fotos en crudo listas para IA',
               style: const TextStyle(
-                color: Colors.white,
+                color: TokensColor.doradoTexto,
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
@@ -38,8 +39,8 @@ class BannerBorradoresIa extends StatelessWidget {
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.amberAccent.shade700,
-              foregroundColor: Colors.black,
+              backgroundColor: TokensColor.dorado,
+              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
             icon: const Icon(Icons.auto_fix_high, size: 16),
@@ -62,15 +63,16 @@ class BannerModoOfflineInventario extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      color: Colors.orange.withValues(alpha: 0.15),
+      color: TokensColor.advertenciaContenedor,
       child: const Row(
         children: [
-          Icon(Icons.wifi_off, size: 14, color: Colors.orangeAccent),
+          Icon(Icons.wifi_off, size: 14, color: TokensColor.advertenciaTexto),
           SizedBox(width: 8),
           Expanded(
             child: Text(
               'Modo offline: usando inventario local',
-              style: TextStyle(color: Colors.orangeAccent, fontSize: 11),
+              style:
+                  TextStyle(color: TokensColor.advertenciaTexto, fontSize: 11),
             ),
           ),
         ],
@@ -91,15 +93,17 @@ class EstadoVacioInventario extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inventory_2_outlined, size: 80, color: Colors.white12),
+            Icon(Icons.inventory_2_outlined,
+                size: 80, color: TokensColor.borde),
             SizedBox(height: 24),
             Text('Sin productos registrados',
-                style: TextStyle(fontSize: 18, color: Colors.white54)),
+                style: TextStyle(
+                    fontSize: 18, color: TokensColor.textoSecundario)),
             SizedBox(height: 12),
             Text(
               'Usa "Completo" para registrar el primer producto.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white24, fontSize: 14),
+              style: TextStyle(color: TokensColor.textoMuted, fontSize: 14),
             ),
           ],
         ),

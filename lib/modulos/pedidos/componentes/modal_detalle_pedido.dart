@@ -18,6 +18,7 @@ import 'package:bipenc/servicios/servicio_foto_pedido.dart';
 import 'package:bipenc/servicios/servicio_ocr.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'widgets_detalle_pedido.dart';
 import 'dialogos_finanzas_pedido.dart';
 
@@ -76,12 +77,12 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
+        backgroundColor: TokensColor.superficie,
         title: const Text('Eliminar pedido',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: TokensColor.textoPrimario)),
         content: const Text(
           'Esta acción marcará el pedido como CANCELADO. ¿Continuar?',
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: TokensColor.textoSecundario),
         ),
         actions: [
           TextButton(
@@ -105,14 +106,14 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Pedido eliminado (CANCELADO)'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: TokensColor.error,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('No tienes permisos para eliminar'),
-          backgroundColor: Colors.orangeAccent,
+          backgroundColor: TokensColor.advertencia,
         ),
       );
     }
@@ -192,7 +193,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                   ? '🚫 Permiso de cámara bloqueado. Ve a Ajustes > Aplicaciones > BiPenc > Permisos para habilitarlo.'
                   : '📷 Necesitamos acceso a la cámara para tomar la foto del pedido.',
             ),
-            backgroundColor: Colors.orange.shade800,
+            backgroundColor: TokensColor.advertencia,
             duration: Duration(seconds: isPermanentlyDenied ? 5 : 3),
             action: isPermanentlyDenied
                 ? const SnackBarAction(
@@ -222,7 +223,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Escáner cancelado, usando cámara normal'),
-              backgroundColor: Colors.orange,
+              backgroundColor: TokensColor.advertencia,
               duration: Duration(seconds: 2),
             ),
           );
@@ -288,7 +289,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('✅ Foto subida exitosamente'),
-              backgroundColor: Colors.teal,
+              backgroundColor: TokensColor.exito,
             ),
           );
           widget.onActualizar();
@@ -298,7 +299,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Error al subir foto. Intenta de nuevo.'),
-              backgroundColor: Colors.red,
+              backgroundColor: TokensColor.error,
             ),
           );
         }
@@ -314,7 +315,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error inesperado: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: TokensColor.error,
           ),
         );
       }
@@ -376,7 +377,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
       // ignore: use_build_context_synchronously
       showModalBottomSheet(
         context: context,
-        backgroundColor: Colors.black87,
+        backgroundColor: TokensColor.superficie,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
@@ -390,7 +391,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                 const Text(
                   'Sugerencias OCR (local)',
                   style: TextStyle(
-                      color: Colors.white,
+                      color: TokensColor.textoPrimario,
                       fontSize: 16,
                       fontWeight: FontWeight.bold),
                 ),
@@ -399,19 +400,21 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                       (p) => ListTile(
                         dense: true,
                         title: Text(p.nombre,
-                            style: const TextStyle(color: Colors.white)),
+                            style: const TextStyle(
+                                color: TokensColor.textoPrimario)),
                         subtitle: Text(
                           [p.marca, p.skuCode]
                               .where((e) => e.isNotEmpty)
                               .join(' • '),
-                          style: const TextStyle(color: Colors.white60),
+                          style: const TextStyle(
+                              color: TokensColor.textoSecundario),
                         ),
                       ),
                     ),
                 if (lista.length > 6)
                   Text(
                     '+${lista.length - 6} más…',
-                    style: const TextStyle(color: Colors.white54),
+                    style: const TextStyle(color: TokensColor.textoMuted),
                   ),
               ],
             ),
@@ -429,7 +432,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('No hay foto de lista para imprimir'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: TokensColor.error,
         ),
       );
       return;
@@ -445,7 +448,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           content: Text(ok
               ? 'Lista enviada a la impresora'
               : 'No se pudo imprimir la lista'),
-          backgroundColor: ok ? Colors.teal : Colors.orange,
+          backgroundColor: ok ? TokensColor.exito : TokensColor.advertencia,
         ),
       );
     } catch (e) {
@@ -454,7 +457,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error imprimiendo: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: TokensColor.error,
           ),
         );
       }
@@ -474,7 +477,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           content: Text(ok
               ? 'Comanda de pedido impresa con éxito'
               : 'Impresora ocupada o comanda encolada'),
-          backgroundColor: ok ? Colors.teal : Colors.orange,
+          backgroundColor: ok ? TokensColor.exito : TokensColor.advertencia,
         ),
       );
     } catch (e) {
@@ -520,16 +523,22 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: _orden.esWeb ? Colors.cyan.shade900 : Colors.blueGrey.shade800,
+                            color: _orden.esWeb
+                                ? TokensColor.infoContenedor
+                                : TokensColor.superficieElevada,
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: _orden.esWeb ? Colors.cyanAccent.shade400 : Colors.white24,
+                              color: _orden.esWeb
+                                  ? TokensColor.info.withValues(alpha: 0.35)
+                                  : TokensColor.borde,
                             ),
                           ),
                           child: Text(
                             _orden.codigoDisplay,
                             style: TextStyle(
-                              color: _orden.esWeb ? Colors.cyanAccent : Colors.white70,
+                              color: _orden.esWeb
+                                  ? TokensColor.info
+                                  : TokensColor.textoSecundario,
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
@@ -540,13 +549,13 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.purple.shade900,
+                              color: TokensColor.primarioContenedor,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text(
                               'CATÁLOGO WEB',
                               style: TextStyle(
-                                color: Colors.purpleAccent,
+                                color: TokensColor.primario,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -559,7 +568,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                     Text(
                       _orden.clienteNombre,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: TokensColor.textoPrimario,
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
@@ -567,8 +576,8 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                     const SizedBox(height: 2),
                     Text(
                       'ID: ${_orden.id}',
-                      style:
-                          const TextStyle(color: Colors.white54, fontSize: 11),
+                      style: const TextStyle(
+                          color: TokensColor.textoMuted, fontSize: 11),
                     ),
                   ],
                 ),
@@ -650,7 +659,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
               icon: const Icon(Icons.point_of_sale, size: 20),
               label: const Text('Cargar en Caja / Cobrar'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.teal.shade700,
+                backgroundColor: TokensColor.primario,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -739,9 +748,9 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.03),
+              color: TokensColor.superficieElevada,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+              border: Border.all(color: TokensColor.borde),
             ),
             child: Row(
               children: [
@@ -788,8 +797,8 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
               label: const Text('PROCESAR EN CAJA (POS)', 
                 style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.tealAccent.shade700,
-                foregroundColor: Colors.black,
+                backgroundColor: TokensColor.exito,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
@@ -806,10 +815,12 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                   icon: const Icon(Icons.add_card),
                   label: const Text('Registrar Abono'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.teal.shade900.withValues(alpha: 0.5),
-                    foregroundColor: Colors.tealAccent,
+                    backgroundColor: TokensColor.primarioContenedor,
+                    foregroundColor: TokensColor.primario,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    side: const BorderSide(color: Colors.teal, width: 0.5),
+                    side: BorderSide(
+                        color: TokensColor.primario.withValues(alpha: 0.35),
+                        width: 0.5),
                   ),
                 ),
               ),
@@ -833,8 +844,8 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                     onPressed: _eliminarPedido,
                     style: OutlinedButton.styleFrom(
                       padding: EdgeInsets.zero,
-                      foregroundColor: Colors.redAccent,
-                      side: const BorderSide(color: Colors.redAccent, width: 0.5),
+                      foregroundColor: TokensColor.error,
+                      side: const BorderSide(color: TokensColor.error, width: 0.5),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: const Icon(Icons.delete_forever_outlined),
@@ -850,7 +861,9 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           const Text(
             'Fotos de Lista de Papel',
             style: TextStyle(
-                color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                color: TokensColor.textoPrimario,
+                fontSize: 16,
+                fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
 
@@ -859,11 +872,11 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
               child: Column(
                 children: [
                   Icon(Icons.image_not_supported,
-                      size: 48, color: Colors.white30),
+                      size: 48, color: TokensColor.textoMuted),
                   SizedBox(height: 12),
                   Text(
                     'Sin fotos aún',
-                    style: TextStyle(color: Colors.white54),
+                    style: TextStyle(color: TokensColor.textoSecundario),
                   ),
                 ],
               ),
@@ -887,11 +900,12 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                   loadingBuilder: (ctx, child, progress) => progress == null
                       ? child
                       : const Center(
-                          child: CircularProgressIndicator(color: Colors.teal),
+                          child: CircularProgressIndicator(
+                              color: TokensColor.primario),
                         ),
                   errorBuilder: (ctx, err, st) => Container(
-                    color: Colors.grey.shade900,
-                    child: const Icon(Icons.error, color: Colors.red),
+                    color: TokensColor.superficieElevada,
+                    child: const Icon(Icons.error, color: TokensColor.error),
                   ),
                 ),
               ),
@@ -911,14 +925,14 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.black,
+                        color: Colors.white,
                       ),
                     )
                   : const Icon(Icons.camera_alt),
               label: Text(_isUploadingFoto ? _progresoProcesamiento : 'Capturar Foto'),
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.teal,
-                foregroundColor: Colors.black,
+                backgroundColor: TokensColor.primario,
+                foregroundColor: Colors.white,
               ),
             ),
           ),
@@ -930,15 +944,15 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
   Color _getEstadoColor(String estado) {
     switch (estado) {
       case 'PENDIENTE':
-        return Colors.orange;
+        return TokensColor.advertencia;
       case 'EN_PROCESO':
-        return Colors.blue;
+        return TokensColor.info;
       case 'COMPLETADO':
-        return Colors.green;
+        return TokensColor.exito;
       case 'CANCELADO':
-        return Colors.red;
+        return TokensColor.error;
       default:
-        return Colors.grey;
+        return TokensColor.textoMuted;
     }
   }
 }

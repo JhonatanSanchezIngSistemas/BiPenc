@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/datos/modelos/pedido.dart';
 import 'package:bipenc/servicios/servicio_pedidos.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'componentes/filtros_pedidos.dart';
 import 'componentes/tarjeta_pedido.dart';
 import 'componentes/modal_crear_pedido.dart';
@@ -58,7 +59,7 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
         content: Text(cant > 0
             ? '$cant pedido(s) web expirado(s) cancelados automáticamente'
             : 'No hay pedidos web expirados pendientes'),
-        backgroundColor: Colors.teal.shade800,
+        backgroundColor: TokensColor.primario,
       ),
     );
     _refrescar();
@@ -68,7 +69,7 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -85,7 +86,7 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.grey.shade900,
+      backgroundColor: TokensColor.superficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -102,12 +103,12 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: TokensColor.fondo,
       appBar: AppBar(
         title: const Text('Listas de Pedidos',
-            style: TextStyle(color: Colors.white)),
-        backgroundColor: Colors.grey.shade900,
-        foregroundColor: Colors.white,
+            style: TextStyle(color: TokensColor.textoPrimario)),
+        backgroundColor: TokensColor.superficie,
+        foregroundColor: TokensColor.textoPrimario,
         elevation: 0,
         actions: [
           IconButton(
@@ -127,7 +128,7 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
         builder: (ctx, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(color: Colors.teal),
+              child: CircularProgressIndicator(color: TokensColor.primario),
             );
           }
 
@@ -136,11 +137,12 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  const Icon(Icons.error_outline,
+                      size: 64, color: TokensColor.error),
                   const SizedBox(height: 16),
                   Text(
                     'Error al cargar pedidos: ${snapshot.error}',
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(color: TokensColor.textoPrimario),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
@@ -162,8 +164,8 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
           if (ordenes.isEmpty) {
             return RefreshIndicator(
               onRefresh: _refrescar,
-              backgroundColor: Colors.grey.shade900,
-              color: Colors.teal,
+              backgroundColor: TokensColor.superficie,
+              color: TokensColor.primario,
               child: CustomScrollView(
                 slivers: [
                   SliverFillRemaining(
@@ -172,12 +174,13 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Icon(Icons.inbox_outlined,
-                              size: 80, color: Colors.white30),
+                              size: 80, color: TokensColor.textoMuted),
                           const SizedBox(height: 24),
                           const Text(
                             'No hay listas de pedidos',
-                            style:
-                                TextStyle(color: Colors.white54, fontSize: 18),
+                            style: TextStyle(
+                                color: TokensColor.textoSecundario,
+                                fontSize: 18),
                           ),
                           const SizedBox(height: 32),
                           FilledButton.icon(
@@ -185,8 +188,8 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
                             icon: const Icon(Icons.add, size: 24),
                             label: const Text('Crear Primer Pedido'),
                             style: FilledButton.styleFrom(
-                              backgroundColor: Colors.teal,
-                              foregroundColor: Colors.black,
+                              backgroundColor: TokensColor.primario,
+                              foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 24,
                                 vertical: 12,
@@ -204,8 +207,8 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
 
           return RefreshIndicator(
             onRefresh: _refrescar,
-            backgroundColor: Colors.grey.shade900,
-            color: Colors.teal,
+            backgroundColor: TokensColor.superficie,
+            color: TokensColor.primario,
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: [
@@ -228,8 +231,9 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _mostrarCrearPedido,
-        backgroundColor: Colors.teal,
-        child: const Icon(Icons.add, color: Colors.black),
+        backgroundColor: TokensColor.primario,
+        foregroundColor: Colors.white,
+        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }
