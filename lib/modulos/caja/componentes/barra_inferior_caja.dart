@@ -115,11 +115,23 @@ class BarraInferiorCaja extends StatelessWidget {
             ),
           ),
         const SizedBox(width: TokensEspacio.xs),
-        BotonBiPenc(
-          texto: 'COBRAR',
-          icono: Icons.point_of_sale_rounded,
-          variante: VarianteBoton.exito,
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: TokensColor.exito,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: cs.surfaceContainerHighest,
+            disabledForegroundColor: cs.onSurfaceVariant,
+            minimumSize: const Size(0, 52),
+            padding: const EdgeInsets.symmetric(horizontal: TokensEspacio.md),
+            shape: const RoundedRectangleBorder(borderRadius: TokensRadio.sm),
+            textStyle: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           onPressed: pos.items.isEmpty || !pos.cobroHabilitado ? null : onCobrar,
+          icon: const Icon(Icons.point_of_sale_rounded, size: 20),
+          label: const Text('COBRAR'),
         ),
       ],
     );

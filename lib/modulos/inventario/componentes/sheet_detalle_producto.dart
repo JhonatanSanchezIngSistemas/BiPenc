@@ -24,6 +24,7 @@ class SheetDetalleProducto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final sesion = ServicioSesion();
     final rawRol = (sesion.perfil?.rol ?? '').toUpperCase();
     final esAlmacen = rawRol == RolesApp.server || rawRol == 'ALMACEN';
@@ -39,13 +40,13 @@ class SheetDetalleProducto extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildHandle(),
+              _buildHandle(context),
               _buildImagenPreview(context),
               const SizedBox(height: 14),
               Text(
                 producto.nombre,
-                style: const TextStyle(
-                  color: TokensColor.textoPrimario,
+                style: TextStyle(
+                  color: scheme.onSurface,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -55,40 +56,36 @@ class SheetDetalleProducto extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  _chipInfo('SKU: ${producto.skuCode}'),
-                  _chipInfo(producto.categoria),
-                  if (producto.marca.isNotEmpty) _chipInfo(producto.marca),
+                  _chipInfo(context, 'SKU: ${producto.skuCode}'),
+                  _chipInfo(context, producto.categoria),
+                  if (producto.marca.isNotEmpty)
+                    _chipInfo(context, producto.marca),
                   if (producto.pisoAlmacen != null ||
                       producto.cajaContenedor != null)
-                    _chipInfo(producto.ubicacionDisplay),
+                    _chipInfo(context, producto.ubicacionDisplay),
                 ],
               ),
               const SizedBox(height: 12),
               if (CompletitudProducto.esIncompleto(producto)) ...[
-                _buildAlertaIncompleto(CompletitudProducto.faltantes(producto)),
+                _buildAlertaIncompleto(
+                    context, CompletitudProducto.faltantes(producto)),
                 const SizedBox(height: 10),
               ],
-              _buildPreciosYStock(),
+              _buildPreciosYStock(context),
               if (producto.descripcion != null &&
                   producto.descripcion!.trim().isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
                   producto.descripcion!.trim(),
-                  style: const TextStyle(
-                    color: TokensColor.textoSecundario,
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
                     fontSize: 13,
                     height: 1.4,
                   ),
                 ),
               ],
               const SizedBox(height: 16),
-              AccionesDetalleProducto(
-                esAdmin: esAdmin,
-                esAlmacen: esAlmacen,
-                onEditar: onEditar,
-                onEliminar: onEliminar,
-                onAgregarVenta: onAgregarVenta,
-              ),
+              _buildAcciones(context, esAdmin, esAlmacen),
             ],
           ),
         ),
@@ -96,14 +93,98 @@ class SheetDetalleProducto extends StatelessWidget {
     );
   }
 
-  Widget _buildHandle() {
+  Widget _buildAcciones(BuildContext context, bool esAdmin, bool esAlmacen) {
+    final scheme = Theme.of(context).colorScheme;
+    final estiloPrimario = FilledButton.styleFrom(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      minimumSize: const Size(0, 48),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+    final estiloSecundario = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 48),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+
+    if (!esAdmin && !esAlmacen) {
+      return SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: FilledButton.icon(
+          onPressed: onAgregarVenta,
+          icon: const Icon(Icons.add_shopping_cart),
+          label: const Text('Agregar a Caja'),
+          style: estiloPrimario,
+        ),
+      );
+    }
+    if (esAlmacen) {
+      return SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: FilledButton.icon(
+          onPressed: onEditar,
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Editar'),
+          style: estiloPrimario,
+        ),
+      );
+    }
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: onAgregarVenta,
+                icon: const Icon(Icons.add_shopping_cart),
+                label: const Text('Agregar a Caja'),
+                style: estiloPrimario,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onEditar,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Editar'),
+                style: estiloSecundario,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: onEliminar,
+            icon: Icon(Icons.delete_outline, color: scheme.error),
+            label: Text(
+              'Eliminar producto',
+              style: TextStyle(color: scheme.error),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 48),
+              side: BorderSide(color: scheme.error.withValues(alpha: 0.6)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHandle(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Container(
         width: 40,
         height: 4,
         margin: const EdgeInsets.only(bottom: 14),
         decoration: BoxDecoration(
-          color: TokensColor.borde,
+          color: scheme.outline,
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -111,15 +192,16 @@ class SheetDetalleProducto extends StatelessWidget {
   }
 
   Widget _buildImagenPreview(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: () => abrirImagenProductoCompleta(context, producto.imagenPath),
       child: Container(
         width: double.infinity,
         height: 230,
         decoration: BoxDecoration(
-          color: TokensColor.superficieElevada,
+          color: scheme.surfaceContainerHighest,
           borderRadius: TokensRadio.lg,
-          border: Border.all(color: TokensColor.borde),
+          border: Border.all(color: scheme.outline),
         ),
         child: Stack(
           fit: StackFit.expand,
@@ -137,11 +219,11 @@ class SheetDetalleProducto extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: TokensColor.primario.withValues(alpha: 0.85),
+                  color: scheme.primary.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.zoom_out_map,
-                    color: Colors.white, size: 16),
+                child: Icon(Icons.zoom_out_map,
+                    color: scheme.onPrimary, size: 16),
               ),
             ),
           ],
@@ -150,39 +232,42 @@ class SheetDetalleProducto extends StatelessWidget {
     );
   }
 
-  Widget _chipInfo(String label) {
+  Widget _chipInfo(BuildContext context, String label) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: TokensColor.superficieElevada,
+        color: scheme.surfaceContainerHighest,
         borderRadius: TokensRadio.sm,
-        border: Border.all(color: TokensColor.borde),
+        border: Border.all(color: scheme.outline),
       ),
       child: Text(label,
-          style: const TextStyle(
-              color: TokensColor.textoSecundario, fontSize: 11)),
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11)),
     );
   }
 
-  Widget _buildAlertaIncompleto(List<String> faltantes) {
+  Widget _buildAlertaIncompleto(BuildContext context, List<String> faltantes) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = isDark ? const Color(0xFFFCD34D) : TokensColor.advertenciaTexto;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: TokensColor.advertenciaContenedor,
+        color: isDark
+            ? TokensColor.advertencia.withValues(alpha: 0.18)
+            : TokensColor.advertenciaContenedor,
         borderRadius: TokensRadio.md,
         border: Border.all(color: TokensColor.advertencia, width: 1.2),
       ),
       child: Row(
         children: [
-          const Icon(Icons.warning_amber_rounded,
-              color: TokensColor.advertenciaTexto, size: 18),
+          Icon(Icons.warning_amber_rounded, color: fg, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'Falta completar: ${faltantes.join(', ')}',
-              style: const TextStyle(
-                color: TokensColor.advertenciaTexto,
+              style: TextStyle(
+                color: fg,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -193,49 +278,58 @@ class SheetDetalleProducto extends StatelessWidget {
     );
   }
 
-  Widget _buildPreciosYStock() {
+  Widget _buildPreciosYStock(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TokensColor.superficieElevada,
+        color: scheme.surfaceContainerHighest,
         borderRadius: TokensRadio.md,
-        border: Border.all(color: TokensColor.borde),
+        border: Border.all(color: scheme.outline),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           _datoCol(
+            context,
             'Unidad',
             producto.precioBase > 0
                 ? 'S/.${producto.precioBase.toStringAsFixed(2)}'
                 : 'Sin precio',
-            TokensColor.primario,
+            scheme.primary,
           ),
           if (producto.precioMayorista > 0)
             _datoCol(
+              context,
               'Mayorista',
               'S/.${producto.precioMayorista.toStringAsFixed(2)}',
-              TokensColor.doradoTexto,
+              isDark ? const Color(0xFFFDE68A) : TokensColor.doradoTexto,
             ),
           _datoCol(
+            context,
             'Stock',
             '${producto.stockActual}',
-            producto.stockActual > 0
-                ? TokensColor.textoPrimario
-                : TokensColor.error,
+            producto.stockActual > 0 ? scheme.onSurface : scheme.error,
           ),
         ],
       ),
     );
   }
 
-  Widget _datoCol(String label, String value, Color color) {
+  Widget _datoCol(
+    BuildContext context,
+    String label,
+    String value,
+    Color color,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(
-                color: TokensColor.textoSecundario, fontSize: 11)),
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11)),
         const SizedBox(height: 2),
         Text(value,
             style: TextStyle(

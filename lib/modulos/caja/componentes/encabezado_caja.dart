@@ -99,7 +99,7 @@ class EncabezadoCaja extends StatelessWidget {
 
   Widget _buildEstadoClientes(BuildContext context, ColorScheme cs) {
     return SizedBox(
-      height: 36,
+      height: 40,
       child: Row(
         children: [
           _PildoraCliente(
@@ -284,7 +284,9 @@ class _PildoraCliente extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(12),
@@ -307,8 +309,8 @@ class _BotonAgregarCliente extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return IconButton(
-      visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       icon: Icon(Icons.add_circle_outline, color: cs.onSurfaceVariant, size: 22),
       tooltip: 'Nuevo cliente (nuevo carrito)',
       onPressed: onTap,
@@ -364,30 +366,30 @@ class _BotonAccionRapida extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: TokensRadio.sm,
+        borderRadius: BorderRadius.circular(12),
         child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: active
                 ? accentColor.withValues(alpha: 0.15)
                 : cs.surfaceContainerHighest,
-            borderRadius: TokensRadio.sm,
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: active ? accentColor : cs.outline,
               width: 1.0,
             ),
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: active ? accentColor : cs.onSurfaceVariant, size: 18),
-              const SizedBox(width: 5),
+              Icon(icon, color: active ? accentColor : cs.onSurfaceVariant, size: 20),
+              const SizedBox(width: 8),
               Text(
                 label,
                 style: TextStyle(
                   color: fgColor,
-                  fontSize: 12,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
               ),

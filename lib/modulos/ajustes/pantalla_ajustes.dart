@@ -184,26 +184,51 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   void _mostrarAyudaWhatsApp() {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: const Row(children: [Icon(Icons.chat_bubble_outline, color: TokensColor.exito), SizedBox(width: 8), Text('WhatsApp (Meta)', style: TextStyle(color: TokensColor.textoPrimario))]),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Para integrar WhatsApp Business API (Cloud), debes registrar la app en el portal de Meta Developers.', style: TextStyle(color: TokensColor.textoSecundario, fontSize: 13)),
-            SizedBox(height: 12),
-            Text('Package Name:', style: TextStyle(color: TokensColor.primario, fontWeight: FontWeight.bold, fontSize: 12)),
-            Text('com.jhonatan.bipenc', style: TextStyle(color: TokensColor.textoPrimario)),
-            SizedBox(height: 12),
-            Text('SHA-256 Check (Terminal):', style: TextStyle(color: TokensColor.primario, fontWeight: FontWeight.bold, fontSize: 12)),
-            Text('keytool -list -v -keystore ~/.android/debug.keystore', style: TextStyle(color: TokensColor.textoSecundario, fontSize: 11)),
-            SizedBox(height: 12),
-            Text('Cierra el reporte de cierre Z y compártelo usando el botón de compartir.', style: TextStyle(color: TokensColor.textoMuted, fontSize: 11)),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          backgroundColor: cs.surface,
+          title: Row(children: [
+            const Icon(Icons.chat_bubble_outline, color: TokensColor.exito),
+            const SizedBox(width: 8),
+            Text('WhatsApp (Meta)', style: TextStyle(color: cs.onSurface)),
+          ]),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  'Para integrar WhatsApp Business API (Cloud), debes registrar la app en el portal de Meta Developers.',
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+              const SizedBox(height: 12),
+              Text('Package Name:',
+                  style: TextStyle(
+                      color: cs.primary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12)),
+              Text('com.jhonatan.bipenc',
+                  style: TextStyle(color: cs.onSurface)),
+              const SizedBox(height: 12),
+              Text('SHA-256 Check (Terminal):',
+                  style: TextStyle(
+                      color: cs.primary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12)),
+              Text('keytool -list -v -keystore ~/.android/debug.keystore',
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
+              const SizedBox(height: 12),
+              Text(
+                  'Cierra el reporte de cierre Z y compártelo usando el botón de compartir.',
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('CERRAR'))
           ],
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CERRAR'))],
-      ),
+        );
+      },
     );
   }
 
@@ -363,28 +388,40 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final cs = tema.colorScheme;
+    final enTab = context.findAncestorWidgetOfExactType<TabBarView>() != null;
+
     if (_isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        backgroundColor: tema.scaffoldBackgroundColor,
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
 
     if (!_isAuthenticated) {
       return Scaffold(
-        backgroundColor: TokensColor.fondo,
-        appBar: AppBar(title: const Text('Acceso Restringido'), backgroundColor: TokensColor.superficie),
+        backgroundColor: tema.scaffoldBackgroundColor,
+        appBar: enTab
+            ? null
+            : AppBar(
+                title: const Text('Acceso Restringido'),
+                backgroundColor: cs.surface,
+              ),
         body: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(32.0),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.security, size: 72, color: TokensColor.primario),
+                  Icon(Icons.security, size: 72, color: cs.primary),
                   const SizedBox(height: 20),
-                  const Text('PIN de Administrador',
+                  Text('PIN de Administrador',
                       style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: TokensColor.textoPrimario)),
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: cs.onSurface)),
                   const SizedBox(height: 6),
-                  const Text('Ingresa tu PIN de seguridad (6 dígitos)',
-                      style: TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
+                  Text('Ingresa tu PIN de seguridad (6 dígitos)',
+                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _pinCtrl,
@@ -398,6 +435,12 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                   ),
                   const SizedBox(height: 24),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                     onPressed: _isValidatingPin ? null : _autenticarAdmin,
                     icon: _isValidatingPin
                         ? const SizedBox(
@@ -422,23 +465,25 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     }
 
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
-      appBar: AppBar(
-        title: const Text('Configuración de Negocio'),
-        backgroundColor: TokensColor.superficie,
-        actions: [
-          IconButton(
-            tooltip: 'Ver logs de diagnóstico',
-            icon: const Icon(Icons.bug_report_outlined),
-            onPressed: () => context.push('/debug/logs'),
-          ),
-          IconButton(
-            tooltip: 'Series y correlativos',
-            icon: const Icon(Icons.confirmation_number_outlined),
-            onPressed: () => context.push('/settings/correlativos'),
-          ),
-        ],
-      ),
+      backgroundColor: tema.scaffoldBackgroundColor,
+      appBar: enTab
+          ? null
+          : AppBar(
+              title: const Text('Configuración de Negocio'),
+              backgroundColor: cs.surface,
+              actions: [
+                IconButton(
+                  tooltip: 'Ver logs de diagnóstico',
+                  icon: const Icon(Icons.bug_report_outlined),
+                  onPressed: () => context.push('/debug/logs'),
+                ),
+                IconButton(
+                  tooltip: 'Series y correlativos',
+                  icon: const Icon(Icons.confirmation_number_outlined),
+                  onPressed: () => context.push('/settings/correlativos'),
+                ),
+              ],
+            ),
       body: SingleChildScrollView(
           padding: const EdgeInsets.all(16.0),
           child: Form(
@@ -447,10 +492,10 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
               Card(
-                color: TokensColor.superficie,
+                color: cs.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: TokensColor.borde),
+                  side: BorderSide(color: cs.outline),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -490,10 +535,10 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
               const SizedBox(height: 16),
               Card(
-                color: TokensColor.superficie,
+                color: cs.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: TokensColor.borde),
+                  side: BorderSide(color: cs.outline),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -533,10 +578,10 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
               const SizedBox(height: 16),
               Card(
-                color: TokensColor.superficie,
+                color: cs.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: TokensColor.borde),
+                  side: BorderSide(color: cs.outline),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -629,8 +674,12 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                             icon: const Icon(Icons.upload),
                             label: const Text('Cargar logo'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: TokensColor.primario,
-                              side: const BorderSide(color: TokensColor.primario),
+                              foregroundColor: cs.primary,
+                              side: BorderSide(color: cs.primary),
+                              minimumSize: const Size(48, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                           ),
                         ],
@@ -665,21 +714,26 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                         icon: const Icon(Icons.search),
                         label: const Text('Probar consulta DNI (12345678)'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: TokensColor.primario,
-                          side: const BorderSide(color: TokensColor.primario),
+                          foregroundColor: cs.primary,
+                          side: BorderSide(color: cs.primary),
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       FilledButton.icon(
                         onPressed: _previewing ? null : _previewPdf,
                         icon: const Icon(Icons.picture_as_pdf),
-                        label: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12.0),
-                          child: Text(_previewing ? 'Generando...' : 'Previsualizar PDF'),
-                        ),
+                        label: Text(_previewing ? 'Generando...' : 'Previsualizar PDF'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: TokensColor.primario,
-                          foregroundColor: Colors.white,
+                          backgroundColor: cs.primary,
+                          foregroundColor: cs.onPrimary,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ],
@@ -688,12 +742,15 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
                 onPressed: _guardarConfiguracion,
                 icon: const Icon(Icons.save),
-                label: const Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: Text('Guardar Configuración', style: TextStyle(fontSize: 18)),
-                ),
+                label: const Text('Guardar Configuración', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(height: 16),
               const Divider(),
@@ -704,7 +761,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 title: const Text('Subir Fotos/Backups Solo con Wi-Fi'),
                 subtitle: const Text('Evita consumir el plan de datos móviles del dispositivo.'),
                 value: _soloWifi,
-                activeThumbColor: TokensColor.primario,
+                activeThumbColor: cs.primary,
                 onChanged: (val) {
                   setState(() => _soloWifi = val);
                 },
@@ -713,13 +770,14 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               OutlinedButton.icon(
                 onPressed: _generarBackup,
                 icon: const Icon(Icons.backup),
-                label: const Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: Text('Generar Copia de Seguridad (Respaldo en Frío)', style: TextStyle(fontSize: 16)),
-                ),
+                label: const Text('Generar Copia de Seguridad (Respaldo en Frío)', style: TextStyle(fontSize: 15)),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: TokensColor.primario,
-                  side: const BorderSide(color: TokensColor.primario),
+                  foregroundColor: cs.primary,
+                  side: BorderSide(color: cs.primary),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),

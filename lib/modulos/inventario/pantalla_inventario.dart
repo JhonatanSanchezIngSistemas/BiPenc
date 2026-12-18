@@ -54,8 +54,9 @@ class _PantallaInventarioState extends State<PantallaInventario> {
   Future<void> _cargarProductos() async {
     final err = await _ctrl.cargarProductos();
     if (err != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err), backgroundColor: TokensColor.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(err),
+          backgroundColor: Theme.of(context).colorScheme.error));
     }
   }
 
@@ -86,7 +87,7 @@ class _PantallaInventarioState extends State<PantallaInventario> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TokensColor.superficie,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -123,11 +124,12 @@ class _PantallaInventarioState extends State<PantallaInventario> {
   }
 
   Future<void> _confirmarEliminar(Producto producto) async {
+    final errorColor = Theme.of(context).colorScheme.error;
     if (!ServicioSesion().puedeGestionarProductos) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Solo un Administrador puede eliminar productos.'),
-          backgroundColor: TokensColor.error,
+        SnackBar(
+          content: const Text('Solo un Administrador puede eliminar productos.'),
+          backgroundColor: errorColor,
         ),
       );
       return;
@@ -139,17 +141,19 @@ class _PantallaInventarioState extends State<PantallaInventario> {
     ScaffoldMessenger.of(context).showSnackBar(
       err == null
           ? SnackBar(content: Text('✅ "${producto.nombre}" eliminado'))
-          : SnackBar(content: Text(err), backgroundColor: TokensColor.error),
+          : SnackBar(content: Text(err), backgroundColor: errorColor),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ListenableBuilder(
       listenable: _ctrl,
       builder: (context, _) {
         return Scaffold(
-          backgroundColor: TokensColor.fondo,
+          backgroundColor: theme.scaffoldBackgroundColor,
           appBar: BarraFiltrosInventario(
             searchController: _searchController,
             filtrosDinamicos: _ctrl.filtrosDinamicos,
@@ -163,13 +167,13 @@ class _PantallaInventarioState extends State<PantallaInventario> {
           ),
           body: StreamBuilder<List<Map<String, dynamic>>>(
             stream: ServicioBackend.streamProductos(),
-            builder: (context, snapshot) => _buildBody(snapshot),
+            builder: (context, snapshot) => _buildBody(context, snapshot),
           ),
           floatingActionButton: ServicioSesion().puedeGestionarProductos
               ? FloatingActionButton.extended(
                   heroTag: 'fullAdd',
-                  backgroundColor: TokensColor.primario,
-                  foregroundColor: Colors.white,
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
                   onPressed: () async {
                     final res = await context.push<bool>('/inventario/nuevo');
                     if (res == true) _cargarProductos();
@@ -184,18 +188,23 @@ class _PantallaInventarioState extends State<PantallaInventario> {
     );
   }
 
-  Widget _buildBody(AsyncSnapshot<List<Map<String, dynamic>>> snapshot) {
+  Widget _buildBody(
+    BuildContext context,
+    AsyncSnapshot<List<Map<String, dynamic>>> snapshot,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
     if (snapshot.hasError && _ctrl.productosFiltrados.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_off, color: TokensColor.advertencia, size: 42),
-              SizedBox(height: 10),
+              const Icon(Icons.cloud_off,
+                  color: TokensColor.advertencia, size: 42),
+              const SizedBox(height: 10),
               Text('Sin internet. Mostrando datos locales.',
-                  style: TextStyle(color: TokensColor.textoSecundario),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
                   textAlign: TextAlign.center),
             ],
           ),
@@ -205,8 +214,8 @@ class _PantallaInventarioState extends State<PantallaInventario> {
 
     if (snapshot.connectionState == ConnectionState.waiting &&
         _ctrl.productosBase.isEmpty) {
-      return const Center(
-          child: CircularProgressIndicator(color: TokensColor.primario));
+      return Center(
+          child: CircularProgressIndicator(color: scheme.primary));
     }
 
     if (snapshot.hasData) _ctrl.aplicarStreamRemoto(snapshot.data!);
@@ -214,9 +223,9 @@ class _PantallaInventarioState extends State<PantallaInventario> {
     if (_ctrl.productosFiltrados.isEmpty) {
       return _searchController.text.isEmpty
           ? const EstadoVacioInventario()
-          : const Center(
+          : Center(
               child: Text('No se encontraron coincidencias',
-                  style: TextStyle(color: TokensColor.textoMuted)));
+                  style: TextStyle(color: scheme.onSurfaceVariant)));
     }
 
     return Column(
@@ -227,16 +236,17 @@ class _PantallaInventarioState extends State<PantallaInventario> {
             onProcesar: _abrirModalProcesamientoIa,
           ),
         if (snapshot.hasError) const BannerModoOfflineInventario(),
-        Expanded(child: _buildGridProductos()),
+        Expanded(child: _buildGridProductos(context)),
       ],
     );
   }
 
-  Widget _buildGridProductos() {
+  Widget _buildGridProductos(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _sincronizar,
-      color: TokensColor.primario,
-      backgroundColor: TokensColor.superficie,
+      color: scheme.primary,
+      backgroundColor: scheme.surface,
       child: LayoutBuilder(
         builder: (_, constraints) {
           final w = constraints.maxWidth;
@@ -262,8 +272,8 @@ class _PantallaInventarioState extends State<PantallaInventario> {
                 return Center(
                   child: Text(
                     '${visibles.length}/${_ctrl.productosFiltrados.length}...',
-                    style: const TextStyle(
-                        color: TokensColor.textoSecundario, fontSize: 12),
+                    style: TextStyle(
+                        color: scheme.onSurfaceVariant, fontSize: 12),
                   ),
                 );
               }

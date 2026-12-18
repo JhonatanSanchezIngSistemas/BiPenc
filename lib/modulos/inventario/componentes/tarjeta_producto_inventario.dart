@@ -24,6 +24,7 @@ class TarjetaProductoInventario extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final stock = producto.stockActual;
     final sinStock = stock <= 0;
     final stockBajo = stock > 0 && stock <= 5;
@@ -31,7 +32,7 @@ class TarjetaProductoInventario extends StatelessWidget {
     final incompleto = etiquetaFaltante.isNotEmpty;
     final borderColor = incompleto
         ? TokensColor.advertencia
-        : (stockBajo ? TokensColor.error : TokensColor.borde);
+        : (stockBajo ? scheme.error : scheme.outline);
 
     final imagen = ImagenRobusta(
       imagePath: producto.imagenPath,
@@ -40,7 +41,7 @@ class TarjetaProductoInventario extends StatelessWidget {
     );
 
     return Card(
-      color: TokensColor.superficie,
+      color: scheme.surface,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -60,7 +61,7 @@ class TarjetaProductoInventario extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Container(
-                    color: TokensColor.superficieElevada,
+                    color: scheme.surfaceContainerHighest,
                     child: sinStock
                         ? Opacity(
                             opacity: 0.6,
@@ -71,20 +72,26 @@ class TarjetaProductoInventario extends StatelessWidget {
                           )
                         : imagen,
                   ),
-                  _buildBadgeStock(sinStock, stockBajo, stock),
+                  _buildBadgeStock(context, sinStock, stockBajo, stock),
                   if (producto.estado == 'BORRADOR' || incompleto)
-                    _buildBadgeEstado(incompleto, etiquetaFaltante),
+                    _buildBadgeEstado(context, incompleto, etiquetaFaltante),
                 ],
               ),
             ),
-            _buildPieProducto(),
+            _buildPieProducto(context),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBadgeStock(bool sinStock, bool stockBajo, int stock) {
+  Widget _buildBadgeStock(
+    BuildContext context,
+    bool sinStock,
+    bool stockBajo,
+    int stock,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
     return Positioned(
       top: 6,
       right: 6,
@@ -92,11 +99,11 @@ class TarjetaProductoInventario extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
           color: stockBajo
-              ? TokensColor.errorContenedor
-              : TokensColor.superficie.withValues(alpha: 0.92),
+              ? scheme.errorContainer
+              : scheme.surface.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: stockBajo ? TokensColor.error : TokensColor.borde,
+            color: stockBajo ? scheme.error : scheme.outline,
             width: 0.8,
           ),
         ),
@@ -106,8 +113,8 @@ class TarjetaProductoInventario extends StatelessWidget {
               : (stockBajo ? 'Pocos: $stock' : 'Stock: $stock'),
           style: TextStyle(
             color: sinStock
-                ? TokensColor.textoMuted
-                : (stockBajo ? TokensColor.errorTexto : TokensColor.primario),
+                ? scheme.onSurfaceVariant
+                : (stockBajo ? scheme.onErrorContainer : scheme.primary),
             fontSize: 10,
             fontWeight: FontWeight.w700,
           ),
@@ -116,7 +123,12 @@ class TarjetaProductoInventario extends StatelessWidget {
     );
   }
 
-  Widget _buildBadgeEstado(bool incompleto, String etiquetaFaltante) {
+  Widget _buildBadgeEstado(
+    BuildContext context,
+    bool incompleto,
+    String etiquetaFaltante,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Positioned(
       top: 6,
       left: 6,
@@ -127,8 +139,12 @@ class TarjetaProductoInventario extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
             color: incompleto
-                ? TokensColor.advertenciaContenedor
-                : TokensColor.doradoContenedor,
+                ? (isDark
+                    ? TokensColor.advertencia.withValues(alpha: 0.18)
+                    : TokensColor.advertenciaContenedor)
+                : (isDark
+                    ? TokensColor.dorado.withValues(alpha: 0.18)
+                    : TokensColor.doradoContenedor),
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
               color: incompleto ? TokensColor.advertencia : TokensColor.dorado,
@@ -143,8 +159,12 @@ class TarjetaProductoInventario extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: incompleto
-                  ? TokensColor.advertenciaTexto
-                  : TokensColor.doradoTexto,
+                  ? (isDark
+                      ? const Color(0xFFFCD34D)
+                      : TokensColor.advertenciaTexto)
+                  : (isDark
+                      ? const Color(0xFFFDE68A)
+                      : TokensColor.doradoTexto),
               fontSize: 9.5,
               fontWeight: FontWeight.bold,
             ),
@@ -154,7 +174,10 @@ class TarjetaProductoInventario extends StatelessWidget {
     );
   }
 
-  Widget _buildPieProducto() {
+  Widget _buildPieProducto(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
       child: Column(
@@ -162,8 +185,8 @@ class TarjetaProductoInventario extends StatelessWidget {
         children: [
           Text(
             producto.nombre,
-            style: const TextStyle(
-              color: TokensColor.textoPrimario,
+            style: TextStyle(
+              color: scheme.onSurface,
               fontWeight: FontWeight.w700,
               fontSize: 12.5,
               height: 1.2,
@@ -182,7 +205,7 @@ class TarjetaProductoInventario extends StatelessWidget {
                 style: TextStyle(
                   color: producto.precioBase <= 0
                       ? TokensColor.advertencia
-                      : TokensColor.primario,
+                      : scheme.primary,
                   fontWeight: FontWeight.bold,
                   fontSize: 13.5,
                 ),
@@ -191,8 +214,11 @@ class TarjetaProductoInventario extends StatelessWidget {
                   producto.precioMayorista > 0)
                 Text(
                   'May S/.${producto.precioMayorista.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                      color: TokensColor.doradoTexto, fontSize: 10),
+                  style: TextStyle(
+                      color: isDark
+                          ? const Color(0xFFFDE68A)
+                          : TokensColor.doradoTexto,
+                      fontSize: 10),
                 ),
             ],
           ),

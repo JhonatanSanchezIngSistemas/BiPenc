@@ -1,4 +1,3 @@
-import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,6 +7,7 @@ class CabeceraMarcaLogin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
         Container(
@@ -15,9 +15,9 @@ class CabeceraMarcaLogin extends StatelessWidget {
           height: 52,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: TokensColor.superficie,
+            color: cs.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: TokensColor.borde),
+            border: Border.all(color: cs.outline),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -25,7 +25,7 @@ class CabeceraMarcaLogin extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -34,15 +34,15 @@ class CabeceraMarcaLogin extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
-                  color: TokensColor.primario,
+                  color: cs.primary,
                 ),
               ),
-              SizedBox(height: 2),
+              const SizedBox(height: 2),
               Text(
                 'Exclusividades Jean Claudio',
                 style: TextStyle(
                   fontSize: 12,
-                  color: TokensColor.textoSecundario,
+                  color: cs.onSurfaceVariant,
                 ),
               ),
             ],
@@ -61,31 +61,32 @@ class BannerErrorLogin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: TokensColor.errorContenedor,
+        color: cs.errorContainer,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
             child: Icon(
               Icons.error_outline,
               size: 18,
-              color: TokensColor.errorTexto,
+              color: cs.onErrorContainer,
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               mensaje,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: TokensColor.errorTexto,
+                color: cs.onErrorContainer,
               ),
             ),
           ),
@@ -101,18 +102,19 @@ class NotaPrimerIngresoLogin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: TokensColor.doradoContenedor,
+        color: cs.secondaryContainer,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Text(
+      child: Text(
         'Primer ingreso: cambia la contraseña temporal para activar tu sesión.',
         style: TextStyle(
           fontSize: 12,
-          color: TokensColor.doradoTexto,
+          color: cs.onSecondaryContainer,
         ),
       ),
     );
@@ -132,35 +134,37 @@ class BotonBiometriaLogin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return SizedBox(
       width: double.infinity,
       height: 48,
       child: OutlinedButton.icon(
         onPressed: cargando ? null : onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: TokensColor.superficie,
-          foregroundColor: TokensColor.primario,
-          side: const BorderSide(color: TokensColor.borde),
+          backgroundColor: cs.surface,
+          foregroundColor: cs.primary,
+          side: BorderSide(color: cs.outline),
+          minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
         ),
         icon: cargando
-            ? const SizedBox(
+            ? SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: TokensColor.primario,
+                  color: cs.primary,
                 ),
               )
-            : const Icon(Icons.fingerprint, size: 20, color: TokensColor.primario),
-        label: const Text(
+            : Icon(Icons.fingerprint, size: 20, color: cs.primary),
+        label: Text(
           'Ingresar con biometría',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: TokensColor.primario,
+            color: cs.primary,
           ),
         ),
       ),
@@ -174,20 +178,21 @@ class PieAccesoSeguroLogin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    final cs = Theme.of(context).colorScheme;
+    return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(
           Icons.lock_outline,
           size: 14,
-          color: TokensColor.textoSecundario,
+          color: cs.onSurfaceVariant,
         ),
-        SizedBox(width: 6),
+        const SizedBox(width: 6),
         Text(
           'Acceso seguro · OmniRetail Suite',
           style: TextStyle(
             fontSize: 12,
-            color: TokensColor.textoSecundario,
+            color: cs.onSurfaceVariant,
           ),
         ),
       ],
@@ -220,13 +225,14 @@ class PanelDesbloqueoSesion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Ingresa tu PIN de 6 dígitos',
           style: TextStyle(
-            color: TokensColor.textoSecundario,
+            color: cs.onSurfaceVariant,
             fontSize: 13,
             fontWeight: FontWeight.w500,
           ),
@@ -243,8 +249,8 @@ class PanelDesbloqueoSesion extends StatelessWidget {
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(6),
           ],
-          style: const TextStyle(
-            color: TokensColor.textoPrimario,
+          style: TextStyle(
+            color: cs.onSurface,
             letterSpacing: 8,
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -253,20 +259,20 @@ class PanelDesbloqueoSesion extends StatelessWidget {
           onChanged: onPinChanged,
           decoration: InputDecoration(
             hintText: '• • • • • •',
-            hintStyle: const TextStyle(
-              color: TokensColor.textoMuted,
+            hintStyle: TextStyle(
+              color: cs.onSurfaceVariant,
               letterSpacing: 4,
             ),
             counterText: '',
             filled: true,
-            fillColor: TokensColor.superficie,
+            fillColor: cs.surface,
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: TokensColor.borde),
+              borderSide: BorderSide(color: cs.outline),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: TokensColor.bordeFoco),
+              borderSide: BorderSide(color: cs.primary),
             ),
           ),
         ),
@@ -276,8 +282,9 @@ class PanelDesbloqueoSesion extends StatelessWidget {
           child: FilledButton(
             onPressed: isAuthenticating ? null : onDesbloquear,
             style: FilledButton.styleFrom(
-              backgroundColor: TokensColor.primario,
-              foregroundColor: TokensColor.superficie,
+              backgroundColor: cs.primary,
+              foregroundColor: cs.onPrimary,
+              minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -299,11 +306,11 @@ class PanelDesbloqueoSesion extends StatelessWidget {
           onChanged: isAuthenticating ? null : onToggleHuella,
           dense: true,
           contentPadding: EdgeInsets.zero,
-          activeThumbColor: TokensColor.primario,
-          title: const Text(
+          activeThumbColor: cs.primary,
+          title: Text(
             'Usar huella (opcional)',
             style: TextStyle(
-              color: TokensColor.textoSecundario,
+              color: cs.onSurfaceVariant,
               fontSize: 12,
             ),
           ),
@@ -311,9 +318,9 @@ class PanelDesbloqueoSesion extends StatelessWidget {
         const SizedBox(height: 8),
         TextButton(
           onPressed: onCerrarSesion,
-          child: const Text(
+          child: Text(
             'Cerrar Sesión',
-            style: TextStyle(color: TokensColor.textoMuted),
+            style: TextStyle(color: cs.onSurfaceVariant),
           ),
         ),
       ],
@@ -328,6 +335,7 @@ class _IndicadoresPin6 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(6, (i) {
@@ -338,9 +346,9 @@ class _IndicadoresPin6 extends StatelessWidget {
           height: 14,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: lleno ? TokensColor.primario : Colors.transparent,
+            color: lleno ? cs.primary : Colors.transparent,
             border: Border.all(
-              color: lleno ? TokensColor.primario : TokensColor.borde,
+              color: lleno ? cs.primary : cs.outline,
               width: 1.5,
             ),
           ),

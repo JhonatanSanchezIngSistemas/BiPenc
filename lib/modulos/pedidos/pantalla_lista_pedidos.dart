@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/datos/modelos/pedido.dart';
 import 'package:bipenc/servicios/servicio_pedidos.dart';
-import 'package:bipenc/ui/diseno/tokens.dart';
 import 'componentes/filtros_pedidos.dart';
 import 'componentes/tarjeta_pedido.dart';
 import 'componentes/modal_crear_pedido.dart';
@@ -54,12 +53,13 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
   Future<void> _depurarExpirados() async {
     final cant = await _service.limpiarPedidosExpirados();
     if (!mounted) return;
+    final scheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(cant > 0
             ? '$cant pedido(s) web expirado(s) cancelados automáticamente'
             : 'No hay pedidos web expirados pendientes'),
-        backgroundColor: TokensColor.primario,
+        backgroundColor: scheme.primary,
       ),
     );
     _refrescar();
@@ -69,7 +69,7 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TokensColor.superficie,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -86,7 +86,7 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TokensColor.superficie,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -102,13 +102,15 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Listas de Pedidos',
-            style: TextStyle(color: TokensColor.textoPrimario)),
-        backgroundColor: TokensColor.superficie,
-        foregroundColor: TokensColor.textoPrimario,
+        title: Text('Listas de Pedidos',
+            style: TextStyle(color: scheme.onSurface)),
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
         elevation: 0,
         actions: [
           IconButton(
@@ -116,19 +118,14 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
             tooltip: 'Depurar pedidos web expirados (>2h)',
             onPressed: _depurarExpirados,
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refrescar pedidos',
-            onPressed: _refrescar,
-          ),
         ],
       ),
       body: FutureBuilder<List<Pedido>>(
         future: _futureOrders,
         builder: (ctx, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: TokensColor.primario),
+            return Center(
+              child: CircularProgressIndicator(color: scheme.primary),
             );
           }
 
@@ -137,12 +134,11 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.error_outline,
-                      size: 64, color: TokensColor.error),
+                  Icon(Icons.error_outline, size: 64, color: scheme.error),
                   const SizedBox(height: 16),
                   Text(
                     'Error al cargar pedidos: ${snapshot.error}',
-                    style: const TextStyle(color: TokensColor.textoPrimario),
+                    style: TextStyle(color: scheme.onSurface),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
@@ -150,6 +146,9 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
                     onPressed: _refrescar,
                     icon: const Icon(Icons.refresh),
                     label: const Text('Reintentar'),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
                   ),
                 ],
               ),
@@ -164,8 +163,8 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
           if (ordenes.isEmpty) {
             return RefreshIndicator(
               onRefresh: _refrescar,
-              backgroundColor: TokensColor.superficie,
-              color: TokensColor.primario,
+              backgroundColor: scheme.surface,
+              color: scheme.primary,
               child: CustomScrollView(
                 slivers: [
                   SliverFillRemaining(
@@ -173,14 +172,15 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.inbox_outlined,
-                              size: 80, color: TokensColor.textoMuted),
+                          Icon(Icons.inbox_outlined,
+                              size: 80,
+                              color: scheme.onSurfaceVariant
+                                  .withValues(alpha: 0.6)),
                           const SizedBox(height: 24),
-                          const Text(
+                          Text(
                             'No hay listas de pedidos',
                             style: TextStyle(
-                                color: TokensColor.textoSecundario,
-                                fontSize: 18),
+                                color: scheme.onSurfaceVariant, fontSize: 18),
                           ),
                           const SizedBox(height: 32),
                           FilledButton.icon(
@@ -188,8 +188,9 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
                             icon: const Icon(Icons.add, size: 24),
                             label: const Text('Crear Primer Pedido'),
                             style: FilledButton.styleFrom(
-                              backgroundColor: TokensColor.primario,
-                              foregroundColor: Colors.white,
+                              backgroundColor: scheme.primary,
+                              foregroundColor: scheme.onPrimary,
+                              minimumSize: const Size(0, 48),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 24,
                                 vertical: 12,
@@ -207,8 +208,8 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
 
           return RefreshIndicator(
             onRefresh: _refrescar,
-            backgroundColor: TokensColor.superficie,
-            color: TokensColor.primario,
+            backgroundColor: scheme.surface,
+            color: scheme.primary,
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: [
@@ -229,11 +230,12 @@ class _PantallaListaPedidosState extends State<PantallaListaPedidos> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: _mostrarCrearPedido,
-        backgroundColor: TokensColor.primario,
-        foregroundColor: Colors.white,
-        child: const Icon(Icons.add, color: Colors.white),
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        icon: const Icon(Icons.add),
+        label: const Text('Nuevo Pedido'),
       ),
     );
   }

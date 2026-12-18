@@ -13,28 +13,33 @@ class TarjetaPedido extends StatelessWidget {
     required this.onTap,
   });
 
-  Widget _buildBadgeCodigo(Pedido orden) {
+  Widget _buildBadgeCodigo(BuildContext context, Pedido orden) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
             color: orden.esWeb
-                ? TokensColor.infoContenedor
-                : TokensColor.superficieElevada,
+                ? (isDark
+                    ? TokensColor.info.withValues(alpha: 0.18)
+                    : TokensColor.infoContenedor)
+                : scheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
               color: orden.esWeb
                   ? TokensColor.info.withValues(alpha: 0.35)
-                  : TokensColor.borde,
+                  : scheme.outline,
             ),
           ),
           child: Text(
             orden.codigoDisplay,
             style: TextStyle(
               color: orden.esWeb
-                  ? TokensColor.info
-                  : TokensColor.textoSecundario,
+                  ? (isDark ? const Color(0xFF93C5FD) : TokensColor.info)
+                  : scheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.5,
@@ -46,13 +51,13 @@ class TarjetaPedido extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: TokensColor.primarioContenedor,
+              color: scheme.primaryContainer,
               borderRadius: BorderRadius.circular(4),
             ),
-            child: const Text(
+            child: Text(
               'WEB',
               style: TextStyle(
-                color: TokensColor.primario,
+                color: scheme.onPrimaryContainer,
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
@@ -63,10 +68,13 @@ class TarjetaPedido extends StatelessWidget {
     );
   }
 
-  Widget _buildAvisoExpiracion(Pedido orden) {
+  Widget _buildAvisoExpiracion(BuildContext context, Pedido orden) {
     if (!orden.esWeb || orden.expiraAt == null || orden.estado != 'PENDIENTE') {
       return const SizedBox.shrink();
     }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final expiro = orden.estaExpirado;
     final restante = orden.tiempoRestante;
     final mins = restante != null ? restante.inMinutes : 0;
@@ -75,17 +83,22 @@ class TarjetaPedido extends StatelessWidget {
         : (mins > 60
             ? 'Reserva: ${(mins / 60).floor()}h ${mins % 60}m'
             : 'Reserva: ${mins}m restantes');
+    final fg = expiro
+        ? scheme.onErrorContainer
+        : (isDark ? const Color(0xFFFCD34D) : TokensColor.advertenciaTexto);
 
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: expiro
-            ? TokensColor.errorContenedor
-            : TokensColor.advertenciaContenedor,
+            ? scheme.errorContainer
+            : (isDark
+                ? TokensColor.advertencia.withValues(alpha: 0.18)
+                : TokensColor.advertenciaContenedor),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: expiro ? TokensColor.error : TokensColor.advertencia,
+          color: expiro ? scheme.error : TokensColor.advertencia,
           width: 0.8,
         ),
       ),
@@ -95,14 +108,13 @@ class TarjetaPedido extends StatelessWidget {
           Icon(
             expiro ? Icons.timer_off_outlined : Icons.timer_outlined,
             size: 14,
-            color: expiro ? TokensColor.errorTexto : TokensColor.advertenciaTexto,
+            color: fg,
           ),
           const SizedBox(width: 4),
           Text(
             texto,
             style: TextStyle(
-              color:
-                  expiro ? TokensColor.errorTexto : TokensColor.advertenciaTexto,
+              color: fg,
               fontSize: 11,
               fontWeight: FontWeight.bold,
             ),
@@ -114,6 +126,7 @@ class TarjetaPedido extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final fechaFormato = DateFormat('dd/MM/yyyy HH:mm').format(orden.llegadaAt);
     final recojoFormato =
         DateFormat('dd/MM/yyyy HH:mm').format(orden.fechaRecojo);
@@ -124,11 +137,11 @@ class TarjetaPedido extends StatelessWidget {
         : 'DEBE S/.${orden.saldoPendiente.toStringAsFixed(2)}';
 
     return Card(
-      color: TokensColor.superficie,
+      color: scheme.surface,
       margin: const EdgeInsets.symmetric(vertical: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: TokensColor.borde),
+        side: BorderSide(color: scheme.outline),
       ),
       child: InkWell(
         onTap: onTap,
@@ -138,7 +151,7 @@ class TarjetaPedido extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildBadgeCodigo(orden),
+              _buildBadgeCodigo(context, orden),
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -149,8 +162,8 @@ class TarjetaPedido extends StatelessWidget {
                       children: [
                         Text(
                           orden.clienteNombre,
-                          style: const TextStyle(
-                            color: TokensColor.textoPrimario,
+                          style: TextStyle(
+                            color: scheme.onSurface,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -161,14 +174,14 @@ class TarjetaPedido extends StatelessWidget {
                         if (orden.telefonoContacto != null &&
                             orden.telefonoContacto!.isNotEmpty)
                           Text('Tel: ${orden.telefonoContacto}',
-                              style: const TextStyle(
-                                  color: TokensColor.textoSecundario,
+                              style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
                                   fontSize: 12)),
                         if (orden.responsable != null &&
                             orden.responsable!.isNotEmpty)
                           Text('Resp: ${orden.responsable}',
-                              style: const TextStyle(
-                                  color: TokensColor.textoSecundario,
+                              style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
                                   fontSize: 12)),
                       ],
                     ),
@@ -194,43 +207,38 @@ class TarjetaPedido extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(Icons.attach_money,
-                      size: 18, color: TokensColor.primario),
+                  Icon(Icons.attach_money, size: 18, color: scheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Pagado: S/.${orden.montoAdelantado.toStringAsFixed(2)} / '
                       'Total: S/.${orden.totalLista.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                          color: TokensColor.textoSecundario, fontSize: 14),
+                      style: TextStyle(
+                          color: scheme.onSurfaceVariant, fontSize: 14),
                     ),
                   ),
-                  const Icon(Icons.calendar_today,
-                      size: 18, color: TokensColor.primario),
+                  Icon(Icons.calendar_today, size: 18, color: scheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     'Llegó: $fechaFormato',
-                    style: const TextStyle(
-                        color: TokensColor.textoSecundario, fontSize: 14),
+                    style: TextStyle(
+                        color: scheme.onSurfaceVariant, fontSize: 14),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
               Text('Recojo: $recojoFormato',
-                  style: const TextStyle(
-                      color: TokensColor.primario, fontSize: 12)),
-              _buildAvisoExpiracion(orden),
+                  style: TextStyle(color: scheme.primary, fontSize: 12)),
+              _buildAvisoExpiracion(context, orden),
               if (orden.fotosUrls.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Icon(Icons.image,
-                        size: 16, color: TokensColor.primario),
+                    Icon(Icons.image, size: 16, color: scheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       '${orden.fotosUrls.length} foto${orden.fotosUrls.length > 1 ? 's' : ''}',
-                      style: const TextStyle(
-                          color: TokensColor.primario, fontSize: 13),
+                      style: TextStyle(color: scheme.primary, fontSize: 13),
                     ),
                   ],
                 ),

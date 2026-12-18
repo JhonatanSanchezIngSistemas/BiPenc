@@ -55,6 +55,7 @@ class _TabUsuariosState extends State<TabUsuarios> {
           alias.contains(query);
     }).toList();
 
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
@@ -65,26 +66,32 @@ class _TabUsuariosState extends State<TabUsuarios> {
                 child: TextField(
                   controller: _searchCtrl,
                   onChanged: (_) => setState(() {}),
-                  style: const TextStyle(color: TokensColor.textoPrimario),
+                  style: TextStyle(color: cs.onSurface),
                   decoration: InputDecoration(
                     hintText: 'Buscar usuario (nombre, alias)',
-                    hintStyle: const TextStyle(color: TokensColor.textoMuted),
-                    prefixIcon: const Icon(Icons.search, color: TokensColor.textoSecundario),
+                    hintStyle: TextStyle(color: cs.onSurfaceVariant),
+                    prefixIcon: Icon(Icons.search, color: cs.onSurfaceVariant),
                     filled: true,
-                    fillColor: TokensColor.superficie,
+                    fillColor: cs.surface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: TokensColor.borde),
+                      borderSide: BorderSide(color: cs.outline),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: TokensColor.borde),
+                      borderSide: BorderSide(color: cs.outline),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
                 onPressed: () => _invitarUsuarioDialog(context),
                 icon: const Icon(Icons.person_add_alt_1),
                 label: const Text('Invitar'),
@@ -94,9 +101,9 @@ class _TabUsuariosState extends State<TabUsuarios> {
         ),
         Expanded(
           child: filtrados.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text('Sin usuarios coincidentes',
-                      style: TextStyle(color: TokensColor.textoSecundario)))
+                      style: TextStyle(color: cs.onSurfaceVariant)))
               : ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: filtrados.length,
@@ -110,18 +117,18 @@ class _TabUsuariosState extends State<TabUsuarios> {
                     final estado = (u['estado'] ?? 'ACTIVO').toString().toUpperCase();
 
                     return Card(
-                      color: TokensColor.superficie,
+                      color: cs.surface,
                       margin: const EdgeInsets.only(bottom: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: TokensColor.borde),
+                        side: BorderSide(color: cs.outline),
                       ),
                       child: ListTile(
                         title: Text('$nombre $apellido',
-                            style: const TextStyle(
-                                color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
+                            style: TextStyle(
+                                color: cs.onSurface, fontWeight: FontWeight.bold)),
                         subtitle: Text('Alias: $alias • Estado: $estado',
-                            style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
+                            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -129,7 +136,7 @@ class _TabUsuariosState extends State<TabUsuarios> {
                               value: const {'ADMIN', 'ALMACEN', 'VENTAS'}.contains(rol)
                                   ? rol
                                   : 'VENTAS',
-                              dropdownColor: TokensColor.superficie,
+                              dropdownColor: cs.surface,
                               underline: const SizedBox.shrink(),
                               items: const [
                                 DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
@@ -143,8 +150,8 @@ class _TabUsuariosState extends State<TabUsuarios> {
                             ),
                             const SizedBox(width: 6),
                             PopupMenuButton<String>(
-                              icon: const Icon(Icons.more_vert, color: TokensColor.textoSecundario),
-                              color: TokensColor.superficie,
+                              icon: Icon(Icons.more_vert, color: cs.onSurfaceVariant),
+                              color: cs.surface,
                               onSelected: (value) async {
                                 if (value == 'RESET_PASS') {
                                   await _resetPasswordDialog(context, id, '$nombre $apellido');
@@ -165,13 +172,13 @@ class _TabUsuariosState extends State<TabUsuarios> {
                                   value: 'INACTIVO',
                                   child: Text('DESACTIVAR', style: TextStyle(color: TokensColor.advertencia, fontWeight: FontWeight.w600)),
                                 ),
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'RESET_PASS',
-                                  child: Text('CAMBIAR CLAVE', style: TextStyle(color: TokensColor.primario, fontWeight: FontWeight.w600)),
+                                  child: Text('CAMBIAR CLAVE', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
                                 ),
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'ELIMINAR',
-                                  child: Text('ELIMINAR', style: TextStyle(color: TokensColor.error, fontWeight: FontWeight.w600)),
+                                  child: Text('ELIMINAR', style: TextStyle(color: cs.error, fontWeight: FontWeight.w600)),
                                 ),
                               ],
                             ),
@@ -199,97 +206,106 @@ class _TabUsuariosState extends State<TabUsuarios> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: TokensColor.superficie,
-          title: const Text('Crear usuario', style: TextStyle(color: TokensColor.textoPrimario)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _simpleField(dniCtrl, 'DNI (8 dígitos)'),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      onPressed: buscandoDni
-                          ? null
-                          : () async {
-                              final dni = dniCtrl.text.trim();
-                              if (dni.length != 8) return;
-                              setDialogState(() => buscandoDni = true);
-                              final res = await ServicioUsuariosSupabase.consultarDni(dni);
-                              if (!ctx.mounted) return;
-                              setDialogState(() => buscandoDni = false);
-                              final full = (res?['nombre_razon_social'] ?? '').toString().trim();
-                              if (full.isNotEmpty) {
-                                final parts = full.split(RegExp(r'\s+'));
-                                if (parts.length >= 3) {
-                                  apellidoCtrl.text = '${parts[0]} ${parts[1]}';
-                                  nombreCtrl.text = parts.sublist(2).join(' ');
-                                  final correo =
-                                      '${nombreCtrl.text[0]}${parts[0]}${parts[1][0]}@exclusividadesjeanclaudio.online'
-                                          .toLowerCase();
-                                  emailCtrl.text = correo;
-                                } else {
-                                  nombreCtrl.text = full;
+        builder: (ctx, setDialogState) {
+          final cs = Theme.of(ctx).colorScheme;
+          return AlertDialog(
+            backgroundColor: cs.surface,
+            title: Text('Crear usuario', style: TextStyle(color: cs.onSurface)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _simpleField(ctx, dniCtrl, 'DNI (8 dígitos)'),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: buscandoDni
+                            ? null
+                            : () async {
+                                final dni = dniCtrl.text.trim();
+                                if (dni.length != 8) return;
+                                setDialogState(() => buscandoDni = true);
+                                final res = await ServicioUsuariosSupabase.consultarDni(dni);
+                                if (!ctx.mounted) return;
+                                setDialogState(() => buscandoDni = false);
+                                final full = (res?['nombre_razon_social'] ?? '').toString().trim();
+                                if (full.isNotEmpty) {
+                                  final parts = full.split(RegExp(r'\s+'));
+                                  if (parts.length >= 3) {
+                                    apellidoCtrl.text = '${parts[0]} ${parts[1]}';
+                                    nombreCtrl.text = parts.sublist(2).join(' ');
+                                    final correo =
+                                        '${nombreCtrl.text[0]}${parts[0]}${parts[1][0]}@exclusividadesjeanclaudio.online'
+                                            .toLowerCase();
+                                    emailCtrl.text = correo;
+                                  } else {
+                                    nombreCtrl.text = full;
+                                  }
                                 }
-                              }
-                            },
-                      icon: buscandoDni
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.search),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                _simpleField(nombreCtrl, 'Nombre(s)'),
-                const SizedBox(height: 8),
-                _simpleField(apellidoCtrl, 'Apellidos'),
-                const SizedBox(height: 8),
-                _simpleField(emailCtrl, 'Email corporativo'),
-                const SizedBox(height: 8),
-                _simpleField(passCtrl, 'Clave inicial (si vacío = DNI)'),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: rol,
-                  dropdownColor: TokensColor.superficie,
-                  items: const [
-                    DropdownMenuItem(value: 'VENTAS', child: Text('VENTAS')),
-                    DropdownMenuItem(value: 'ALMACEN', child: Text('ALMACEN')),
-                    DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
-                  ],
-                  onChanged: (value) => rol = value ?? 'VENTAS',
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: TokensColor.superficieElevada,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: TokensColor.borde),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: TokensColor.borde),
+                              },
+                        icon: buscandoDni
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.search),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  _simpleField(ctx, nombreCtrl, 'Nombre(s)'),
+                  const SizedBox(height: 8),
+                  _simpleField(ctx, apellidoCtrl, 'Apellidos'),
+                  const SizedBox(height: 8),
+                  _simpleField(ctx, emailCtrl, 'Email corporativo'),
+                  const SizedBox(height: 8),
+                  _simpleField(ctx, passCtrl, 'Clave inicial (si vacío = DNI)'),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: rol,
+                    dropdownColor: cs.surface,
+                    items: const [
+                      DropdownMenuItem(value: 'VENTAS', child: Text('VENTAS')),
+                      DropdownMenuItem(value: 'ALMACEN', child: Text('ALMACEN')),
+                      DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
+                    ],
+                    onChanged: (value) => rol = value ?? 'VENTAS',
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: cs.surfaceContainerHighest,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: cs.outline),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: cs.outline),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancelar')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Crear')),
-          ],
-        ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancelar')),
+              FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Crear')),
+            ],
+          );
+        },
       ),
     );
 
@@ -310,20 +326,29 @@ class _TabUsuariosState extends State<TabUsuarios> {
     final passCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: Text('Nueva clave: $nombreCompleto',
-            style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 15)),
-        content: _simpleField(passCtrl, 'Nueva contraseña (mín. 6 caracteres)'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Guardar')),
-        ],
-      ),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          backgroundColor: cs.surface,
+          title: Text('Nueva clave: $nombreCompleto',
+              style: TextStyle(color: cs.onSurface, fontSize: 15)),
+          content: _simpleField(ctx, passCtrl, 'Nueva contraseña (mín. 6 caracteres)'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Guardar')),
+          ],
+        );
+      },
     );
     if (ok == true && passCtrl.text.trim().length >= 6) {
       await widget.onResetPassword?.call(id, passCtrl.text.trim());
@@ -334,21 +359,31 @@ class _TabUsuariosState extends State<TabUsuarios> {
       BuildContext context, String id, String nombreCompleto) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: const Text('Eliminar usuario', style: TextStyle(color: TokensColor.textoPrimario)),
-        content: Text('¿Eliminar permanentemente a $nombreCompleto?',
-            style: const TextStyle(color: TokensColor.textoSecundario)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
-          FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: TokensColor.error),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Eliminar')),
-        ],
-      ),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          backgroundColor: cs.surface,
+          title: Text('Eliminar usuario', style: TextStyle(color: cs.onSurface)),
+          content: Text('¿Eliminar permanentemente a $nombreCompleto?',
+              style: TextStyle(color: cs.onSurfaceVariant)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: cs.error,
+                  foregroundColor: cs.onError,
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Eliminar')),
+          ],
+        );
+      },
     );
     if (ok == true) {
       await widget.onDelete?.call(id);
@@ -363,28 +398,37 @@ class _TabUsuariosState extends State<TabUsuarios> {
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: const Text('Editar usuario', style: TextStyle(color: TokensColor.textoPrimario)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _simpleField(nombreCtrl, 'Nombre'),
-            const SizedBox(height: 8),
-            _simpleField(apellidoCtrl, 'Apellido'),
-            const SizedBox(height: 8),
-            _simpleField(aliasCtrl, 'Alias'),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          backgroundColor: cs.surface,
+          title: Text('Editar usuario', style: TextStyle(color: cs.onSurface)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _simpleField(ctx, nombreCtrl, 'Nombre'),
+              const SizedBox(height: 8),
+              _simpleField(ctx, apellidoCtrl, 'Apellido'),
+              const SizedBox(height: 8),
+              _simpleField(ctx, aliasCtrl, 'Alias'),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Guardar')),
           ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Guardar')),
-        ],
-      ),
+        );
+      },
     );
 
     if (ok == true) {
@@ -396,22 +440,23 @@ class _TabUsuariosState extends State<TabUsuarios> {
     }
   }
 
-  Widget _simpleField(TextEditingController ctrl, String hint) {
+  Widget _simpleField(BuildContext context, TextEditingController ctrl, String hint) {
+    final cs = Theme.of(context).colorScheme;
     return TextField(
       controller: ctrl,
-      style: const TextStyle(color: TokensColor.textoPrimario),
+      style: TextStyle(color: cs.onSurface),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: TokensColor.textoMuted),
+        hintStyle: TextStyle(color: cs.onSurfaceVariant),
         filled: true,
-        fillColor: TokensColor.superficieElevada,
+        fillColor: cs.surfaceContainerHighest,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: TokensColor.borde),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: cs.outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: TokensColor.borde),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: cs.outline),
         ),
       ),
     );

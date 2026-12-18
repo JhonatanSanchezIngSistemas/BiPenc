@@ -150,7 +150,7 @@ class FilaItemCarrito extends StatelessWidget {
                 color: cs.onSurface.withValues(alpha: 0.65),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.close, size: 14, color: Colors.white),
+              child: Icon(Icons.close, size: 14, color: cs.surface),
             ),
           ),
         ),
@@ -200,9 +200,8 @@ class FilaItemCarrito extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 iconSize: 24,
                 color: cs.onSurfaceVariant,
                 onPressed: () => pos.actualizarCantidad(index, -1),
@@ -212,32 +211,32 @@ class FilaItemCarrito extends StatelessWidget {
                 message: 'Tocar para editar cantidad',
                 child: InkWell(
                   onTap: () => _editarCantidad(context),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: cs.outlineVariant),
-                    ),
-                    child: Text(
-                      '${item.cantidad}',
-                      style: TextStyle(
-                        color: cs.onSurface,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                  borderRadius: BorderRadius.circular(8),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: cs.outlineVariant),
+                      ),
+                      child: Text(
+                        '${item.cantidad}',
+                        style: TextStyle(
+                          color: cs.onSurface,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
               IconButton(
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 iconSize: 24,
                 color: cs.primary,
                 onPressed: () => pos.actualizarCantidad(index, 1),

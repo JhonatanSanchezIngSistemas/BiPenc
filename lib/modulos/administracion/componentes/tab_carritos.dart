@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:bipenc/ui/diseno/tokens.dart';
 
 class TabCarritos extends StatelessWidget {
   final List<Map<String, dynamic>> carritos;
@@ -15,6 +14,7 @@ class TabCarritos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
@@ -22,31 +22,31 @@ class TabCarritos extends StatelessWidget {
           child: SwitchListTile(
             value: enabled,
             onChanged: onToggle,
-            title: const Text('Monitoreo de carritos en vivo',
-                style: TextStyle(color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
-            subtitle: const Text(
+            title: Text('Monitoreo de carritos en vivo',
+                style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.bold)),
+            subtitle: Text(
               'Envia snapshots cada 5s solo si hay cambios. Solo Admin.',
-              style: TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
             ),
-            activeThumbColor: TokensColor.primario,
+            activeThumbColor: cs.primary,
           ),
         ),
-        Expanded(child: _buildBody()),
+        Expanded(child: _buildBody(cs)),
       ],
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(ColorScheme cs) {
     if (!enabled) {
-      return const Center(
+      return Center(
         child: Text('Monitoreo desactivado',
-            style: TextStyle(color: TokensColor.textoSecundario)),
+            style: TextStyle(color: cs.onSurfaceVariant)),
       );
     }
     if (carritos.isEmpty) {
-      return const Center(
+      return Center(
         child: Text('Sin carritos en vivo (nadie está vendiendo ahora)',
-            style: TextStyle(color: TokensColor.textoSecundario)),
+            style: TextStyle(color: cs.onSurfaceVariant)),
       );
     }
 
@@ -73,30 +73,30 @@ class TabCarritos extends StatelessWidget {
             : const [];
 
         return Card(
-          color: TokensColor.superficie,
+          color: cs.surface,
           margin: const EdgeInsets.only(bottom: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
               color: stale 
-                ? TokensColor.error.withValues(alpha: 0.4) 
-                : TokensColor.borde
+                ? cs.error.withValues(alpha: 0.4) 
+                : cs.outline
             ),
           ),
           child: ExpansionTile(
             tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             title: Text('$alias • $rol',
-                style: const TextStyle(
-                    color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
+                style: TextStyle(
+                    color: cs.onSurface, fontWeight: FontWeight.bold)),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 4),
                 Text('Carrito activo: C${activeIndex + 1} • $activeCount ítems',
-                    style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                 Text('Total: S/. ${activeTotal.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                        color: TokensColor.primario, fontWeight: FontWeight.bold)),
+                    style: TextStyle(
+                        color: cs.primary, fontWeight: FontWeight.bold)),
               ],
             ),
             trailing: Column(
@@ -106,17 +106,17 @@ class TabCarritos extends StatelessWidget {
                 if (updated != null)
                   Text(DateFormat('HH:mm:ss').format(updated),
                       style: TextStyle(
-                          color: stale ? TokensColor.error : TokensColor.textoMuted,
+                          color: stale ? cs.error : cs.onSurfaceVariant,
                           fontSize: 11)),
-                const Icon(Icons.expand_more, color: TokensColor.textoMuted, size: 20),
+                Icon(Icons.expand_more, color: cs.onSurfaceVariant, size: 20),
               ],
             ),
             children: [
               if (itemsPreview.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16.0),
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
                   child: Text('El carrito no tiene productos',
-                      style: TextStyle(color: TokensColor.textoMuted, fontSize: 12)),
+                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                 )
               else
                 Padding(
@@ -124,10 +124,10 @@ class TabCarritos extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Divider(color: TokensColor.borde),
-                      const Text('VISTRA PREVIA DE PRODUCTOS:',
+                      Divider(color: cs.outline),
+                      Text('VISTRA PREVIA DE PRODUCTOS:',
                           style: TextStyle(
-                              color: TokensColor.textoMuted,
+                              color: cs.onSurfaceVariant,
                               fontSize: 10,
                               fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
@@ -139,17 +139,17 @@ class TabCarritos extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Row(
                             children: [
-                              Text('•', style: TextStyle(color: TokensColor.primario.withValues(alpha: 0.6))),
+                              Text('•', style: TextStyle(color: cs.primary.withValues(alpha: 0.6))),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(nombre,
-                                    style: const TextStyle(
-                                        color: TokensColor.textoPrimario, fontSize: 11)),
+                                    style: TextStyle(
+                                        color: cs.onSurface, fontSize: 11)),
                               ),
                               Text(
                                 '${cantidad.toStringAsFixed(1)} x S/. ${precio.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                    color: TokensColor.textoSecundario, fontSize: 11),
+                                style: TextStyle(
+                                    color: cs.onSurfaceVariant, fontSize: 11),
                               ),
                             ],
                           ),
@@ -157,8 +157,8 @@ class TabCarritos extends StatelessWidget {
                       }),
                       if (itemsPreview.length > 8)
                         Text('... y ${itemsPreview.length - 8} más',
-                            style: const TextStyle(
-                                color: TokensColor.textoMuted, fontSize: 10)),
+                            style: TextStyle(
+                                color: cs.onSurfaceVariant, fontSize: 10)),
                     ],
                   ),
                 ),

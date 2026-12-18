@@ -134,14 +134,15 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
             '${res.estadoSunat.toUpperCase()}'
             '${res.descripcion != null && res.descripcion!.isNotEmpty ? ' — ${res.descripcion}' : ''}'
         : (res.error ?? 'No se pudo consultar el ticket SUNAT.');
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
         backgroundColor: res.ok
             ? (res.estadoSunat == 'aceptado'
-                ? TokensColor.exito
-                : TokensColor.advertencia)
-            : TokensColor.error,
+                ? (isDark ? const Color(0xFF15803D) : TokensColor.exito)
+                : (isDark ? const Color(0xFFB45309) : TokensColor.advertencia))
+            : (isDark ? const Color(0xFFB91C1C) : TokensColor.error),
       ),
     );
   }
@@ -257,11 +258,13 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
   Future<void> _reimprimir(Map<String, dynamic> row) async {
     if ((row['anulado'] ?? 0) == 1) {
       if (!mounted) return;
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+        SnackBar(
+          content: const Text(
               'La boleta está anulada. No se puede reimprimir como válida.'),
-          backgroundColor: TokensColor.advertencia,
+          backgroundColor:
+              isDark ? const Color(0xFFB45309) : TokensColor.advertencia,
         ),
       );
       return;
@@ -274,12 +277,15 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
         usuario: await ServicioImpresion.obtenerAliasVendedor(),
         detalle: 'Venta ${venta.id} ok=$ok'));
     if (!mounted) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(ok
             ? 'Reimpresión enviada'
             : 'No se pudo imprimir ahora, quedó en cola'),
-        backgroundColor: ok ? TokensColor.exito : TokensColor.advertencia,
+        backgroundColor: ok
+            ? (isDark ? const Color(0xFF15803D) : TokensColor.exito)
+            : (isDark ? const Color(0xFFB45309) : TokensColor.advertencia),
       ),
     );
   }
@@ -349,35 +355,46 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     if (!mounted) return;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: const Text('Preview Ticket',
-            style: TextStyle(color: TokensColor.textoPrimario)),
-        content: SingleChildScrollView(
-          child: Text(
-            text,
-            style: const TextStyle(
-                fontFamily: 'monospace', color: TokensColor.textoSecundario),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          backgroundColor: cs.surface,
+          title: Text(
+            'Preview Ticket',
+            style: TextStyle(color: cs.onSurface),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cerrar',
-                style: TextStyle(color: TokensColor.primario)),
-          )
-        ],
-      ),
+          content: SingleChildScrollView(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'Cerrar',
+                style: TextStyle(color: cs.primary),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   Future<void> _abrirOpcionesPdf(Map<String, dynamic> row) async {
     if ((row['anulado'] ?? 0) == 1) {
       if (!mounted) return;
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('La boleta está anulada.'),
-          backgroundColor: TokensColor.advertencia,
+        SnackBar(
+          content: const Text('La boleta está anulada.'),
+          backgroundColor:
+              isDark ? const Color(0xFFB45309) : TokensColor.advertencia,
         ),
       );
       return;
@@ -442,21 +459,25 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
           'sunat_qr_string': res.qrString,
         };
       });
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             'SUNAT (${res.estadoSunat.toUpperCase()}): ${res.sunatDescription ?? correlativo}',
           ),
-          backgroundColor:
-              aceptado ? TokensColor.exito : TokensColor.advertencia,
+          backgroundColor: aceptado
+              ? (isDark ? const Color(0xFF15803D) : TokensColor.exito)
+              : (isDark ? const Color(0xFFB45309) : TokensColor.advertencia),
         ),
       );
     } catch (e) {
       if (!mounted) return;
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error SUNAT ($correlativo): $e'),
-          backgroundColor: TokensColor.error,
+          backgroundColor:
+              isDark ? const Color(0xFFB91C1C) : TokensColor.error,
         ),
       );
     }
@@ -465,10 +486,12 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
   Future<void> _anularBoleta(Map<String, dynamic> row) async {
     if (!ServicioSesion().puedeAnularVentas) {
       if (!mounted) return;
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Acceso restringido: No tienes permiso para anular comprobantes.'),
-          backgroundColor: TokensColor.error,
+        SnackBar(
+          content: const Text('Acceso restringido: No tienes permiso para anular comprobantes.'),
+          backgroundColor:
+              isDark ? const Color(0xFFB91C1C) : TokensColor.error,
         ),
       );
       return;
@@ -511,10 +534,12 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     if (decision.enviarBajaSunat) {
       if (motivo.length < 5) {
         if (!mounted) return;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('El motivo para baja SUNAT debe tener al menos 5 caracteres.'),
-            backgroundColor: TokensColor.advertencia,
+          SnackBar(
+            content: const Text('El motivo para baja SUNAT debe tener al menos 5 caracteres.'),
+            backgroundColor:
+                isDark ? const Color(0xFFB45309) : TokensColor.advertencia,
           ),
         );
         return;
@@ -536,10 +561,12 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     );
     if (!localOk) {
       if (!mounted) return;
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo anular localmente'),
-          backgroundColor: TokensColor.error,
+        SnackBar(
+          content: const Text('No se pudo anular localmente'),
+          backgroundColor:
+              isDark ? const Color(0xFFB91C1C) : TokensColor.error,
         ),
       );
       return;
@@ -563,6 +590,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     if (!mounted) return;
     await _cargar();
     if (!mounted) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -570,7 +598,9 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
               ? 'Boleta anulada y sincronizada (SUNAT pendiente)'
               : 'Boleta anulada localmente (pendiente de sincronizar/SUNAT)',
         ),
-        backgroundColor: cloudOk ? TokensColor.exito : TokensColor.advertencia,
+        backgroundColor: cloudOk
+            ? (isDark ? const Color(0xFF15803D) : TokensColor.exito)
+            : (isDark ? const Color(0xFFB45309) : TokensColor.advertencia),
       ),
     );
   }
@@ -657,12 +687,14 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     );
     if (!mounted) return;
     if (!res.ok) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             res.error ?? res.descripcion ?? 'No se pudo comunicar la baja a SUNAT.',
           ),
-          backgroundColor: TokensColor.error,
+          backgroundColor:
+              isDark ? const Color(0xFFB91C1C) : TokensColor.error,
         ),
       );
       return;
@@ -698,9 +730,10 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     ResultadoBajaSunat res,
   ) {
     final estadoUpper = res.estadoSunat.toUpperCase();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = res.estadoSunat == 'aceptado'
-        ? TokensColor.exitoTexto
-        : TokensColor.advertenciaTexto;
+        ? (isDark ? const Color(0xFF86EFAC) : TokensColor.exitoTexto)
+        : (isDark ? const Color(0xFFFDE68A) : TokensColor.advertenciaTexto);
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -746,16 +779,19 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     final anuladasCount = _ventas.where((v) => (v['anulado'] ?? 0) == 1).length;
     final pendientesSync =
         _ventas.where((v) => (v['sincronizado'] ?? 0) != 1).length;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final totalVisible = visibles.fold<double>(
       0,
       (s, v) => s + ((v['total'] ?? 0) as num).toDouble(),
     );
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Boletas'),
-        backgroundColor: TokensColor.superficie,
-        foregroundColor: TokensColor.textoPrimario,
+        backgroundColor: cs.surface,
+        foregroundColor: cs.onSurface,
       ),
       body: Column(
           children: [
@@ -792,7 +828,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                         child: _Metrica(
                           label: 'Visibles',
                           value: '${esVistaBajas ? bajasVisibles.length : visibles.length}',
-                          color: TokensColor.primario,
+                          color: cs.primary,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -800,7 +836,9 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                         child: _Metrica(
                           label: 'Anuladas',
                           value: '$anuladasCount',
-                          color: TokensColor.error,
+                          color: isDark
+                              ? const Color(0xFFF87171)
+                              : TokensColor.error,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -808,7 +846,9 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                         child: _Metrica(
                           label: 'Pend. Sync',
                           value: '$pendientesSync',
-                          color: TokensColor.advertencia,
+                          color: isDark
+                              ? const Color(0xFFFBBF24)
+                              : TokensColor.advertencia,
                         ),
                       ),
                     ],
@@ -863,35 +903,52 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                   (sunatRow?['estado_sunat'] ?? '').toString().toLowerCase();
                               final sunatAceptado = esComprobanteSunat && estadoSunat == 'aceptado';
 
-                              final Color cardBg;
+                              final Color cardBg = cs.surface;
                               final Color borderCol;
                               final String badgeText;
                               final Color badgeBg;
                               final Color badgeColor;
                               if (anulada) {
-                                cardBg = TokensColor.superficie;
-                                borderCol = TokensColor.error.withValues(alpha: 0.45);
+                                borderCol = (isDark
+                                        ? const Color(0xFFF87171)
+                                        : TokensColor.error)
+                                    .withValues(alpha: 0.45);
                                 badgeText = 'ANULADO';
-                                badgeBg = TokensColor.errorContenedor;
-                                badgeColor = TokensColor.errorTexto;
+                                badgeBg = isDark
+                                    ? const Color(0xFF7F1D1D)
+                                    : TokensColor.errorContenedor;
+                                badgeColor = isDark
+                                    ? const Color(0xFFFCA5A5)
+                                    : TokensColor.errorTexto;
                               } else if (!esComprobanteSunat) {
-                                cardBg = TokensColor.superficie;
-                                borderCol = TokensColor.borde;
+                                borderCol = cs.outlineVariant;
                                 badgeText = 'NOTA INTERNA';
-                                badgeBg = TokensColor.superficieElevada;
-                                badgeColor = TokensColor.textoSecundario;
+                                badgeBg = cs.surfaceContainerHighest;
+                                badgeColor = cs.onSurfaceVariant;
                               } else if (sunatAceptado) {
-                                cardBg = TokensColor.superficie;
-                                borderCol = TokensColor.exito.withValues(alpha: 0.45);
+                                borderCol = (isDark
+                                        ? const Color(0xFF4ADE80)
+                                        : TokensColor.exito)
+                                    .withValues(alpha: 0.45);
                                 badgeText = 'SUNAT ACEPTADO';
-                                badgeBg = TokensColor.exitoContenedor;
-                                badgeColor = TokensColor.exitoTexto;
+                                badgeBg = isDark
+                                    ? const Color(0xFF14532D)
+                                    : TokensColor.exitoContenedor;
+                                badgeColor = isDark
+                                    ? const Color(0xFF86EFAC)
+                                    : TokensColor.exitoTexto;
                               } else {
-                                cardBg = TokensColor.superficie;
-                                borderCol = TokensColor.advertencia.withValues(alpha: 0.5);
+                                borderCol = (isDark
+                                        ? const Color(0xFFFBBF24)
+                                        : TokensColor.advertencia)
+                                    .withValues(alpha: 0.5);
                                 badgeText = 'PENDIENTE SUNAT';
-                                badgeBg = TokensColor.advertenciaContenedor;
-                                badgeColor = TokensColor.advertenciaTexto;
+                                badgeBg = isDark
+                                    ? const Color(0xFF78350F)
+                                    : TokensColor.advertenciaContenedor;
+                                badgeColor = isDark
+                                    ? const Color(0xFFFDE68A)
+                                    : TokensColor.advertenciaTexto;
                               }
 
                               return Card(
@@ -902,90 +959,67 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                   borderRadius: BorderRadius.circular(12),
                                   side: BorderSide(color: borderCol, width: 1.2),
                                 ),
-                                child: ListTile(
-                                  title: Row(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      14, 12, 14, 12),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: Text(
-                                          corrStr.isNotEmpty ? corrStr : 'Ticket #${v['id']}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: TokensColor.textoPrimario,
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              corrStr.isNotEmpty
+                                                  ? corrStr
+                                                  : 'Ticket #${v['id']}',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 15,
+                                                color: cs.onSurface,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: badgeBg,
-                                          borderRadius: BorderRadius.circular(999),
-                                          border: Border.all(
-                                              color: borderCol),
-                                        ),
-                                        child: Text(
-                                          badgeText,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: badgeColor,
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: badgeBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border:
+                                                  Border.all(color: borderCol),
+                                            ),
+                                            child: Text(
+                                              badgeText,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: badgeColor,
+                                              ),
+                                            ),
                                           ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Total: S/. ${total.toStringAsFixed(2)} • $fecha\n'
+                                        'Estado: ${anulada ? 'ANULADO' : 'VIGENTE'} • Sync: ${estadoSync ? 'OK' : 'PENDIENTE'}',
+                                        style: TextStyle(
+                                          color: cs.onSurfaceVariant,
+                                          fontSize: 13,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                  subtitle: Text(
-                                    'Total: S/. ${total.toStringAsFixed(2)} • $fecha\n'
-                                    'Estado: ${anulada ? 'ANULADO' : 'VIGENTE'} • Sync: ${estadoSync ? 'OK' : 'PENDIENTE'}',
-                                  ),
-                                  trailing: Wrap(
-                                    spacing: 4,
-                                    children: [
-                                      IconButton(
-                                        tooltip: 'Preview',
-                                        icon: const Icon(
-                                            Icons.visibility_outlined),
-                                        onPressed: () => _previewTicket(v),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Reimprimir',
-                                        icon: const Icon(Icons.print_outlined),
-                                        onPressed: anulada
-                                            ? null
-                                            : () => _reimprimir(v),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'PDF',
-                                        icon: const Icon(
-                                            Icons.picture_as_pdf_outlined),
-                                        onPressed: anulada
-                                            ? null
-                                            : () => _abrirOpcionesPdf(v),
-                                      ),
-                                      IconButton(
-                                        tooltip: sunatAceptado
-                                            ? 'Aceptado por SUNAT (verificar)'
-                                            : 'Enviar / Reenviar a SUNAT',
-                                        icon: Icon(
-                                          sunatAceptado
-                                              ? Icons.cloud_done_outlined
-                                              : Icons.cloud_upload_outlined,
-                                          color: (!anulada && esComprobanteSunat)
-                                              ? (sunatAceptado
-                                                  ? TokensColor.exito
-                                                  : TokensColor.advertencia)
-                                              : null,
-                                        ),
-                                        onPressed: (anulada || !esComprobanteSunat)
-                                            ? null
-                                            : () => _enviarASunat(v),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Anular',
-                                        icon: const Icon(Icons.block_outlined),
-                                        onPressed: anulada
-                                            ? null
-                                            : () => _anularBoleta(v),
+                                      const SizedBox(height: 10),
+                                      _AccionesBoleta(
+                                        anulada: anulada,
+                                        esComprobanteSunat: esComprobanteSunat,
+                                        sunatAceptado: sunatAceptado,
+                                        onPreview: () => _previewTicket(v),
+                                        onReimprimir: () => _reimprimir(v),
+                                        onPdf: () => _abrirOpcionesPdf(v),
+                                        onSunat: () => _enviarASunat(v),
+                                        onAnular: () => _anularBoleta(v),
                                       ),
                                     ],
                                   ),
@@ -1004,8 +1038,8 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                     esVistaBajas
                         ? 'Bajas SUNAT visibles: ${bajasVisibles.length}'
                         : 'Total visible: S/.${totalVisible.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                        color: TokensColor.textoSecundario,
+                    style: TextStyle(
+                        color: cs.onSurfaceVariant,
                         fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -1018,6 +1052,130 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
 
 enum _BoletaFilter { todas, vigentes, anuladas, pendientesSync, bajasSunat }
 
+class _AccionesBoleta extends StatelessWidget {
+  final bool anulada;
+  final bool esComprobanteSunat;
+  final bool sunatAceptado;
+  final VoidCallback onPreview;
+  final VoidCallback onReimprimir;
+  final VoidCallback onPdf;
+  final VoidCallback onSunat;
+  final VoidCallback onAnular;
+
+  const _AccionesBoleta({
+    required this.anulada,
+    required this.esComprobanteSunat,
+    required this.sunatAceptado,
+    required this.onPreview,
+    required this.onReimprimir,
+    required this.onPdf,
+    required this.onSunat,
+    required this.onAnular,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final errorColor = isDark ? const Color(0xFFF87171) : TokensColor.error;
+    final sunatColor = sunatAceptado
+        ? (isDark ? const Color(0xFF4ADE80) : TokensColor.exito)
+        : (isDark ? const Color(0xFFFBBF24) : TokensColor.advertencia);
+
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: anulada ? null : onReimprimir,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            icon: const Icon(Icons.print_outlined, size: 18),
+            label: const Text('Imprimir'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: anulada ? null : onPdf,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+            label: const Text('PDF'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        PopupMenuButton<String>(
+          tooltip: 'Más acciones',
+          onSelected: (value) {
+            switch (value) {
+              case 'preview':
+                onPreview();
+              case 'sunat':
+                onSunat();
+              case 'anular':
+                onAnular();
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'preview',
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.visibility_outlined),
+                title: Text('Vista previa'),
+              ),
+            ),
+            if (!anulada && esComprobanteSunat)
+              PopupMenuItem(
+                value: 'sunat',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    sunatAceptado
+                        ? Icons.cloud_done_outlined
+                        : Icons.cloud_upload_outlined,
+                    color: sunatColor,
+                  ),
+                  title: Text(
+                    sunatAceptado ? 'Verificar en SUNAT' : 'Enviar a SUNAT',
+                  ),
+                ),
+              ),
+            if (!anulada)
+              PopupMenuItem(
+                value: 'anular',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.block_outlined, color: errorColor),
+                  title: Text(
+                    'Anular / Baja SUNAT',
+                    style: TextStyle(color: errorColor),
+                  ),
+                ),
+              ),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: Icon(Icons.more_horiz, color: cs.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Metrica extends StatelessWidget {
   final String label;
   final String value;
@@ -1027,19 +1185,19 @@ class _Metrica extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        color: TokensColor.superficie,
+        color: cs.surface,
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(
-                  color: TokensColor.textoSecundario, fontSize: 11)),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
           const SizedBox(height: 1),
           Text(value,
               style: TextStyle(color: color, fontWeight: FontWeight.bold)),
@@ -1060,21 +1218,22 @@ class _FilaFiltro extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          _chip(_BoletaFilter.todas, 'Todas'),
+          _chip(context, _BoletaFilter.todas, 'Todas'),
           const SizedBox(width: 8),
-          _chip(_BoletaFilter.vigentes, 'Vigentes'),
+          _chip(context, _BoletaFilter.vigentes, 'Vigentes'),
           const SizedBox(width: 8),
-          _chip(_BoletaFilter.anuladas, 'Anuladas'),
+          _chip(context, _BoletaFilter.anuladas, 'Anuladas'),
           const SizedBox(width: 8),
-          _chip(_BoletaFilter.pendientesSync, 'Pend. Sync'),
+          _chip(context, _BoletaFilter.pendientesSync, 'Pend. Sync'),
           const SizedBox(width: 8),
-          _chip(_BoletaFilter.bajasSunat, 'Bajas SUNAT'),
+          _chip(context, _BoletaFilter.bajasSunat, 'Bajas SUNAT'),
         ],
       ),
     );
   }
 
-  Widget _chip(_BoletaFilter f, String label) {
+  Widget _chip(BuildContext context, _BoletaFilter f, String label) {
+    final cs = Theme.of(context).colorScheme;
     final active = filter == f;
     return InkWell(
       onTap: () => onChanged(f),
@@ -1083,15 +1242,15 @@ class _FilaFiltro extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
-          color: active ? TokensColor.primario : TokensColor.superficie,
+          color: active ? cs.primary : cs.surface,
           border: Border.all(
-              color: active ? TokensColor.primario : TokensColor.borde),
+              color: active ? cs.primary : cs.outlineVariant),
         ),
         child: Text(
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: active ? Colors.white : TokensColor.textoSecundario,
+            color: active ? cs.onPrimary : cs.onSurfaceVariant,
             fontWeight: FontWeight.w700,
             fontSize: 11,
           ),

@@ -24,17 +24,18 @@ class ListaBajasSunat extends StatelessWidget {
     if (cargando) {
       return const Center(child: CircularProgressIndicator());
     }
+    final cs = Theme.of(context).colorScheme;
     if (bajas.isEmpty) {
       return RefreshIndicator(
         onRefresh: onRefresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: const [
-            SizedBox(height: 120),
+          children: [
+            const SizedBox(height: 120),
             Center(
               child: Text(
                 'No hay comunicaciones de baja SUNAT registradas',
-                style: TextStyle(color: TokensColor.textoMuted),
+                style: TextStyle(color: cs.onSurfaceVariant),
               ),
             ),
           ],
@@ -86,12 +87,18 @@ class _TarjetaBajaSunat extends StatelessWidget {
     final esPendiente = estado == 'pendiente';
     final tieneId = (baja['id'] ?? '').toString().trim().isNotEmpty;
 
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final warningTextColor =
+        isDark ? const Color(0xFFFDE68A) : TokensColor.advertenciaTexto;
+
     return Card(
-      color: TokensColor.superficie,
+      color: cs.surface,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: TokensColor.borde),
+        side: BorderSide(color: cs.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -103,8 +110,8 @@ class _TarjetaBajaSunat extends StatelessWidget {
                 Expanded(
                   child: Text(
                     ra,
-                    style: const TextStyle(
-                      color: TokensColor.primario,
+                    style: TextStyle(
+                      color: cs.primary,
                       fontWeight: FontWeight.w800,
                       fontSize: 14,
                     ),
@@ -116,8 +123,8 @@ class _TarjetaBajaSunat extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Comprobante: $corr  •  Fecha: $fecha',
-              style: const TextStyle(
-                color: TokensColor.textoPrimario,
+              style: TextStyle(
+                color: cs.onSurface,
                 fontWeight: FontWeight.w600,
                 fontSize: 12.5,
               ),
@@ -125,8 +132,8 @@ class _TarjetaBajaSunat extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Ticket SUNAT: $ticket',
-              style: const TextStyle(
-                color: TokensColor.advertenciaTexto,
+              style: TextStyle(
+                color: warningTextColor,
                 fontFamily: 'monospace',
                 fontSize: 12,
               ),
@@ -134,18 +141,21 @@ class _TarjetaBajaSunat extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Motivo: $motivo',
-              style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
             ),
             const SizedBox(height: 2),
             Text(
               'Solicitado por: $solicitante',
-              style: const TextStyle(color: TokensColor.textoMuted, fontSize: 11.5),
+              style: TextStyle(
+                color: cs.onSurfaceVariant.withValues(alpha: 0.78),
+                fontSize: 11.5,
+              ),
             ),
             if (desc.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
                 'SUNAT: $desc',
-                style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 11.5),
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11.5),
               ),
             ],
             if (esPendiente && tieneId) ...[
@@ -154,6 +164,9 @@ class _TarjetaBajaSunat extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: FilledButton.tonalIcon(
                   onPressed: consultando ? null : onConsultarTicket,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
                   icon: consultando
                       ? const SizedBox(
                           width: 14,
@@ -194,30 +207,33 @@ class _BadgeEstadoBaja extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final (label, bgColor, textColor, borderColor) = switch (estado) {
       'aceptado' => (
         'ACEPTADO',
-        TokensColor.exitoContenedor,
-        TokensColor.exitoTexto,
-        TokensColor.exito,
+        isDark ? const Color(0xFF14532D) : TokensColor.exitoContenedor,
+        isDark ? const Color(0xFF86EFAC) : TokensColor.exitoTexto,
+        isDark ? const Color(0xFF4ADE80) : TokensColor.exito,
       ),
       'rechazado' => (
         'RECHAZADO',
-        TokensColor.errorContenedor,
-        TokensColor.errorTexto,
-        TokensColor.error,
+        isDark ? const Color(0xFF7F1D1D) : TokensColor.errorContenedor,
+        isDark ? const Color(0xFFFCA5A5) : TokensColor.errorTexto,
+        isDark ? const Color(0xFFF87171) : TokensColor.error,
       ),
       'pendiente' => (
         'PENDIENTE',
-        TokensColor.advertenciaContenedor,
-        TokensColor.advertenciaTexto,
-        TokensColor.advertencia,
+        isDark ? const Color(0xFF78350F) : TokensColor.advertenciaContenedor,
+        isDark ? const Color(0xFFFDE68A) : TokensColor.advertenciaTexto,
+        isDark ? const Color(0xFFFBBF24) : TokensColor.advertencia,
       ),
       _ => (
         estado.toUpperCase(),
-        TokensColor.superficieElevada,
-        TokensColor.textoSecundario,
-        TokensColor.borde,
+        cs.surfaceContainerHighest,
+        cs.onSurfaceVariant,
+        cs.outlineVariant,
       ),
     };
     return Container(

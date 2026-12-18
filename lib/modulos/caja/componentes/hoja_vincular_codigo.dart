@@ -162,40 +162,53 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
       BuildContext ctx, List<Map<String, dynamic>> existentes) {
     return showDialog<bool>(
       context: ctx,
-      builder: (dCtx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: TokensColor.advertencia),
-            SizedBox(width: 8),
-            Text('Código ya vinculado',
-                style: TextStyle(color: TokensColor.textoPrimario, fontSize: 16)),
+      builder: (dCtx) {
+        final cs = Theme.of(dCtx).colorScheme;
+        return AlertDialog(
+          backgroundColor: cs.surface,
+          title: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded,
+                  color: TokensColor.advertencia),
+              const SizedBox(width: 8),
+              Text(
+                'Código ya vinculado',
+                style: TextStyle(color: cs.onSurface, fontSize: 16),
+              ),
+            ],
+          ),
+          content: Text(
+            'Este código ya está vinculado a ${existentes.length} producto(s).\n\n'
+            '¿Estás seguro de que también pertenece al producto seleccionado?',
+            style: TextStyle(color: cs.onSurfaceVariant),
+          ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.pop(dCtx, false),
+              child: Text(
+                'Cancelar',
+                style: TextStyle(color: cs.onSurfaceVariant),
+              ),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: TokensColor.advertencia,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 48),
+              ),
+              onPressed: () => Navigator.pop(dCtx, true),
+              child: const Text('Vincular igual'),
+            ),
           ],
-        ),
-        content: Text(
-          'Este código ya está vinculado a ${existentes.length} producto(s).\n\n'
-          '¿Estás seguro de que también pertenece al producto seleccionado?',
-          style: const TextStyle(color: TokensColor.textoSecundario),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dCtx, false),
-            child: const Text('Cancelar',
-                style: TextStyle(color: TokensColor.textoMuted)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: TokensColor.advertencia),
-            onPressed: () => Navigator.pop(dCtx, true),
-            child: const Text('Vincular igual',
-                style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final isModoCorreccion = _esModoCorreccion;
 
     return Padding(
@@ -203,9 +216,9 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: TokensColor.superficie,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: cs.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         child: Column(
@@ -218,7 +231,7 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: TokensColor.borde,
+                  color: cs.outline,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -231,12 +244,12 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: TokensColor.primarioContenedor,
+                    color: cs.primaryContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     isModoCorreccion ? Icons.edit_attributes : Icons.add_link,
-                    color: TokensColor.primario,
+                    color: cs.onPrimaryContainer,
                     size: 22,
                   ),
                 ),
@@ -249,16 +262,18 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
                         isModoCorreccion
                             ? 'Corregir Vínculo'
                             : 'Vincular Código',
-                        style: const TextStyle(
-                          color: TokensColor.textoPrimario,
+                        style: TextStyle(
+                          color: cs.onSurface,
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
                         'Código: "${widget.codigoBarras}"',
-                        style: const TextStyle(
-                            color: TokensColor.textoSecundario, fontSize: 12),
+                        style: TextStyle(
+                          color: cs.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -272,20 +287,21 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: TokensColor.errorContenedor,
+                  color: cs.errorContainer,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: TokensColor.error.withValues(alpha: 0.3)),
+                  border: Border.all(color: cs.error.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.link_off,
-                        color: TokensColor.error, size: 16),
+                    Icon(Icons.link_off, color: cs.error, size: 16),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Se desvinculará de: "${widget.productoAntiguo!.nombre}"',
-                        style: const TextStyle(
-                            color: TokensColor.errorTexto, fontSize: 12),
+                        style: TextStyle(
+                          color: cs.onErrorContainer,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -299,37 +315,38 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
             TextField(
               controller: _searchCtrl,
               autofocus: true,
-              style: const TextStyle(color: TokensColor.textoPrimario),
+              style: TextStyle(color: cs.onSurface),
               onChanged: _onSearch,
               decoration: InputDecoration(
                 hintText: 'Buscar producto por nombre, marca o SKU...',
-                hintStyle: const TextStyle(color: TokensColor.textoMuted),
-                prefixIcon:
-                    const Icon(Icons.search, color: TokensColor.primario, size: 20),
+                hintStyle: TextStyle(color: cs.onSurfaceVariant),
+                prefixIcon: Icon(Icons.search, color: cs.primary, size: 20),
                 suffixIcon: _buscando
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
+                    ? Padding(
+                        padding: const EdgeInsets.all(12),
                         child: SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: TokensColor.primario),
+                            strokeWidth: 2,
+                            color: cs.primary,
+                          ),
                         ),
                       )
                     : null,
                 filled: true,
-                fillColor: TokensColor.superficieElevada,
+                fillColor: cs.surfaceContainerHighest,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: TokensColor.borde),
+                  borderSide: BorderSide(color: cs.outline),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: TokensColor.borde),
+                  borderSide: BorderSide(color: cs.outline),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: TokensColor.bordeFoco),
+                  borderSide: BorderSide(color: cs.primary, width: 1.5),
                 ),
               ),
             ),
@@ -357,11 +374,11 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
                 ),
               )
             else if (!_buscando && _searchCtrl.text.length >= 2)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   'Sin resultados',
-                  style: TextStyle(color: TokensColor.textoMuted),
+                  style: TextStyle(color: cs.onSurfaceVariant),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -371,25 +388,30 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
             // Botón de confirmación
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: _seleccionado != null
-                    ? TokensColor.primario
-                    : TokensColor.borde,
-                foregroundColor: _seleccionado != null
-                    ? Colors.white
-                    : TokensColor.textoMuted,
+                backgroundColor:
+                    _seleccionado != null ? cs.primary : cs.surfaceContainerHighest,
+                foregroundColor:
+                    _seleccionado != null ? cs.onPrimary : cs.onSurfaceVariant,
+                disabledBackgroundColor: cs.surfaceContainerHighest,
+                disabledForegroundColor: cs.onSurfaceVariant,
+                minimumSize: const Size(double.infinity, 48),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: (_seleccionado != null && !_vinculando)
                   ? _confirmarVinculo
                   : null,
               icon: _vinculando
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
+                        strokeWidth: 2,
+                        color: cs.onPrimary,
+                      ),
+                    )
                   : Icon(isModoCorreccion ? Icons.swap_horiz : Icons.link),
               label: Text(
                 _seleccionado != null
@@ -419,6 +441,7 @@ class _ResultadoItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: InkWell(
@@ -429,20 +452,23 @@ class _ResultadoItem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: isSelected
-                ? TokensColor.primarioContenedor
-                : TokensColor.superficieElevada,
+                ? cs.primaryContainer
+                : cs.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected ? TokensColor.primario : TokensColor.borde,
+              color: isSelected ? cs.primary : cs.outline,
             ),
           ),
           child: Row(
             children: [
               if (isSelected)
-                const Padding(
-                  padding: EdgeInsets.only(right: 10),
-                  child: Icon(Icons.check_circle_rounded,
-                      color: TokensColor.primario, size: 18),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Icon(
+                    Icons.check_circle_rounded,
+                    color: cs.primary,
+                    size: 18,
+                  ),
                 ),
               Expanded(
                 child: Column(
@@ -450,16 +476,23 @@ class _ResultadoItem extends StatelessWidget {
                   children: [
                     Text(
                       producto.nombre,
-                      style: const TextStyle(
-                          color: TokensColor.textoPrimario,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        color: isSelected
+                            ? cs.onPrimaryContainer
+                            : cs.onSurface,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     if (producto.marca.isNotEmpty)
                       Text(
                         producto.marca,
-                        style: const TextStyle(
-                            color: TokensColor.textoMuted, fontSize: 11),
+                        style: TextStyle(
+                          color: isSelected
+                              ? cs.onPrimaryContainer.withValues(alpha: 0.8)
+                              : cs.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
                       ),
                   ],
                 ),
@@ -468,10 +501,11 @@ class _ResultadoItem extends StatelessWidget {
                 producto.precioBase > 0
                     ? 'S/.${producto.precioBase.toStringAsFixed(2)}'
                     : '',
-                style: const TextStyle(
-                    color: TokensColor.primario,
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: cs.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),

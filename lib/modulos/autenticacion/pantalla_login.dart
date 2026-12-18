@@ -279,13 +279,22 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 const SizedBox(height: 8),
                 Text(
                   errorMsg!,
-                  style: const TextStyle(color: TokensColor.error, fontSize: 12),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ],
           ),
           actions: [
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
               onPressed: guardando
                   ? null
                   : () async {
@@ -371,12 +380,13 @@ class _PantallaLoginState extends State<PantallaLogin> {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
     if (_isLoading) {
-      return const Scaffold(backgroundColor: TokensColor.superficie);
+      return Scaffold(backgroundColor: tema.scaffoldBackgroundColor);
     }
 
     return Scaffold(
-      backgroundColor: TokensColor.superficie,
+      backgroundColor: tema.scaffoldBackgroundColor,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: LayoutBuilder(
@@ -411,6 +421,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 
   Widget _construirCuerpoPrincipal() {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -418,10 +429,10 @@ class _PantallaLoginState extends State<PantallaLogin> {
         const SizedBox(height: 28),
         Text(
           _hasSession ? 'Sesión activa' : 'Inicia sesión',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w700,
-            color: TokensColor.primario,
+            color: cs.primary,
           ),
         ),
         const SizedBox(height: 6),
@@ -429,9 +440,9 @@ class _PantallaLoginState extends State<PantallaLogin> {
           _hasSession
               ? 'Desbloquea tu terminal para continuar operando.'
               : 'Accede a la operación de tu tienda.',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: TokensColor.textoSecundario,
+            color: cs.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 24),
@@ -501,22 +512,23 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 
   Widget _construirCampoDni() {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'DNI (8 dígitos)',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: TokensColor.textoSecundario,
+            color: cs.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 6),
         TextFormField(
           controller: _emailCtrl,
           keyboardType: TextInputType.text,
-          style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 14),
+          style: TextStyle(color: cs.onSurface, fontSize: 14),
           validator: _validarDniOUsuario,
           decoration: _decoracionInput(hint: 'Ingresa tu DNI o usuario'),
         ),
@@ -537,15 +549,16 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 
   Widget _construirCampoPassword() {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Contraseña',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: TokensColor.textoSecundario,
+            color: cs.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 6),
@@ -558,8 +571,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 obscureText: !_showPass,
                 keyboardType: TextInputType.visiblePassword,
                 focusNode: _pinFocusNode,
-                style: const TextStyle(
-                  color: TokensColor.textoPrimario,
+                style: TextStyle(
+                  color: cs.onSurface,
                   fontSize: 14,
                 ),
                 validator: (v) =>
@@ -576,11 +589,12 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 
   Widget _construirBotonVisibilidadPassword() {
+    final cs = Theme.of(context).colorScheme;
     return SizedBox(
       width: 48,
       height: 48,
       child: Material(
-        color: TokensColor.fondo,
+        color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -590,7 +604,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 ? Icons.visibility_off_outlined
                 : Icons.visibility_outlined,
             size: 20,
-            color: TokensColor.textoSecundario,
+            color: cs.onSurfaceVariant,
           ),
         ),
       ),
@@ -598,52 +612,55 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 
   InputDecoration _decoracionInput({required String hint}) {
+    final cs = Theme.of(context).colorScheme;
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: TokensColor.textoMuted, fontSize: 14),
+      hintStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
       filled: true,
-      fillColor: TokensColor.superficie,
+      fillColor: cs.surface,
       constraints: const BoxConstraints(minHeight: 48),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: TokensColor.borde),
+        borderSide: BorderSide(color: cs.outline),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: TokensColor.bordeFoco, width: 1.5),
+        borderSide: BorderSide(color: cs.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: TokensColor.error),
+        borderSide: BorderSide(color: cs.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: TokensColor.error, width: 1.5),
+        borderSide: BorderSide(color: cs.error, width: 1.5),
       ),
     );
   }
 
   Widget _construirBotonIniciarSesion() {
+    final cs = Theme.of(context).colorScheme;
     return SizedBox(
       width: double.infinity,
       height: 48,
       child: FilledButton(
         onPressed: _isProcessingForm ? null : _submitForm,
         style: FilledButton.styleFrom(
-          backgroundColor: TokensColor.primario,
-          foregroundColor: TokensColor.superficie,
+          backgroundColor: cs.primary,
+          foregroundColor: cs.onPrimary,
+          minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
         ),
         child: _isProcessingForm
-            ? const SizedBox(
+            ? SizedBox(
                 height: 20,
                 width: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: TokensColor.superficie,
+                  color: cs.onPrimary,
                 ),
               )
             : const Text(
@@ -658,6 +675,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 
   Widget _construirPie() {
+    final cs = Theme.of(context).colorScheme;
     final version = _packageInfo != null
         ? ' · v${_packageInfo!.version}'
         : '';
@@ -669,9 +687,9 @@ class _PantallaLoginState extends State<PantallaLogin> {
           const SizedBox(height: 4),
           Text(
             'BiPenc POS$version',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: TokensColor.textoMuted,
+              color: cs.onSurfaceVariant,
             ),
           ),
         ],

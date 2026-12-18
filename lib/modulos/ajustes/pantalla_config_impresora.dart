@@ -193,25 +193,30 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final cs = tema.colorScheme;
+    final enTab = context.findAncestorWidgetOfExactType<TabBarView>() != null;
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
-      appBar: AppBar(
-        title: const Text('Configurar Impresora'),
-        backgroundColor: TokensColor.superficie,
-        actions: [
-          if (_scanning)
-            const Padding(
-              padding: EdgeInsets.all(16.0),
-              child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
-            )
-          else
-            IconButton(
-                icon: const Icon(Icons.refresh), onPressed: _scanDevices),
-        ],
-      ),
+      backgroundColor: tema.scaffoldBackgroundColor,
+      appBar: enTab
+          ? null
+          : AppBar(
+              title: const Text('Configurar Impresora'),
+              backgroundColor: cs.surface,
+              actions: [
+                if (_scanning)
+                  const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                else
+                  IconButton(
+                      icon: const Icon(Icons.refresh), onPressed: _scanDevices),
+              ],
+            ),
       body: _devices.isEmpty
           ? _buildEmptyState()
           : ListView(
@@ -221,9 +226,9 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
                 const SizedBox(height: 16),
                 _buildQueueSection(),
                 const SizedBox(height: 24),
-                const Text('DISPOSITIVOS VINCULADOS',
+                Text('DISPOSITIVOS VINCULADOS',
                     style: TextStyle(
-                        color: TokensColor.textoSecundario,
+                        color: cs.onSurfaceVariant,
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.2)),
@@ -231,32 +236,27 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
                 ..._devices.map((d) {
                   final isSelected = d.macAdress == _savedMac;
                   return Card(
-                    color: isSelected
-                        ? TokensColor.primarioContenedor
-                        : TokensColor.superficie,
+                    color: isSelected ? cs.primaryContainer : cs.surface,
                     margin: const EdgeInsets.only(bottom: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
-                          color: isSelected ? TokensColor.primario : TokensColor.borde),
+                          color: isSelected ? cs.primary : cs.outline),
                     ),
                     child: ListTile(
                       leading: Icon(Icons.print,
-                          color: isSelected
-                              ? TokensColor.primario
-                              : TokensColor.textoSecundario),
+                          color: isSelected ? cs.primary : cs.onSurfaceVariant),
                       title: Text(d.name,
-                          style: const TextStyle(
-                              color: TokensColor.textoPrimario,
+                          style: TextStyle(
+                              color: cs.onSurface,
                               fontWeight: FontWeight.bold)),
                       subtitle: Text(d.macAdress,
-                          style: const TextStyle(
-                              color: TokensColor.textoSecundario, fontSize: 12)),
+                          style: TextStyle(
+                              color: cs.onSurfaceVariant, fontSize: 12)),
                       trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: TokensColor.primario)
-                          : const Icon(Icons.circle_outlined,
-                              color: TokensColor.textoMuted),
+                          ? Icon(Icons.check_circle, color: cs.primary)
+                          : Icon(Icons.circle_outlined,
+                              color: cs.onSurfaceVariant),
                       onTap: () => _selectPrinter(d),
                     ),
                   );
@@ -267,56 +267,73 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
   }
 
   Widget _buildEmptyState() {
+    final cs = Theme.of(context).colorScheme;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.bluetooth_searching,
-              size: 64, color: TokensColor.textoMuted),
-          const SizedBox(height: 16),
-          const Text('No se detectaron impresoras',
-              style: TextStyle(color: TokensColor.textoSecundario)),
-          const SizedBox(height: 8),
-          const Text(
-              'En Android vincula primero "BlueTooth Printer" (PIN: 1234)\nen Ajustes Bluetooth. Desconecta la PC si está en uso.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: TokensColor.textoMuted, fontSize: 12)),
-          const SizedBox(height: 18),
-          ElevatedButton.icon(
-            onPressed: _scanDevices,
-            icon: const Icon(Icons.bluetooth_connected),
-            label: const Text('Activar Bluetooth y buscar'),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () => _selectPrinter(
-              BluetoothInfo(
-                name: 'BlueTooth Printer (E802B)',
-                macAdress: '04:7F:0E:4D:18:0F',
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.bluetooth_searching,
+                size: 64, color: cs.onSurfaceVariant),
+            const SizedBox(height: 16),
+            Text('No se detectaron impresoras',
+                style: TextStyle(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Text(
+                'En Android vincula primero "BlueTooth Printer" (PIN: 1234)\nen Ajustes Bluetooth. Desconecta la PC si está en uso.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(220, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
+              onPressed: _scanDevices,
+              icon: const Icon(Icons.bluetooth_connected),
+              label: const Text('Activar Bluetooth y buscar'),
             ),
-            icon: const Icon(Icons.print_rounded),
-            label: const Text('Conectar E802B (04:7F:0E:4D:18:0F)'),
-          ),
-        ],
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(220, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: () => _selectPrinter(
+                BluetoothInfo(
+                  name: 'BlueTooth Printer (E802B)',
+                  macAdress: '04:7F:0E:4D:18:0F',
+                ),
+              ),
+              icon: const Icon(Icons.print_rounded),
+              label: const Text('Conectar E802B (04:7F:0E:4D:18:0F)'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildHeaderSection() {
+    final cs = Theme.of(context).colorScheme;
     return Card(
-      color: TokensColor.superficie,
+      color: cs.surface,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: TokensColor.borde)),
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: cs.outline)),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('CABECERA DEL TICKET',
+            Text('CABECERA DEL TICKET',
                 style: TextStyle(
-                    color: TokensColor.primario,
+                    color: cs.primary,
                     fontWeight: FontWeight.bold,
                     fontSize: 13)),
             const SizedBox(height: 16),
@@ -335,21 +352,21 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
             TextField(
               controller: _serieCtrl,
               enabled: false,
-              style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 14),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
               decoration: InputDecoration(
                 labelText: 'Serie boleta (automática por sistema)',
                 helperText: 'Se maneja por correlativo del sistema y usuario.',
                 helperStyle:
-                    const TextStyle(color: TokensColor.textoMuted, fontSize: 11),
+                    TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
                 labelStyle:
-                    const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
-                prefixIcon: const Icon(Icons.confirmation_num_outlined,
-                    color: TokensColor.primario, size: 20),
+                    TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                prefixIcon: Icon(Icons.confirmation_num_outlined,
+                    color: cs.primary, size: 20),
                 filled: true,
-                fillColor: TokensColor.superficieElevada,
+                fillColor: cs.surfaceContainerHighest,
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: TokensColor.borde)),
+                    borderSide: BorderSide(color: cs.outline)),
               ),
             ),
             const SizedBox(height: 12),
@@ -359,14 +376,14 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
                 labelText: 'Ancho de papel',
                 helperText: 'Usa 80mm para PT-210, 58mm para modelos compactos',
                 labelStyle:
-                    const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
+                    TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
                 filled: true,
-                fillColor: TokensColor.superficieElevada,
+                fillColor: cs.surfaceContainerHighest,
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: TokensColor.borde)),
+                    borderSide: BorderSide(color: cs.outline)),
               ),
-              dropdownColor: TokensColor.superficie,
+              dropdownColor: cs.surface,
               items: _paperSizes
                   .map((sz) =>
                       DropdownMenuItem(value: sz, child: Text('$sz mm')))
@@ -383,14 +400,14 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
                 labelText: 'Code page (caracteres)',
                 helperText: 'Fijado en CP1252 (estable para acentos)',
                 labelStyle:
-                    const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
+                    TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
                 filled: true,
-                fillColor: TokensColor.superficieElevada,
+                fillColor: cs.surfaceContainerHighest,
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: TokensColor.borde)),
+                    borderSide: BorderSide(color: cs.outline)),
               ),
-              dropdownColor: TokensColor.superficie,
+              dropdownColor: cs.surface,
               items: _codePages
                   .map((cp) => DropdownMenuItem(value: cp, child: Text(cp)))
                   .toList(),
@@ -402,8 +419,9 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
               icon: const Icon(Icons.save),
               label: const Text('GUARDAR CABECERA'),
               style: FilledButton.styleFrom(
-                backgroundColor: TokensColor.primario,
-                foregroundColor: Colors.white,
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
+                minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
               ),
@@ -414,8 +432,9 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
               icon: const Icon(Icons.receipt_long_outlined),
               label: const Text('IMPRIMIR PRUEBA'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: TokensColor.primario,
-                side: const BorderSide(color: TokensColor.primario),
+                foregroundColor: cs.primary,
+                side: BorderSide(color: cs.primary),
+                minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -426,7 +445,13 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
               onPressed: _previewTicket,
               icon: const Icon(Icons.visibility_outlined),
               label: const Text('Ver preview texto'),
-              style: TextButton.styleFrom(foregroundColor: TokensColor.primario),
+              style: TextButton.styleFrom(
+                foregroundColor: cs.primary,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ],
         ),
@@ -435,20 +460,21 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
   }
 
   Widget _buildQueueSection() {
+    final cs = Theme.of(context).colorScheme;
     return Card(
-      color: TokensColor.superficie,
+      color: cs.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: TokensColor.borde),
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: cs.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Cola de impresión',
+            Text('Cola de impresión',
                 style: TextStyle(
-                    color: TokensColor.primario,
+                    color: cs.primary,
                     fontWeight: FontWeight.bold,
                     fontSize: 13)),
             const SizedBox(height: 12),
@@ -462,7 +488,7 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
                   children: [
                     _badge('Pendientes', data['pendientes'], TokensColor.advertencia),
                     _badge('Impresos', data['impresos'], TokensColor.exito),
-                    _badge('Fallidos', data['fallidos'], TokensColor.error),
+                    _badge('Fallidos', data['fallidos'], cs.error),
                   ],
                 );
               },
@@ -479,8 +505,12 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
                     icon: const Icon(Icons.playlist_play),
                     label: const Text('Reprocesar ahora'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: TokensColor.primario,
-                      side: const BorderSide(color: TokensColor.primario),
+                      foregroundColor: cs.primary,
+                      side: BorderSide(color: cs.primary),
+                      minimumSize: const Size(48, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -494,8 +524,12 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
                     icon: const Icon(Icons.delete_outline),
                     label: const Text('Vaciar cola'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: TokensColor.error,
-                      side: const BorderSide(color: TokensColor.error),
+                      foregroundColor: cs.error,
+                      side: BorderSide(color: cs.error),
+                      minimumSize: const Size(48, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -508,9 +542,10 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
   }
 
   Widget _badge(String label, int value, Color color) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
-        Text(label, style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 11)),
+        Text(label, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
         const SizedBox(height: 4),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -533,21 +568,22 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
 
   Widget _buildTextField(
       TextEditingController ctrl, String label, IconData icon) {
+    final cs = Theme.of(context).colorScheme;
     return TextField(
       controller: ctrl,
-      style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 14),
+      style: TextStyle(color: cs.onSurface, fontSize: 14),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
-        prefixIcon: Icon(icon, color: TokensColor.primario, size: 20),
+        labelStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+        prefixIcon: Icon(icon, color: cs.primary, size: 20),
         filled: true,
-        fillColor: TokensColor.superficieElevada,
+        fillColor: cs.surfaceContainerHighest,
         border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: TokensColor.borde)),
+            borderSide: BorderSide(color: cs.outline)),
         enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: TokensColor.borde)),
+            borderSide: BorderSide(color: cs.outline)),
       ),
     );
   }
@@ -586,25 +622,28 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
     );
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: const Text('Preview Ticket', style: TextStyle(color: TokensColor.textoPrimario)),
-        content: SingleChildScrollView(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              color: TokensColor.textoPrimario,
-              fontSize: 12,
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          backgroundColor: cs.surface,
+          title: Text('Preview Ticket', style: TextStyle(color: cs.onSurface)),
+          content: SingleChildScrollView(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                color: cs.onSurface,
+                fontSize: 12,
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cerrar', style: TextStyle(color: TokensColor.primario)))
-        ],
-      ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('Cerrar', style: TextStyle(color: cs.primary)))
+          ],
+        );
+      },
     );
   }
 }

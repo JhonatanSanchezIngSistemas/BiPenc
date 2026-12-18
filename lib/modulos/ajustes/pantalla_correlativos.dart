@@ -93,8 +93,11 @@ class _PantallaCorrelativosState extends State<PantallaCorrelativos> {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final enTab = context.findAncestorWidgetOfExactType<TabBarView>() != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Series y Correlativos')),
+      backgroundColor: tema.scaffoldBackgroundColor,
+      appBar: enTab ? null : AppBar(title: const Text('Series y Correlativos')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Padding(
@@ -124,6 +127,12 @@ class _PantallaCorrelativosState extends State<PantallaCorrelativos> {
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                       icon: const Icon(Icons.save),
                       label: const Text('Guardar'),
                       onPressed: _guardar,
