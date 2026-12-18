@@ -22,6 +22,7 @@ class SeccionFotoProducto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final ImageProvider? imageProvider = imagenLocal != null
         ? FileImage(imagenLocal!)
         : (imagenUrl != null && imagenUrl!.startsWith('http'))
@@ -37,41 +38,40 @@ class SeccionFotoProducto extends StatelessWidget {
               width: 180,
               height: 180,
               decoration: BoxDecoration(
-                color: TokensColor.superficie,
+                color: cs.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: TokensColor.primario, width: 2),
+                border: Border.all(color: cs.primary, width: 2),
                 image: imageProvider != null
                     ? DecorationImage(image: imageProvider, fit: BoxFit.contain)
                     : null,
               ),
               child: isProcesando
-                  ? const Column(
+                  ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        CircularProgressIndicator(color: TokensColor.primario),
-                        SizedBox(height: 8),
+                        CircularProgressIndicator(color: cs.primary),
+                        const SizedBox(height: 8),
                         Text('Procesando...',
                             style: TextStyle(
-                                color: TokensColor.textoSecundario,
-                                fontSize: 12)),
+                                color: cs.onSurfaceVariant, fontSize: 12)),
                       ],
                     )
                   : imageProvider == null
-                      ? const Column(
+                      ? Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(Icons.add_a_photo,
-                                size: 44, color: TokensColor.primario),
-                            SizedBox(height: 8),
+                                size: 44, color: cs.primary),
+                            const SizedBox(height: 8),
                             Text('Tocar para foto o archivo',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                    color: TokensColor.textoSecundario,
-                                    fontSize: 12)),
-                            SizedBox(height: 4),
+                                    color: cs.onSurfaceVariant, fontSize: 12)),
+                            const SizedBox(height: 4),
                             Text('IA: Fondo limpio + WebP <100KB',
                                 style: TextStyle(
-                                    color: TokensColor.textoMuted,
+                                    color: cs.onSurfaceVariant
+                                        .withValues(alpha: 0.7),
                                     fontSize: 10)),
                           ],
                         )
@@ -82,7 +82,7 @@ class SeccionFotoProducto extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: TokensColor.exitoContenedor,
+                              color: TokensColor.exito.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(color: TokensColor.exito),
                             ),
@@ -94,7 +94,7 @@ class SeccionFotoProducto extends StatelessWidget {
                                 SizedBox(width: 4),
                                 Text('WebP',
                                     style: TextStyle(
-                                        color: TokensColor.exitoTexto,
+                                        color: TokensColor.exito,
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold)),
                               ],
@@ -111,6 +111,11 @@ class SeccionFotoProducto extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 TextButton.icon(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
                   onPressed: onReintentarRecorte,
                   icon: const Icon(Icons.refresh, size: 16),
                   label: const Text('REINTENTAR RECORTE',
@@ -118,9 +123,14 @@ class SeccionFotoProducto extends StatelessWidget {
                 ),
                 const Spacer(),
                 IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
                   onPressed: onToggleFlash,
                   icon: const Icon(Icons.flash_on,
-                      color: TokensColor.dorado, size: 20),
+                      color: TokensColor.advertencia, size: 20),
                 ),
               ],
             ),

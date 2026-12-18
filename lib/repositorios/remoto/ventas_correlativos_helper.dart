@@ -117,6 +117,53 @@ class VentasCorrelativosHelper {
     return int.tryParse(sufijo) ?? 0;
   }
 
+  /// Reserva de forma atómica el siguiente correlativo en Supabase para [serie]
+  /// mediante la RPC `generar_siguiente_correlativo` con timeout de 4s.
+  /// Retorna `null` si no hay sesión/conexión o si falla la llamada remota.
+  Future<String?> reservarCorrelativoPorSerie(
+    String serie, {
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    final serieNorm = serie.trim().toUpperCase();
+    if (serieNorm.isEmpty) return null;
+    final client = _maybeClientProvider();
+    if (client == null || client.auth.currentSession == null) {
+      RegistroApp.warn(
+        'Reserva remota de correlativo omitida ($serieNorm): sin sesión activa',
+        tag: 'CORRELATIVO',
+      );
+      return null;
+    }
+    try {
+      final res = await client
+          .rpc('generar_siguiente_correlativo', params: {'p_scope': serieNorm})
+          .timeout(timeout);
+      final num = _parseCorrelativoNumero(res);
+      if (num == null || num <= 0) {
+        RegistroApp.warn(
+          'RPC generar_siguiente_correlativo retornó valor inválido ($res) para $serieNorm',
+          tag: 'CORRELATIVO',
+        );
+        return null;
+      }
+      return '$serieNorm-${num.toString().padLeft(5, '0')}';
+    } catch (e) {
+      RegistroApp.warn(
+        'No se pudo reservar correlativo remoto para $serieNorm; se usará flujo local',
+        tag: 'CORRELATIVO',
+        error: e,
+      );
+      return null;
+    }
+  }
+
+  static int? _parseCorrelativoNumero(dynamic res) {
+    if (res is int) return res;
+    if (res is num) return res.toInt();
+    if (res is String) return int.tryParse(res.trim());
+    return null;
+  }
+
   /// Consulta en Supabase el mayor correlativo registrado para [serie] en
   /// `public.ventas` y `config_correlativos`.
   /// Usa [timeout] corto (4s por defecto) y retorna `0` de forma segura offline.

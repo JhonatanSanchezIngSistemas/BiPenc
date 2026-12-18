@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:bipenc/ui/diseno/tokens.dart';
 import 'campos_formulario_producto.dart';
 
 class SeccionDatosProducto extends StatelessWidget {
@@ -40,12 +39,14 @@ class SeccionDatosProducto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
         Row(
           children: [
             Expanded(
               child: CamposFormularioProducto.campo(
+                context,
                 skuCtrl,
                 'SKU / Código',
                 Icons.qr_code,
@@ -55,8 +56,11 @@ class SeccionDatosProducto extends StatelessWidget {
             const SizedBox(width: 8),
             IconButton.filled(
               style: IconButton.styleFrom(
-                backgroundColor: TokensColor.primario,
-                foregroundColor: Colors.white,
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
+                minimumSize: const Size(48, 48),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: onEscanearSku,
               icon: const Icon(Icons.qr_code_scanner),
@@ -65,6 +69,7 @@ class SeccionDatosProducto extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         CamposFormularioProducto.campo(
+          context,
           nombreCtrl,
           'Nombre del Producto',
           Icons.label_outline,
@@ -74,6 +79,7 @@ class SeccionDatosProducto extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         CamposFormularioProducto.campo(
+          context,
           marcaCtrl,
           'Marca',
           Icons.branding_watermark_outlined,
@@ -111,10 +117,10 @@ class SeccionDatosProducto extends StatelessWidget {
             Expanded(
               child: DropdownButtonFormField<String>(
                 initialValue: categoriaSeleccionada,
-                dropdownColor: TokensColor.superficie,
-                style: const TextStyle(color: TokensColor.textoPrimario),
+                dropdownColor: cs.surface,
+                style: TextStyle(color: cs.onSurface),
                 decoration: CamposFormularioProducto.decoracion(
-                    'Categoría', Icons.category_outlined),
+                    context, 'Categoría', Icons.category_outlined),
                 items: [
                   ...categorias
                       .map((c) => DropdownMenuItem(value: c, child: Text(c))),
@@ -122,8 +128,8 @@ class SeccionDatosProducto extends StatelessWidget {
                     value: nuevaCategoriaLabel,
                     child: Text(
                       nuevaCategoriaLabel,
-                      style: const TextStyle(
-                        color: TokensColor.primario,
+                      style: TextStyle(
+                        color: cs.primary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -141,15 +147,22 @@ class SeccionDatosProducto extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              style: IconButton.styleFrom(backgroundColor: TokensColor.error),
+              style: IconButton.styleFrom(
+                backgroundColor: cs.error,
+                foregroundColor: cs.onError,
+                minimumSize: const Size(48, 48),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
               tooltip: 'Eliminar categoría',
               onPressed: puedeEliminarCategoria ? onEliminarCategoria : null,
-              icon: const Icon(Icons.delete_outline, color: Colors.white),
+              icon: const Icon(Icons.delete_outline),
             ),
           ],
         ),
         const SizedBox(height: 14),
         CamposFormularioProducto.campo(
+          context,
           descripcionCtrl,
           'Descripción',
           Icons.description_outlined,
@@ -158,6 +171,11 @@ class SeccionDatosProducto extends StatelessWidget {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
             onPressed: onSugerirDescripcion,
             icon: const Icon(Icons.auto_awesome, size: 16),
             label: const Text('Sugerir descripción'),

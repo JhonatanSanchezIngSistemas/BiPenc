@@ -146,8 +146,8 @@ class _PantallaFormularioProductoState
       final editar = await mostrarDialogoSkuDuplicado(context,
           sku: res.skuDuplicadoCodigo!, existingId: res.skuDuplicadoId);
       if (editar && mounted) {
-        _mostrarSnack(
-            'Cargando producto ${res.skuDuplicadoId}...', TokensColor.info);
+        _mostrarSnack('Cargando producto ${res.skuDuplicadoId}...',
+            Theme.of(context).colorScheme.primary);
         final p = await ServicioInventario().getProductById(res.skuDuplicadoId ?? '');
         if (mounted && p != null) context.pushReplacement('/inventario/editar', extra: p);
       }
@@ -191,14 +191,16 @@ class _PantallaFormularioProductoState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return ListenableBuilder(
       listenable: _ctrl,
       builder: (context, _) => Scaffold(
-        backgroundColor: TokensColor.fondo,
+        backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
           title: Text(_ctrl.isEditing ? 'Editar Producto' : 'Registrar Producto'),
-          backgroundColor: TokensColor.superficie,
-          foregroundColor: TokensColor.textoPrimario,
+          backgroundColor: cs.surface,
+          foregroundColor: cs.onSurface,
           actions: [
             IconButton(
               icon: const Icon(Icons.bookmark_add_outlined),
@@ -216,8 +218,9 @@ class _PantallaFormularioProductoState
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _ctrl.isProcesandoImagen ? null : _guardar,
-          backgroundColor: TokensColor.primario,
-          foregroundColor: Colors.white,
+          backgroundColor: cs.primary,
+          foregroundColor: cs.onPrimary,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           icon: const Icon(Icons.save),
           label: const Text('Guardar', style: TextStyle(fontWeight: FontWeight.bold)),
         ),

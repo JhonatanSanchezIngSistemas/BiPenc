@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:bipenc/ui/diseno/tokens.dart';
 import 'campos_formulario_producto.dart';
 
 /// Sección de almacén, ubicación física y stock inicial del formulario de producto.
@@ -19,25 +18,25 @@ class SeccionAlmacenStock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TokensColor.superficie,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: TokensColor.borde),
+        border: Border.all(color: cs.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.inventory_2_outlined,
-                  color: TokensColor.primario, size: 20),
-              SizedBox(width: 8),
+              Icon(Icons.inventory_2_outlined, color: cs.primary, size: 20),
+              const SizedBox(width: 8),
               Text(
                 'Almacén, Caja y Conteo Físico',
                 style: TextStyle(
-                  color: TokensColor.textoPrimario,
+                  color: cs.onSurface,
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
                 ),
@@ -49,6 +48,7 @@ class SeccionAlmacenStock extends StatelessWidget {
             children: [
               Expanded(
                 child: CamposFormularioProducto.campoNumero(
+                  context,
                   stockCtrl,
                   'Stock Inicial (Unids)',
                 ),
@@ -56,6 +56,7 @@ class SeccionAlmacenStock extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: CamposFormularioProducto.campo(
+                  context,
                   pisoCtrl,
                   'Piso / Almacén',
                   Icons.layers_outlined,
@@ -68,6 +69,7 @@ class SeccionAlmacenStock extends StatelessWidget {
             children: [
               Expanded(
                 child: CamposFormularioProducto.campo(
+                  context,
                   cajaCtrl,
                   'Caja / Contenedor',
                   Icons.all_inbox_outlined,
@@ -76,6 +78,7 @@ class SeccionAlmacenStock extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: CamposFormularioProducto.campo(
+                  context,
                   campanaCtrl,
                   'Campaña / Temporada',
                   Icons.event_note_outlined,
@@ -100,29 +103,33 @@ class BannerBorradorRapidoFoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TokensColor.doradoContenedor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: TokensColor.dorado, width: 0.8),
+        color: cs.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.secondary.withValues(alpha: 0.5), width: 0.8),
       ),
       child: Row(
         children: [
-          const Icon(Icons.flash_on, color: TokensColor.dorado, size: 20),
+          Icon(Icons.flash_on, color: cs.secondary, size: 20),
           const SizedBox(width: 8),
-          const Expanded(
+          Expanded(
             child: Text(
               'Foto lista. Puedes guardar borrador y nombrar o poner precios después.',
-              style: TextStyle(color: TokensColor.doradoTexto, fontSize: 11),
+              style: TextStyle(color: cs.onSecondaryContainer, fontSize: 11),
             ),
           ),
           const SizedBox(width: 8),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: TokensColor.dorado,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              backgroundColor: cs.secondary,
+              foregroundColor: cs.onSecondary,
+              minimumSize: const Size(0, 48),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
             onPressed: onGuardarYSiguiente,
             child: const Text(

@@ -107,11 +107,12 @@ abstract final class VentasPayloadMapper {
     final sunatCod = mapSunatTipoCod(venta.tipoComprobante);
     final orderUuid = isValidUuid(venta.orderListId) ? venta.orderListId : null;
     final docIdUuid = isValidUuid(venta.id) ? venta.id : null;
+    final fechaUtcIso = venta.fecha.toUtc().toIso8601String();
     return {
       if (docIdUuid != null) 'id': docIdUuid,
       'correlativo': venta.correlativo ?? venta.id,
       'serie': venta.serie,
-      'fecha': venta.fecha.toIso8601String(),
+      'fecha': fechaUtcIso,
       'total': venta.total,
       'subtotal': venta.operacionGravada,
       'operacion_gravada': venta.operacionGravada,
@@ -127,7 +128,7 @@ abstract final class VentasPayloadMapper {
           : (venta.estadoSunat ?? 'pendiente'),
       'despachado': venta.despachado,
       if (orderUuid != null) 'order_list_id': orderUuid,
-      'client_created_at': venta.fecha.toIso8601String(),
+      'client_created_at': fechaUtcIso,
     };
   }
 

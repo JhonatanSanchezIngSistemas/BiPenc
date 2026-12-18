@@ -21,15 +21,18 @@ class CajaCobroOrchestrator {
   /// Crea el orquestador con proveedores opcionales para tests.
   CajaCobroOrchestrator({
     Future<int> Function(String serie)? obtenerUltimoRemoto,
+    Future<String?> Function(String serie)? reservarCorrelativoOverride,
     Future<ResultadoEmisionSunat?> Function({
       required Venta venta,
       required String ventaIdSupabase,
       String? direccionCliente,
     })? emitirComprobanteRemoto,
   })  : _obtenerUltimoRemotoOverride = obtenerUltimoRemoto,
+        _reservarCorrelativoOverride = reservarCorrelativoOverride,
         _emitirComprobanteOverride = emitirComprobanteRemoto;
 
   final Future<int> Function(String serie)? _obtenerUltimoRemotoOverride;
+  final Future<String?> Function(String serie)? _reservarCorrelativoOverride;
   final Future<ResultadoEmisionSunat?> Function({
     required Venta venta,
     required String ventaIdSupabase,
@@ -57,7 +60,22 @@ class CajaCobroOrchestrator {
         tipo != TipoComprobante.notaVenta && !esAdmin;
     final aliasVendedor = await ServicioBackend.obtenerAliasVendedorActual();
     final idempotencyKey = _generarUuidV4();
-    await _sincronizarPisoCorrelativoRemoto(tipo);
+    final serieActiva = await _serieActivaParaTipo(tipo);
+    final correlativoReservado = await _reservarCorrelativo(serieActiva);
+    if (correlativoReservado != null && correlativoReservado.trim().isNotEmpty) {
+      final numeroReservado = VentasCorrelativosHelper.extraerNumeroCorrelativo(
+        serieActiva,
+        correlativoReservado,
+      );
+      if (numeroReservado > 0) {
+        await RepositorioVentasLocal.sincronizarPisoCorrelativo(
+          serieActiva,
+          numeroReservado,
+        );
+      }
+    } else {
+      await _sincronizarPisoCorrelativoRemoto(tipo);
+    }
 
     final ({int ventaId, String correlativo}) localResult =
         await ServicioDbLocal.guardarVentaPendienteAtomica(
@@ -69,6 +87,9 @@ class CajaCobroOrchestrator {
       documentoCliente: docCliente,
       nombreCliente: nombreCliente,
       tipoComprobante: tipo,
+      correlativo: correlativoReservado?.trim().isNotEmpty == true
+          ? correlativoReservado!.trim()
+          : null,
       metodoPago: metodoPago.name,
       estaSincronizado: false,
       orderListId: orderListId,
@@ -305,6 +326,15 @@ class CajaCobroOrchestrator {
     final serieCfg = cfg?['serie']?.toString().trim().toUpperCase();
     if (serieCfg != null && serieCfg.isNotEmpty) return serieCfg;
     return _resolverSerie(tipo, '');
+  }
+
+  Future<String?> _reservarCorrelativo(String serie) {
+    final override = _reservarCorrelativoOverride;
+    if (override != null) return override(serie);
+    return VentasCorrelativosHelper(
+      clientProvider: () => ServicioSupabase.client,
+      maybeClientProvider: _maybeSupabaseClient,
+    ).reservarCorrelativoPorSerie(serie);
   }
 
   Future<int> _obtenerUltimoRemoto(String serie) {

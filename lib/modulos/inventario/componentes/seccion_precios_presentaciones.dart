@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:bipenc/ui/diseno/tokens.dart';
 import 'campos_formulario_producto.dart';
 import 'borrador_presentacion.dart';
 
@@ -23,12 +22,14 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       children: [
         Row(
           children: [
             Expanded(
               child: CamposFormularioProducto.campoPrecio(
+                context,
                 precioBaseCtrl,
                 'Precio Unitario *',
                 validator: (v) => (double.tryParse(v ?? '') ?? 0) <= 0
@@ -39,7 +40,7 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: CamposFormularioProducto.campoPrecio(
-                  precioMayoristaCtrl, 'Precio Mayorista'),
+                  context, precioMayoristaCtrl, 'Precio Mayorista'),
             ),
           ],
         ),
@@ -48,6 +49,7 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
           children: [
             Expanded(
               child: CamposFormularioProducto.campoPrecio(
+                context,
                 precioEspecialCtrl,
                 'Precio Especial / Distribuidor',
               ),
@@ -56,13 +58,13 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         ExpansionTile(
-          collapsedIconColor: TokensColor.textoSecundario,
-          iconColor: TokensColor.primario,
-          title: const Text('Presentaciones adicionales (dinámicas)',
-              style: TextStyle(color: TokensColor.textoPrimario)),
-          subtitle: const Text(
+          collapsedIconColor: cs.onSurfaceVariant,
+          iconColor: cs.primary,
+          title: Text('Presentaciones adicionales (dinámicas)',
+              style: TextStyle(color: cs.onSurface)),
+          subtitle: Text(
               'Opcional: agrega las que necesites (docena, pack, caja, resma...)',
-              style: TextStyle(color: TokensColor.textoSecundario)),
+              style: TextStyle(color: cs.onSurfaceVariant)),
           children: [
             ...presentaciones.asMap().entries.map((entry) {
               final index = entry.key;
@@ -72,9 +74,9 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: TokensColor.superficieElevada,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: TokensColor.borde),
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: cs.outline),
                   ),
                   child: Column(
                     children: [
@@ -82,6 +84,7 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
                         children: [
                           Expanded(
                             child: CamposFormularioProducto.campo(
+                              context,
                               p.nombreCtrl,
                               'Nombre presentación ${index + 1}',
                               Icons.inventory_2_outlined,
@@ -89,10 +92,14 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
                             ),
                           ),
                           IconButton(
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
                             tooltip: 'Eliminar presentación',
                             onPressed: () => onEliminarPresentacion(index),
-                            icon: const Icon(Icons.delete_outline,
-                                color: TokensColor.error),
+                            icon: Icon(Icons.delete_outline, color: cs.error),
                           ),
                         ],
                       ),
@@ -101,6 +108,7 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
                         children: [
                           Expanded(
                             child: CamposFormularioProducto.campoNumero(
+                              context,
                               p.factorCtrl,
                               'Factor (unidades)',
                             ),
@@ -108,6 +116,7 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: CamposFormularioProducto.campoPrecio(
+                              context,
                               p.precioCtrl,
                               'Precio presentación',
                             ),
@@ -122,6 +131,11 @@ class SeccionPreciosPresentaciones extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
                 onPressed: onAgregarPresentacion,
                 icon: const Icon(Icons.add),
                 label: const Text('Agregar presentación'),
