@@ -24,6 +24,9 @@ class EncabezadoCaja extends StatelessWidget {
   /// Callback para consulta rápida de precio.
   final VoidCallback onRayito;
 
+  /// Callback para agregar producto nuevo o manual.
+  final VoidCallback onAgregarProducto;
+
   /// Callback para agregar producto genérico/manual.
   final VoidCallback onAgregarGenerico;
 
@@ -36,6 +39,7 @@ class EncabezadoCaja extends StatelessWidget {
     required this.onEscaneoSimple,
     required this.onModoRafaga,
     required this.onRayito,
+    required this.onAgregarProducto,
     required this.onAgregarGenerico,
   });
 
@@ -51,28 +55,43 @@ class EncabezadoCaja extends StatelessWidget {
         color: cs.surface,
         border: Border(bottom: BorderSide(color: cs.outline)),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(child: _buildEstadoClientes(context, cs)),
-          const SizedBox(width: 8),
-          _InsigniaIcono(child: IndicadorEstadoImpresora.custom()),
-          const SizedBox(width: 8),
-          _AccionIcono(
-            icon: Icons.qr_code_scanner,
-            onTap: onEscaneoSimple,
-            active: modoEscaneoContinuo,
-            tooltip: 'Escanear producto',
-            isAdmin: isAdmin,
+          Row(
+            children: [
+              Expanded(child: _buildEstadoClientes(context, cs)),
+              const SizedBox(width: 8),
+              _InsigniaIcono(child: IndicadorEstadoImpresora.custom()),
+              const SizedBox(width: 4),
+              _buildMenuSecundario(cs),
+            ],
           ),
-          const SizedBox(width: 8),
-          _AccionIcono(
-            icon: Icons.add_circle_outline,
-            onTap: onAgregarGenerico,
-            tooltip: 'Producto genérico / manual',
-            isAdmin: isAdmin,
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _BotonAccionRapida(
+                  icon: Icons.qr_code_scanner_rounded,
+                  label: 'Escanear',
+                  onTap: onEscaneoSimple,
+                  active: modoEscaneoContinuo,
+                  tooltip: 'Escanear producto',
+                  isAdmin: isAdmin,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _BotonAccionRapida(
+                  icon: Icons.add_box_outlined,
+                  label: '+ Producto',
+                  onTap: onAgregarProducto,
+                  tooltip: 'Crear o agregar producto',
+                  isAdmin: isAdmin,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 4),
-          _buildMenuSecundario(cs),
         ],
       ),
     );
@@ -106,6 +125,7 @@ class EncabezadoCaja extends StatelessWidget {
       color: cs.surface,
       icon: Icon(Icons.more_vert, color: cs.onSurfaceVariant),
       onSelected: (value) {
+        if (value == 'generico') onAgregarGenerico();
         if (value == 'rafaga') onModoRafaga();
         if (value == 'consulta') onRayito();
       },
@@ -115,6 +135,17 @@ class EncabezadoCaja extends StatelessWidget {
 
   List<PopupMenuEntry<String>> _buildMenuItems(ColorScheme cs) {
     return [
+      PopupMenuItem(
+        value: 'generico',
+        child: Row(
+          children: [
+            Icon(Icons.edit_note_outlined, size: 18, color: cs.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Text('Producto rápido (manual)',
+                style: TextStyle(color: cs.onSurface)),
+          ],
+        ),
+      ),
       PopupMenuItem(
         value: 'rafaga',
         child: Row(
@@ -307,16 +338,19 @@ class _InsigniaSuave extends StatelessWidget {
   }
 }
 
-class _AccionIcono extends StatelessWidget {
+class _BotonAccionRapida extends StatelessWidget {
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
-  final String? tooltip;
+  final String tooltip;
   final bool active;
   final bool isAdmin;
-  const _AccionIcono({
+
+  const _BotonAccionRapida({
     required this.icon,
+    required this.label,
     required this.onTap,
-    this.tooltip,
+    required this.tooltip,
     this.active = false,
     this.isAdmin = false,
   });
@@ -324,16 +358,16 @@ class _AccionIcono extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final Color accentColor = isAdmin ? TokensColor.advertencia : cs.primary;
-
+    final accentColor = isAdmin ? TokensColor.advertencia : cs.primary;
+    final fgColor = active ? accentColor : cs.onSurface;
     return Tooltip(
-      message: tooltip ?? '',
+      message: tooltip,
       child: InkWell(
         onTap: onTap,
         borderRadius: TokensRadio.sm,
         child: Container(
-          width: 36,
           height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: active
                 ? accentColor.withValues(alpha: 0.15)
@@ -344,11 +378,20 @@ class _AccionIcono extends StatelessWidget {
               width: 1.0,
             ),
           ),
-          alignment: Alignment.center,
-          child: Icon(
-            icon,
-            color: active ? accentColor : cs.onSurfaceVariant,
-            size: TokensIcono.md,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: active ? accentColor : cs.onSurfaceVariant, size: 18),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: fgColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ),
       ),

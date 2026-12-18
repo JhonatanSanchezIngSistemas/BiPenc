@@ -179,6 +179,24 @@ class ProveedorCaja extends ChangeNotifier {
     _notificarYSincronizar();
   }
 
+  /// Establece directamente la cantidad de un ítem del carrito activo.
+  /// Si [nuevaCantidad] es menor o igual a 0, elimina el ítem.
+  Future<void> establecerCantidad(int index, int nuevaCantidad) async {
+    if (index < 0 || index >= items.length) return;
+    if (nuevaCantidad <= 0) {
+      await eliminarItem(index);
+      return;
+    }
+    if (nuevaCantidad > items[index].cantidad &&
+        await _busqueda.bloquearPorStock(items[index].producto)) {
+      _busqueda.notificarStockBloqueado(items[index].producto);
+      return;
+    }
+    items[index].cantidad = nuevaCantidad;
+    CajaCarritoHelper.aplicarReglaVolumen(items, index);
+    _notificarYSincronizar();
+  }
+
   void setPrecioManual(int index, double precio) {
     if (index < 0 || index >= items.length) return;
     final previo = items[index].precioActual;

@@ -12,11 +12,13 @@ import '../../servicio_backend_mock_test.dart';
 
 class _MockBackendConDocId extends MockProveedorBackend {
   (bool, String?)? respuestaCustom;
+  Venta? ultimaVentaInsertada;
 
   @override
   Future<(bool success, String? docId)> insertarVentaWaterfall(
     Venta venta,
   ) async {
+    ultimaVentaInsertada = venta;
     if (respuestaCustom != null) return respuestaCustom!;
     return super.insertarVentaWaterfall(venta);
   }
@@ -146,11 +148,93 @@ void main() {
         montoRecibido: 20.00,
         vuelto: 8.20,
         tipo: TipoComprobante.boleta,
+        esAdminOverride: true,
       );
 
       expect(venta.synced, isTrue);
       expect(idRecibido, '11111111-2222-4333-8444-555555555555');
       expect(venta.hashCpb, 'HASH-OK-123');
+    });
+
+    test('no-admin en Factura/Boleta NO emite a SUNAT y deja estadoSunat == pendiente_aprobacion', () async {
+      mockBackend.respuestaCustom = (true, '11111111-2222-4333-8444-555555555555');
+      var llamadasSunat = 0;
+
+      final orchestrator = CajaCobroOrchestrator(
+        obtenerUltimoRemoto: (_) async => 0,
+        emitirComprobanteRemoto: ({
+          required venta,
+          required ventaIdSupabase,
+          direccionCliente,
+        }) async {
+          llamadasSunat++;
+          return const ResultadoEmisionSunat(
+            estadoSunat: 'aceptado',
+            provider: 'mock',
+            sunatHash: 'HASH-NO-DEBERIA',
+          );
+        },
+      );
+
+      final venta = await orchestrator.procesarVenta(
+        items: [crearItem()],
+        totalCobrar: 11.80,
+        operacionGravada: 10.00,
+        igv: 1.80,
+        metodoPago: MetodoPago.efectivo,
+        montoRecibido: 20.00,
+        vuelto: 8.20,
+        tipo: TipoComprobante.factura,
+        docCliente: '20539028121',
+        nombreCliente: 'EMPRESA SAC',
+        esAdminOverride: false,
+      );
+
+      expect(venta.synced, isTrue);
+      expect(llamadasSunat, 0);
+      expect(venta.hashCpb, isNull);
+      expect(venta.estadoSunat, 'pendiente_aprobacion');
+      expect(mockBackend.ultimaVentaInsertada?.estadoSunat, 'pendiente_aprobacion');
+    });
+
+    test('admin en Factura/Boleta SÍ emite a SUNAT directamente', () async {
+      mockBackend.respuestaCustom = (true, '11111111-2222-4333-8444-555555555555');
+      var llamadasSunat = 0;
+
+      final orchestrator = CajaCobroOrchestrator(
+        obtenerUltimoRemoto: (_) async => 0,
+        emitirComprobanteRemoto: ({
+          required venta,
+          required ventaIdSupabase,
+          direccionCliente,
+        }) async {
+          llamadasSunat++;
+          return const ResultadoEmisionSunat(
+            estadoSunat: 'aceptado',
+            provider: 'mock',
+            sunatHash: 'HASH-ADMIN-OK',
+          );
+        },
+      );
+
+      final venta = await orchestrator.procesarVenta(
+        items: [crearItem()],
+        totalCobrar: 11.80,
+        operacionGravada: 10.00,
+        igv: 1.80,
+        metodoPago: MetodoPago.efectivo,
+        montoRecibido: 20.00,
+        vuelto: 8.20,
+        tipo: TipoComprobante.factura,
+        docCliente: '20539028121',
+        nombreCliente: 'EMPRESA SAC',
+        esAdminOverride: true,
+      );
+
+      expect(venta.synced, isTrue);
+      expect(llamadasSunat, 1);
+      expect(venta.hashCpb, 'HASH-ADMIN-OK');
+      expect(venta.estadoSunat, isNull);
     });
   });
 }

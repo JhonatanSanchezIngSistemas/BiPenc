@@ -623,8 +623,17 @@ class _PantallaCajaState extends State<PantallaCaja> {
       onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
       onModoRafaga: () => _activarModoRafaga(pos),
       onRayito: () => _abrirConsultaRapida(pos),
+      onAgregarProducto: () => _abrirAgregarProducto(pos),
       onAgregarGenerico: () => _agregarGenericoDialog(pos),
     );
+  }
+
+  Future<void> _abrirAgregarProducto(ProveedorCaja pos) async {
+    try {
+      await context.push<bool>('/inventario/nuevo');
+    } catch (_) {
+      if (mounted) await _agregarGenericoDialog(pos);
+    }
   }
 
   Future<void> _iniciarCobro(BuildContext context, ProveedorCaja pos) async {
@@ -648,7 +657,10 @@ class _PantallaCajaState extends State<PantallaCaja> {
     try {
       final turnoEstado = pos.cajaOmitida ? 'Inventario' : 'Abierto';
       String mensajeLargo = 'Total: S/.${venta.total.toStringAsFixed(2)}\n\n';
-      if (venta.synced) {
+      if (venta.estadoSunat == 'pendiente_aprobacion') {
+        mensajeLargo +=
+            'Enviada para aprobación del Administrador antes de emitir a SUNAT.\n';
+      } else if (venta.synced) {
         mensajeLargo += '✅ Sincronizado con servidor\n';
       } else {
         mensajeLargo +=

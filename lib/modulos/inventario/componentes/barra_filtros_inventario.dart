@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:bipenc/servicios/servicio_impresion.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/ui/indicador_conectividad.dart';
 import 'package:bipenc/ui/modales/modal_escaner.dart';
@@ -43,26 +41,6 @@ class BarraFiltrosInventario extends StatelessWidget
             icon: const Icon(Icons.auto_awesome, color: TokensColor.dorado),
             onPressed: onAbrirProcesamientoIa,
           ),
-        StreamBuilder<bool>(
-          stream: ServicioImpresion().connectionStream,
-          initialData: ServicioImpresion().estaConectado,
-          builder: (context, snap) {
-            final conectada = snap.data == true;
-            return IconButton(
-              tooltip: conectada
-                  ? 'Impresora conectada — Imprimir etiquetas'
-                  : 'Impresora desconectada — Configurar',
-              icon: Icon(
-                conectada ? Icons.print_rounded : Icons.print_disabled_rounded,
-                color:
-                    conectada ? TokensColor.primario : TokensColor.textoMuted,
-              ),
-              onPressed: conectada
-                  ? onImprimirEtiquetas
-                  : () => context.push('/settings/printer'),
-            );
-          },
-        ),
         const ConectividadIndicador(),
       ],
       title: TextField(

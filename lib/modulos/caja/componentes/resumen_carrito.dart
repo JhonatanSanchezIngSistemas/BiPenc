@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/ui/comun/imagen_robusta.dart';
 import 'package:bipenc/ui/modales/modal_detalle_producto.dart';
@@ -207,12 +208,30 @@ class FilaItemCarrito extends StatelessWidget {
                 onPressed: () => pos.actualizarCantidad(index, -1),
                 icon: const Icon(Icons.remove_circle_outline),
               ),
-              Text(
-                '${item.cantidad}',
-                style: TextStyle(
-                  color: cs.onSurface,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+              Tooltip(
+                message: 'Tocar para editar cantidad',
+                child: InkWell(
+                  onTap: () => _editarCantidad(context),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: cs.outlineVariant),
+                    ),
+                    child: Text(
+                      '${item.cantidad}',
+                      style: TextStyle(
+                        color: cs.onSurface,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               IconButton(
@@ -228,6 +247,58 @@ class FilaItemCarrito extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  void _editarCantidad(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ctrl = TextEditingController(text: '${item.cantidad}');
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => _buildCantidadDialog(ctx, cs, ctrl),
+    );
+  }
+
+  Widget _buildCantidadDialog(
+    BuildContext ctx,
+    ColorScheme cs,
+    TextEditingController ctrl,
+  ) {
+    return AlertDialog(
+      backgroundColor: cs.surface,
+      title: Text('Cantidad', style: TextStyle(color: cs.onSurface)),
+      content: TextField(
+        controller: ctrl,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: TextStyle(color: cs.onSurface),
+        decoration: InputDecoration(
+          hintText: 'Ej. 100',
+          hintStyle: TextStyle(color: cs.onSurfaceVariant),
+          enabledBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: cs.primary),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text('Cancelar', style: TextStyle(color: cs.onSurfaceVariant)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: cs.primary,
+            foregroundColor: cs.onPrimary,
+          ),
+          onPressed: () {
+            final nueva = int.tryParse(ctrl.text.trim());
+            if (nueva != null) pos.establecerCantidad(index, nueva);
+            Navigator.pop(ctx);
+          },
+          child: const Text('Aplicar'),
+        ),
+      ],
     );
   }
 

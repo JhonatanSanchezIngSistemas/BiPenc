@@ -122,7 +122,9 @@ abstract final class VentasPayloadMapper {
       if (venta.aliasVendedor != null) 'alias_vendedor': venta.aliasVendedor,
       'tipo_comprobante_cod': sunatCod,
       'sunat_tipo_cod': sunatCod,
-      'estado_sunat': sunatCod == 'NV' ? 'no_aplica' : 'pendiente',
+      'estado_sunat': sunatCod == 'NV'
+          ? 'no_aplica'
+          : (venta.estadoSunat ?? 'pendiente'),
       'despachado': venta.despachado,
       if (orderUuid != null) 'order_list_id': orderUuid,
       'client_created_at': venta.fecha.toIso8601String(),

@@ -1,33 +1,33 @@
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:go_router/go_router.dart';
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:bipenc/utilidades/registro_app.dart';
 import '../../servicios/servicio_configuracion.dart';
+import '../../servicios/servicio_db_local.dart';
 import '../../servicios/servicio_sesion.dart';
 import '../../servicios/servicio_supabase.dart';
-import '../../servicios/supabase/servicio_catalogo.dart';
-import '../../servicios/supabase/servicio_usuarios.dart';
-import '../../servicios/supabase/servicio_ventas.dart';
 import '../../servicios/supabase/servicio_monitoreo.dart';
-import '../../servicios/servicio_db_local.dart';
-import 'package:bipenc/utilidades/registro_app.dart';
-import 'package:bipenc/ui/diseno/tokens.dart';
-
-import 'componentes/tab_productos.dart';
-import 'componentes/tab_usuarios.dart';
+import '../../servicios/supabase/servicio_usuarios.dart';
+import 'componentes/tab_aprobaciones_sunat.dart';
 import 'componentes/tab_carritos.dart';
-import 'componentes/tab_cierre_caja.dart';
+import 'componentes/tab_usuarios.dart';
 
+/// Tablero principal de administración con métricas, aprobaciones SUNAT,
+/// gestión de usuarios y monitoreo de carritos en vivo.
 class PantallaTableroAdmin extends StatefulWidget {
+  /// Crea la pantalla del tablero de administración.
   const PantallaTableroAdmin({super.key});
 
   @override
   State<PantallaTableroAdmin> createState() => _PantallaTableroAdminState();
 }
 
-class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with SingleTickerProviderStateMixin {
+class _PantallaTableroAdminState extends State<PantallaTableroAdmin>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final client = Supabase.instance.client;
   late final bool _isAdmin;
@@ -35,28 +35,20 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
   bool _metricsInFlight = false;
   DateTime _lastMetricsFetch = DateTime.fromMillisecondsSinceEpoch(0);
   static const Duration _metricsMinInterval = Duration(seconds: 15);
-  final TextEditingController _productoSearchCtrl = TextEditingController();
-  final TextEditingController _usuarioSearchCtrl = TextEditingController();
   bool _liveCartsEnabled = false;
+  int _pendientesSunatCount = 0;
 
   // ── Métricas Globales Nube ──
   double _ventasNubeTotalHoy = 0;
   double _ventasNubeEfectivo = 0;
   double _ventasNubeYape = 0;
-  int _ventasNubeConteoHoy = 0;
-  List<Map<String, dynamic>> _ventasRecientesNube = [];
   bool _isLoadingMetricas = true;
 
-  // ── Logs / Auditoría / Cajas ──
+  // ── Logs / Auditoría / Usuarios / Carritos ──
   List<Map<String, dynamic>> _audits = [];
-  List<Map<String, dynamic>> _pedidosGlobales = [];
-  List<Map<String, dynamic>> _productosGlobales = [];
   List<Map<String, dynamic>> _usuariosGlobales = [];
   List<Map<String, dynamic>> _carritosLive = [];
 
-  StreamSubscription? _ventasSub;
-  StreamSubscription? _pedidosSub;
-  StreamSubscription? _productosSub;
   StreamSubscription? _usuariosSub;
   StreamSubscription? _carritosSub;
 
@@ -64,12 +56,12 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
   void initState() {
     super.initState();
     _isAdmin = ServicioSesion().rol == RolesApp.admin;
-    _tabController = TabController(length: 7, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(_handleTabChange);
-    
+
     if (_isAdmin) {
       _loadInitialData();
-      _startSmartSubscription(0); // Empezar con la pestaña de Métricas
+      _startSmartSubscription(0);
     }
   }
 
@@ -81,34 +73,23 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
 
   void _startSmartSubscription(int index) {
     _cancelAllSubscriptions();
-    
     switch (index) {
       case 0:
+        _cargarMetricasNube(limitFrecuencia: true);
+        break;
       case 1:
-        _subscribeVentas();
+        _cargarConteoPendientesSunat();
         break;
       case 2:
-        _subscribePedidos();
-        break;
-      case 3:
-        _subscribeProductos();
-        break;
-      case 4:
         _subscribeUsuarios();
         break;
-      case 5:
+      case 3:
         _subscribeCarritos();
-        break;
-      case 6:
-        _cargarMetricasNube(limitFrecuencia: true);
         break;
     }
   }
 
   void _cancelAllSubscriptions() {
-    _ventasSub?.cancel();
-    _pedidosSub?.cancel();
-    _productosSub?.cancel();
     _usuariosSub?.cancel();
     _carritosSub?.cancel();
   }
@@ -116,12 +97,7 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
   @override
   void dispose() {
     _tabController.dispose();
-    _productoSearchCtrl.dispose();
-    _usuarioSearchCtrl.dispose();
     if (_isAdmin) {
-      _ventasSub?.cancel();
-      _pedidosSub?.cancel();
-      _productosSub?.cancel();
       _usuariosSub?.cancel();
       _carritosSub?.cancel();
       _metricsDebounce?.cancel();
@@ -131,18 +107,38 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
 
   Future<void> _loadInitialData() async {
     setState(() => _isLoadingMetricas = true);
-    await _cargarMetricasNube();
-    await _cargarLiveCartsSetting();
-    if (mounted) {
-      setState(() => _isLoadingMetricas = false);
-    }
+    await Future.wait([
+      _cargarMetricasNube(),
+      _cargarLiveCartsSetting(),
+      _cargarAuditoria(),
+      _cargarConteoPendientesSunat(),
+    ]);
+    if (mounted) setState(() => _isLoadingMetricas = false);
   }
 
   Future<void> _loadAll() async {
-    await _cargarMetricasNube();
-    await _cargarPedidosGlobales();
-    await _cargarAuditoria();
-    await _cargarLiveCartsSetting();
+    await Future.wait([
+      _cargarMetricasNube(),
+      _cargarAuditoria(),
+      _cargarLiveCartsSetting(),
+      _cargarConteoPendientesSunat(),
+    ]);
+  }
+
+  Future<void> _cargarConteoPendientesSunat() async {
+    try {
+      final res = await client
+          .from('ventas')
+          .select('id')
+          .eq('estado_sunat', 'pendiente_aprobacion')
+          .eq('anulado', false)
+          .limit(50);
+      if (mounted) {
+        setState(() => _pendientesSunatCount = (res as List).length);
+      }
+    } catch (e) {
+      debugPrint('Error cargando conteo pendientes SUNAT: $e');
+    }
   }
 
   Future<void> _cargarLiveCartsSetting() async {
@@ -157,30 +153,6 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
         stackTrace: st,
       );
     }
-  }
-
-  void _subscribeVentas() {
-    _ventasSub = ServicioVentasSupabase.streamVentas().listen((data) {
-      if (!mounted) return;
-      setState(() {
-        _ventasRecientesNube = data;
-      });
-      _recalcularMontoVivos();
-    });
-  }
-
-  void _subscribePedidos() {
-    _pedidosSub = ServicioVentasSupabase.streamPedidos().listen((data) {
-      if (!mounted) return;
-      setState(() => _pedidosGlobales = data);
-    });
-  }
-
-  void _subscribeProductos() {
-    _productosSub = ServicioCatalogoSupabase.streamProductos().listen((data) {
-      if (!mounted) return;
-      setState(() => _productosGlobales = data);
-    });
   }
 
   void _subscribeUsuarios() {
@@ -201,19 +173,13 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     });
   }
 
-  void _recalcularMontoVivos() {
-    _cargarMetricasNube(limitFrecuencia: true);
-  }
-
   Future<void> _cargarMetricasNube({bool limitFrecuencia = false}) async {
     if (_metricsInFlight) return;
     if (limitFrecuencia) {
-      final now = DateTime.now();
-      final elapsed = now.difference(_lastMetricsFetch);
+      final elapsed = DateTime.now().difference(_lastMetricsFetch);
       if (elapsed < _metricsMinInterval) {
         _metricsDebounce?.cancel();
-        final wait = _metricsMinInterval - elapsed;
-        _metricsDebounce = Timer(wait, () {
+        _metricsDebounce = Timer(_metricsMinInterval - elapsed, () {
           if (mounted) _cargarMetricasNube();
         });
         return;
@@ -223,50 +189,36 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     _lastMetricsFetch = DateTime.now();
     final now = DateTime.now();
     final inicioDia = DateTime(now.year, now.month, now.day).toIso8601String();
-    
+
     try {
       final res = await client
           .from('ventas')
           .select('total, metodo_pago, anulado, alias_vendedor, created_at')
           .gte('created_at', inicioDia);
-      
+
       double total = 0, efe = 0, yap = 0;
-      int conteo = 0;
       for (final r in (res as List)) {
         if (r['anulado'] == true) continue;
         final t = (r['total'] as num?)?.toDouble() ?? 0;
         final m = (r['metodo_pago'] ?? '').toString().toLowerCase();
-        
         total += t;
         if (m.contains('efect')) {
           efe += t;
         } else if (m.contains('yape') || m.contains('plin')) {
           yap += t;
         }
-        conteo += 1;
       }
-      
-      _ventasNubeTotalHoy = total;
-      _ventasNubeEfectivo = efe;
-      _ventasNubeYape = yap;
-      _ventasNubeConteoHoy = conteo;
+      if (mounted) {
+        setState(() {
+          _ventasNubeTotalHoy = total;
+          _ventasNubeEfectivo = efe;
+          _ventasNubeYape = yap;
+        });
+      }
     } catch (e) {
       debugPrint('Error cargando metricas nube: $e');
     } finally {
       _metricsInFlight = false;
-    }
-  }
-
-  Future<void> _cargarPedidosGlobales() async {
-    try {
-      final res = await client
-          .from('order_lists')
-          .select('id, cliente_nombre, estado, alias_vendedor, created_at')
-          .order('created_at', ascending: false)
-          .limit(50);
-      _pedidosGlobales = (res as List).cast<Map<String, dynamic>>();
-    } catch (e) {
-      debugPrint('Error cargando pedidos globales: $e');
     }
   }
 
@@ -276,185 +228,221 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     if (!_isAdmin) {
       return Scaffold(
-        backgroundColor: TokensColor.fondo,
+        backgroundColor: cs.surface,
         appBar: AppBar(
-          title: const Text('Acceso restringido', style: TextStyle(color: TokensColor.textoPrimario)),
-          backgroundColor: TokensColor.superficie,
-          iconTheme: const IconThemeData(color: TokensColor.textoPrimario),
+          title: Text('Acceso restringido',
+              style: TextStyle(color: cs.onSurface)),
+          backgroundColor: cs.surfaceContainerLow,
+          iconTheme: IconThemeData(color: cs.onSurface),
         ),
-        body: const Center(
+        body: Center(
           child: Text(
             'Solo administradores pueden acceder a este panel.',
-            style: TextStyle(color: TokensColor.textoSecundario),
+            style: TextStyle(color: cs.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
         ),
       );
     }
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
+      backgroundColor: cs.surface,
       appBar: AppBar(
-        title: const Text('Comando Súper-Admin', style: TextStyle(fontWeight: FontWeight.bold, color: TokensColor.primario)),
-        backgroundColor: TokensColor.superficie,
-        iconTheme: const IconThemeData(color: TokensColor.primario),
+        title: Text('Comando Súper-Admin',
+            style: TextStyle(fontWeight: FontWeight.bold, color: cs.primary)),
+        backgroundColor: cs.surfaceContainerLow,
+        iconTheme: IconThemeData(color: cs.primary),
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: TokensColor.primario,
-          labelColor: TokensColor.primario,
-          unselectedLabelColor: TokensColor.textoSecundario,
-          tabs: const [
-            Tab(icon: Icon(Icons.bar_chart), text: 'Métricas'),
-            Tab(icon: Icon(Icons.receipt_long), text: 'Ventas en Vivo'),
-            Tab(icon: Icon(Icons.list_alt), text: 'Todos los Pedidos'),
-            Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Productos'),
-            Tab(icon: Icon(Icons.manage_accounts), text: 'Usuarios'),
-            Tab(icon: Icon(Icons.shopping_cart_outlined), text: 'Carritos'),
-            Tab(icon: Icon(Icons.access_time), text: 'Cierre Caja'),
+          indicatorColor: cs.primary,
+          labelColor: cs.primary,
+          unselectedLabelColor: cs.onSurfaceVariant,
+          tabs: [
+            const Tab(icon: Icon(Icons.bar_chart), text: 'Métricas'),
+            Tab(
+              icon: Badge(
+                isLabelVisible: _pendientesSunatCount > 0,
+                label: Text('$_pendientesSunatCount'),
+                backgroundColor: cs.error,
+                child: const Icon(Icons.verified_outlined),
+              ),
+              text: 'Aprobaciones SUNAT',
+            ),
+            const Tab(icon: Icon(Icons.manage_accounts), text: 'Usuarios'),
+            const Tab(icon: Icon(Icons.shopping_cart_outlined), text: 'Carritos'),
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadAll,
-          )
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadAll),
         ],
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          _buildMetricasTab(),
-          _buildVentasVivasTab(),
-          _buildPedidosGlobalesTab(),
-          TabProductos(productos: _productosGlobales),
-          TabUsuarios(
-            usuarios: _usuariosGlobales,
-            onUpdate: (id, field, value) async {
-              final messenger = ScaffoldMessenger.of(context);
-              await ServicioUsuariosSupabase.actualizarCampoPerfil(id, field, value);
-              if (!mounted) return;
-              messenger.showSnackBar(
-                  SnackBar(content: Text('Actualizado: $field a $value')));
-            },
-            onEdit: (id, data) async {
-              final messenger = ScaffoldMessenger.of(context);
-              await ServicioUsuariosSupabase.actualizarDatosPerfil(id, data);
-              if (!mounted) return;
-              messenger.showSnackBar(
-                  const SnackBar(content: Text('Usuario actualizado')));
-            },
-            onInvite: (email, nombre, apellido, rol, {dni, password}) async {
-              final messenger = ScaffoldMessenger.of(context);
-              try {
-                await ServicioUsuariosSupabase.invitarUsuario(
-                  email: email,
-                  nombre: nombre,
-                  apellido: apellido,
-                  rol: rol,
-                  dni: dni,
-                  password: password,
-                );
-                if (!mounted) return;
-                messenger.showSnackBar(
-                    const SnackBar(content: Text('Usuario creado correctamente')));
-              } catch (e) {
-                if (!mounted) return;
-                messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
-              }
-            },
-            onEstado: (id, estado) async {
-              final messenger = ScaffoldMessenger.of(context);
-              try {
-                await ServicioUsuariosSupabase.actualizarEstado(id, estado);
-                if (!mounted) return;
-                messenger.showSnackBar(
-                    SnackBar(content: Text('Estado actualizado a $estado')));
-              } catch (e) {
-                if (!mounted) return;
-                messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
-              }
-            },
-            onDelete: (id) async {
-              final messenger = ScaffoldMessenger.of(context);
-              try {
-                await ServicioUsuariosSupabase.eliminarUsuario(id);
-                if (!mounted) return;
-                messenger.showSnackBar(
-                    const SnackBar(content: Text('Usuario eliminado')));
-              } catch (e) {
-                if (!mounted) return;
-                messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
-              }
-            },
-            onResetPassword: (id, nuevaClave) async {
-              final messenger = ScaffoldMessenger.of(context);
-              try {
-                await ServicioUsuariosSupabase.restablecerPassword(id, nuevaClave);
-                if (!mounted) return;
-                messenger.showSnackBar(
-                    const SnackBar(content: Text('Contraseña actualizada')));
-              } catch (e) {
-                if (!mounted) return;
-                messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
+          _buildMetricasTab(cs),
+          TabAprobacionesSunat(
+            onCountChanged: (count) {
+              if (mounted && _pendientesSunatCount != count) {
+                setState(() => _pendientesSunatCount = count);
               }
             },
           ),
+          _buildTabUsuarios(cs),
           TabCarritos(
             carritos: _carritosLive,
             enabled: _liveCartsEnabled,
             onToggle: (value) async {
               await ServicioConfiguracion.setLiveCartsEnabled(value);
-              if (mounted) {
-                setState(() => _liveCartsEnabled = value);
-                if (value) {
-                  _subscribeCarritos();
-                } else {
-                  _carritosSub?.cancel();
-                  _carritosSub = null;
-                  _carritosLive = [];
-                }
+              if (!mounted) return;
+              setState(() => _liveCartsEnabled = value);
+              if (value) {
+                _subscribeCarritos();
+              } else {
+                _carritosSub?.cancel();
+                _carritosSub = null;
+                _carritosLive = [];
               }
             },
-          ),
-          TabCierreCaja(
-            totalHoy: _ventasNubeTotalHoy,
-            efectivoHoy: _ventasNubeEfectivo,
-            yapePlinHoy: _ventasNubeYape,
-            conteoVentas: _ventasNubeConteoHoy,
-            onRefresh: _loadAll,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMetricasTab() {
+  TabUsuarios _buildTabUsuarios(ColorScheme cs) {
+    return TabUsuarios(
+      usuarios: _usuariosGlobales,
+      onUpdate: (id, field, value) async {
+        final messenger = ScaffoldMessenger.of(context);
+        await ServicioUsuariosSupabase.actualizarCampoPerfil(id, field, value);
+        if (!mounted) return;
+        messenger.showSnackBar(
+            SnackBar(content: Text('Actualizado: $field a $value')));
+      },
+      onEdit: (id, data) async {
+        final messenger = ScaffoldMessenger.of(context);
+        await ServicioUsuariosSupabase.actualizarDatosPerfil(id, data);
+        if (!mounted) return;
+        messenger
+            .showSnackBar(const SnackBar(content: Text('Usuario actualizado')));
+      },
+      onInvite: (email, nombre, apellido, rol, {dni, password}) async {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await ServicioUsuariosSupabase.invitarUsuario(
+            email: email,
+            nombre: nombre,
+            apellido: apellido,
+            rol: rol,
+            dni: dni,
+            password: password,
+          );
+          if (!mounted) return;
+          messenger.showSnackBar(
+              const SnackBar(content: Text('Usuario creado correctamente')));
+        } catch (e) {
+          if (!mounted) return;
+          messenger.showSnackBar(
+              SnackBar(content: Text('Error: $e'), backgroundColor: cs.error));
+        }
+      },
+      onEstado: (id, estado) async {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await ServicioUsuariosSupabase.actualizarEstado(id, estado);
+          if (!mounted) return;
+          messenger.showSnackBar(
+              SnackBar(content: Text('Estado actualizado a $estado')));
+        } catch (e) {
+          if (!mounted) return;
+          messenger.showSnackBar(
+              SnackBar(content: Text('Error: $e'), backgroundColor: cs.error));
+        }
+      },
+      onDelete: (id) async {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await ServicioUsuariosSupabase.eliminarUsuario(id);
+          if (!mounted) return;
+          messenger
+              .showSnackBar(const SnackBar(content: Text('Usuario eliminado')));
+        } catch (e) {
+          if (!mounted) return;
+          messenger.showSnackBar(
+              SnackBar(content: Text('Error: $e'), backgroundColor: cs.error));
+        }
+      },
+      onResetPassword: (id, nuevaClave) async {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await ServicioUsuariosSupabase.restablecerPassword(id, nuevaClave);
+          if (!mounted) return;
+          messenger.showSnackBar(
+              const SnackBar(content: Text('Contraseña actualizada')));
+        } catch (e) {
+          if (!mounted) return;
+          messenger.showSnackBar(
+              SnackBar(content: Text('Error: $e'), backgroundColor: cs.error));
+        }
+      },
+    );
+  }
+
+  Widget _buildMetricasTab(ColorScheme cs) {
     if (_isLoadingMetricas) {
-      return const Center(child: CircularProgressIndicator(color: TokensColor.primario));
+      return Center(child: CircularProgressIndicator(color: cs.primary));
     }
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('INGRESOS GLOBALES DE HOY (TODAS LAS CAJAS)', style: TextStyle(color: TokensColor.textoSecundario, fontWeight: FontWeight.bold, fontSize: 12)),
+          Text(
+            'INGRESOS GLOBALES DE HOY (TODAS LAS CAJAS)',
+            style: TextStyle(
+              color: cs.onSurfaceVariant,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _metricCard('TOTAL', _ventasNubeTotalHoy, color: TokensColor.doradoTexto, icon: Icons.attach_money)),
+              Expanded(
+                child: _metricCard(
+                  'TOTAL',
+                  _ventasNubeTotalHoy,
+                  color: cs.tertiary,
+                  icon: Icons.attach_money,
+                  cs: cs,
+                ),
+              ),
               const SizedBox(width: 12),
-              Expanded(child: _metricCard('EFECTIVO', _ventasNubeEfectivo, color: TokensColor.exito, icon: Icons.money)),
+              Expanded(
+                child: _metricCard(
+                  'EFECTIVO',
+                  _ventasNubeEfectivo,
+                  color: cs.secondary,
+                  icon: Icons.money,
+                  cs: cs,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _metricCard('YAPE/PLIN', _ventasNubeYape, color: TokensColor.primario, icon: Icons.phone_android)),
+              Expanded(
+                child: _metricCard(
+                  'YAPE/PLIN',
+                  _ventasNubeYape,
+                  color: cs.primary,
+                  icon: Icons.phone_android,
+                  cs: cs,
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: GestureDetector(
@@ -462,15 +450,19 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: TokensColor.primarioContenedor,
+                      color: cs.primaryContainer,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: TokensColor.primario.withValues(alpha: 0.25)),
+                      border: Border.all(
+                          color: cs.primary.withValues(alpha: 0.25)),
                     ),
-                    child: const Column(
+                    child: Column(
                       children: [
-                        Icon(Icons.inventory_2, color: TokensColor.primario, size: 32),
-                        SizedBox(height: 8),
-                        Text('Editar Precios', style: TextStyle(color: TokensColor.primario, fontWeight: FontWeight.bold)),
+                        Icon(Icons.inventory_2, color: cs.primary, size: 32),
+                        const SizedBox(height: 8),
+                        Text('Editar Precios',
+                            style: TextStyle(
+                                color: cs.onPrimaryContainer,
+                                fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -479,227 +471,104 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
             ],
           ),
           const SizedBox(height: 24),
-          const Text('MANTENIMIENTO DE DATOS',
-              style: TextStyle(color: TokensColor.error, fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 1.2)),
+          Text(
+            'MANTENIMIENTO DE DATOS',
+            style: TextStyle(
+              color: cs.error,
+              fontWeight: FontWeight.bold,
+              fontSize: 11,
+              letterSpacing: 1.2,
+            ),
+          ),
           const SizedBox(height: 12),
           _buildCriticalAction(
             title: 'Sincronizar Catálogo con la Nube',
             subtitle: 'Sube productos locales a Supabase.',
             icon: Icons.cloud_upload_outlined,
-            color: TokensColor.primario,
-            onTap: () async {
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  backgroundColor: TokensColor.superficie,
-                  title: const Text('Confirmar Sincronización', style: TextStyle(color: TokensColor.textoPrimario)),
-                  content: const Text('Esto subirá todo tu catálogo local a la nube. ¿Continuar?', style: TextStyle(color: TokensColor.textoSecundario)),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCELAR')),
-                    FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SUBIR')),
-                  ],
-                ),
-              );
-              if (confirm == true) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sincronizando...')));
-                try {
-                  final count = await ServicioSupabase.subirCatalogoLocal();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sincronizados: $count')));
-                  }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
-                  }
-                }
-              }
-            },
+            color: cs.primary,
+            cs: cs,
+            onTap: () => _sincronizarCatalogoDialog(cs),
           ),
           const SizedBox(height: 24),
-          const Text('AUDITORÍA Y SEGURIDAD (LOCAL)', style: TextStyle(color: TokensColor.textoSecundario, fontWeight: FontWeight.bold, fontSize: 12)),
+          Text(
+            'AUDITORÍA Y SEGURIDAD (LOCAL)',
+            style: TextStyle(
+              color: cs.onSurfaceVariant,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
           const SizedBox(height: 12),
           _card(
+            cs: cs,
             child: _audits.isEmpty
-                ? const Padding(padding: EdgeInsets.all(16), child: Text('No hay registros aún', style: TextStyle(color: TokensColor.textoSecundario)))
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text('No hay registros aún',
+                        style: TextStyle(color: cs.onSurfaceVariant)),
+                  )
                 : Column(
-                    children: _audits.map((e) => ListTile(
-                          dense: true,
-                          leading: const Icon(Icons.security, color: TokensColor.textoMuted, size: 18),
-                          title: Text(e['accion'] ?? '', style: const TextStyle(color: TokensColor.textoPrimario)),
-                          subtitle: Text('${e['usuario'] ?? '—'} • ${e['detalle'] ?? ''}', style: const TextStyle(color: TokensColor.textoSecundario)),
-                          trailing: Text(
-                            DateFormat('dd/MM HH:mm').format(DateTime.fromMillisecondsSinceEpoch(e['created_at'] as int)),
-                            style: const TextStyle(color: TokensColor.textoMuted, fontSize: 11),
-                          ),
-                        )).toList(),
+                    children: _audits
+                        .map((e) => ListTile(
+                              dense: true,
+                              leading: Icon(Icons.security,
+                                  color: cs.outline, size: 18),
+                              title: Text(e['accion'] ?? '',
+                                  style: TextStyle(color: cs.onSurface)),
+                              subtitle: Text(
+                                '${e['usuario'] ?? '—'} • ${e['detalle'] ?? ''}',
+                                style: TextStyle(color: cs.onSurfaceVariant),
+                              ),
+                              trailing: Text(
+                                DateFormat('dd/MM HH:mm').format(
+                                  DateTime.fromMillisecondsSinceEpoch(
+                                      e['created_at'] as int),
+                                ),
+                                style:
+                                    TextStyle(color: cs.outline, fontSize: 11),
+                              ),
+                            ))
+                        .toList(),
                   ),
-          )
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildVentasVivasTab() {
-    if (_ventasRecientesNube.isEmpty) {
-      return const Center(child: Text('Esperando ventas en vivo...', style: TextStyle(color: TokensColor.textoSecundario)));
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: _ventasRecientesNube.length,
-      itemBuilder: (context, i) {
-        final v = _ventasRecientesNube[i];
-        final bool anulado = v['anulado'] == true;
-        final double total = (v['total'] as num?)?.toDouble() ?? 0.0;
-        final alias = v['alias_vendedor'] ?? 'Desconocido';
-        final metod = v['metodo_pago'] ?? 'N/A';
-        final fecha = DateTime.tryParse(v['created_at'] ?? '')?.toLocal();
-
-        return Card(
-          color: TokensColor.superficie,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: anulado ? TokensColor.error.withValues(alpha: 0.35) : TokensColor.borde),
-          ),
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: anulado ? TokensColor.errorContenedor : TokensColor.doradoContenedor,
-              child: Icon(anulado ? Icons.cancel : Icons.point_of_sale, color: anulado ? TokensColor.error : TokensColor.doradoTexto, size: 18),
-            ),
-            title: Text('Ticket ${v['correlativo'] ?? v['id']} • $alias',
-                style: TextStyle(color: anulado ? TokensColor.textoMuted : TokensColor.textoPrimario, fontWeight: FontWeight.bold, decoration: anulado ? TextDecoration.lineThrough : null)),
-            subtitle: Text('$metod • ${fecha != null ? DateFormat('hh:mm a').format(fecha) : ''}', style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
-            trailing: Text('S/. ${total.toStringAsFixed(2)}', style: TextStyle(color: anulado ? TokensColor.error : TokensColor.exito, fontWeight: FontWeight.bold, fontSize: 16)),
-            onTap: () => _mostrarDetalleVenta(v),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _mostrarDetalleVenta(Map<String, dynamic> v) async {
-    final itemsInline = v['items'];
-    final cliente = (v['nombre_cliente'] ?? '').toString();
-    final doc = (v['dni_ruc'] ?? v['documento_cliente'] ?? '').toString();
-    final correlativo = (v['correlativo'] ?? v['id']).toString();
-
-    List<Map<String, dynamic>> items = [];
-    if (itemsInline is List) {
-      items = itemsInline.cast<Map<String, dynamic>>();
-    } else {
-      final ventaId = v['id']?.toString();
-      if (ventaId != null) {
-        items = await ServicioVentasSupabase.fetchVentaItems(ventaId);
-      }
-    }
-
-    if (!mounted) return;
-    showDialog(
+  Future<void> _sincronizarCatalogoDialog(ColorScheme cs) async {
+    final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TokensColor.superficie,
-        title: Text('Detalle de venta $correlativo',
-            style: const TextStyle(color: TokensColor.textoPrimario)),
-        content: SizedBox(
-          width: 420,
-          child: items.isEmpty
-              ? const Text('Sin ítems disponibles',
-                  style: TextStyle(color: TokensColor.textoSecundario))
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (cliente.isNotEmpty || doc.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          'Cliente: ${cliente.isNotEmpty ? cliente : '—'} • Doc: ${doc.isNotEmpty ? doc : '—'}',
-                          style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12),
-                        ),
-                      ),
-                    Flexible(
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: items.length,
-                        separatorBuilder: (_, __) => const Divider(color: TokensColor.borde),
-                        itemBuilder: (context, i) {
-                          final it = items[i];
-                          final nombre = (it['nombre'] ??
-                                  it['producto_nombre'] ??
-                                  it['producto_id'] ??
-                                  'Producto')
-                              .toString();
-                          final cantidad = (it['cantidad'] as num?)?.toDouble() ?? 0;
-                          final precio = (it['precio'] ?? it['precio_unitario'] as num?)?.toDouble() ?? 0;
-                          final pres = (it['presentacion_nombre'] ?? it['presentacion_id'] ?? '').toString();
-                          final subtotal = (it['subtotal'] as num?)?.toDouble() ?? (cantidad * precio);
-                          return ListTile(
-                            dense: true,
-                            title: Text(nombre, style: const TextStyle(color: TokensColor.textoPrimario)),
-                            subtitle: Text(
-                              '${pres.isNotEmpty ? pres : '—'} • Cant: ${cantidad.toStringAsFixed(2)}',
-                              style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 11),
-                            ),
-                            trailing: Text('S/. ${subtotal.toStringAsFixed(2)}',
-                                style: const TextStyle(color: TokensColor.primario, fontWeight: FontWeight.bold)),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-        ),
+        title: const Text('Confirmar Sincronización'),
+        content: const Text(
+            'Esto subirá todo tu catálogo local a la nube. ¿Continuar?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('CANCELAR')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('SUBIR')),
         ],
       ),
     );
-  }
-
-  Widget _buildPedidosGlobalesTab() {
-    if (_pedidosGlobales.isEmpty) {
-      return const Center(child: Text('No hay listas ni pedidos en la nube', style: TextStyle(color: TokensColor.textoSecundario)));
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: _pedidosGlobales.length,
-      itemBuilder: (context, i) {
-        final p = _pedidosGlobales[i];
-        final cliente = p['cliente_nombre'] ?? 'Sin nombre';
-        final estado = p['estado'] ?? 'PENDIENTE';
-        final vendedor = p['alias_vendedor'] ?? 'N/A';
-        final created = DateTime.tryParse(p['created_at'] ?? '')?.toLocal();
-
-        Color colorEstado = TokensColor.advertencia;
-        if (estado == 'COMPLETADO') colorEstado = TokensColor.exito;
-        if (estado == 'CANCELADO') colorEstado = TokensColor.error;
-
-        return Card(
-          color: TokensColor.superficie,
-          margin: const EdgeInsets.only(bottom: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: TokensColor.borde)),
-          child: ListTile(
-            title: Text(cliente, style: const TextStyle(color: TokensColor.textoPrimario, fontWeight: FontWeight.bold)),
-            subtitle: Text('Tomado por: $vendedor • ${created != null ? DateFormat('dd/MM hh:mm a').format(created) : ''}', style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 12)),
-            trailing: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: colorEstado.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colorEstado.withValues(alpha: 0.3)),
-              ),
-              child: Text(estado, style: TextStyle(color: colorEstado, fontSize: 10, fontWeight: FontWeight.bold)),
-            ),
-            onTap: () {
-               showDialog(context: context, builder: (c) => AlertDialog(
-                 backgroundColor: TokensColor.superficie,
-                 title: const Text('Detalle Rápido Admin', style: TextStyle(color: TokensColor.textoPrimario)),
-                 content: Text('Vendedor: $vendedor\nCliente: $cliente\nEstado: $estado\nTienes permiso para editar esto desde la pestaña Listas Escolares (Todas).', style: const TextStyle(color: TokensColor.textoSecundario)),
-               ));
-            },
-          ),
+    if (confirm != true || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Sincronizando...')));
+    try {
+      final count = await ServicioSupabase.subirCatalogoLocal();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Sincronizados: $count')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: cs.error),
         );
-      },
-    );
+      }
+    }
   }
 
   Widget _buildCriticalAction({
@@ -707,38 +576,48 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
     required String subtitle,
     required IconData icon,
     required Color color,
+    required ColorScheme cs,
     required VoidCallback onTap,
   }) {
     return ListTile(
-      tileColor: TokensColor.superficie,
+      tileColor: cs.surfaceContainerLow,
       leading: Icon(icon, color: color),
-      title: Text(title, style: const TextStyle(color: TokensColor.textoPrimario, fontSize: 13, fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, style: const TextStyle(color: TokensColor.textoSecundario, fontSize: 11)),
-      trailing: const Icon(Icons.chevron_right, color: TokensColor.textoMuted),
+      title: Text(title,
+          style: TextStyle(
+              color: cs.onSurface, fontSize: 13, fontWeight: FontWeight.w600)),
+      subtitle: Text(subtitle,
+          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
+      trailing: Icon(Icons.chevron_right, color: cs.outline),
       onTap: onTap,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: TokensColor.borde),
+        side: BorderSide(color: cs.outlineVariant),
       ),
     );
   }
 
-  Widget _card({required Widget child}) {
+  Widget _card({required Widget child, required ColorScheme cs}) {
     return Container(
       decoration: BoxDecoration(
-        color: TokensColor.superficie,
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TokensColor.borde),
+        border: Border.all(color: cs.outlineVariant),
       ),
       child: child,
     );
   }
 
-  Widget _metricCard(String title, double value, {required Color color, required IconData icon}) {
+  Widget _metricCard(
+    String title,
+    double value, {
+    required Color color,
+    required IconData icon,
+    required ColorScheme cs,
+  }) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TokensColor.superficie,
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
@@ -749,14 +628,19 @@ class _PantallaTableroAdminState extends State<PantallaTableroAdmin> with Single
             children: [
               Icon(icon, color: color, size: 16),
               const SizedBox(width: 6),
-              Text(title, style: TextStyle(color: color.withValues(alpha: 0.9), fontWeight: FontWeight.w600, fontSize: 11)),
+              Text(title,
+                  style: TextStyle(
+                      color: color.withValues(alpha: 0.9),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11)),
             ],
           ),
           const SizedBox(height: 12),
-          Text('S/. ${value.toStringAsFixed(2)}', style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 22)),
+          Text('S/. ${value.toStringAsFixed(2)}',
+              style: TextStyle(
+                  color: color, fontWeight: FontWeight.bold, fontSize: 22)),
         ],
       ),
     );
   }
-
 }

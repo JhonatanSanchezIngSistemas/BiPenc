@@ -10,6 +10,7 @@ import 'package:bipenc/repositorios/remoto/ventas_correlativos_helper.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_configuracion.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
+import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_supabase.dart';
 import 'package:bipenc/servicios/sunat/servicio_sunat.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
@@ -48,7 +49,12 @@ class CajaCobroOrchestrator {
     String? nombreCliente,
     String? direccionCliente,
     String? orderListId,
+    bool? esAdminOverride,
   }) async {
+    final bool esAdmin =
+        esAdminOverride ?? (ServicioSesion().rol == RolesApp.admin);
+    final bool requiereAprobacionAdmin =
+        tipo != TipoComprobante.notaVenta && !esAdmin;
     final aliasVendedor = await ServicioBackend.obtenerAliasVendedorActual();
     final idempotencyKey = _generarUuidV4();
     await _sincronizarPisoCorrelativoRemoto(tipo);
@@ -88,6 +94,7 @@ class CajaCobroOrchestrator {
       orderListId: orderListId,
       idempotencyKey: idempotencyKey,
       aliasVendedor: aliasVendedor,
+      estadoSunat: requiereAprobacionAdmin ? 'pendiente_aprobacion' : null,
     );
 
     final (syncSuccess, docId) =
@@ -95,12 +102,14 @@ class CajaCobroOrchestrator {
     String? sunatHash;
     if (syncSuccess) {
       await ServicioDbLocal.marcarVentaSincronizada(localResult.ventaId);
-      sunatHash = await _intentarEmitirSunat(
-        syncSuccess: syncSuccess,
-        venta: ventaBase,
-        ventaIdRemoto: docId,
-        direccionCliente: direccionCliente,
-      );
+      if (!requiereAprobacionAdmin) {
+        sunatHash = await _intentarEmitirSunat(
+          syncSuccess: syncSuccess,
+          venta: ventaBase,
+          ventaIdRemoto: docId,
+          direccionCliente: direccionCliente,
+        );
+      }
     } else if (tipo != TipoComprobante.notaVenta) {
       RegistroApp.warn(
         'Emisión SUNAT omitida para $correlativo: falló el registro remoto '
@@ -115,6 +124,9 @@ class CajaCobroOrchestrator {
       synced: syncSuccess,
       orderListId: orderListId,
       hashCpb: sunatHash,
+      estadoSunat: requiereAprobacionAdmin
+          ? 'pendiente_aprobacion'
+          : ventaBase.estadoSunat,
     );
   }
 

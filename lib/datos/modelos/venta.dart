@@ -13,6 +13,7 @@ class Venta {
   final String? correlativo;
   final int? dbId;
   final String? hashCpb;
+  final String? estadoSunat;
 
   // Matemática SUNAT
   final double operacionGravada; // Subtotal sin IGV
@@ -51,6 +52,7 @@ class Venta {
     this.despachado = false,
     this.synced = false,
     this.hashCpb,
+    this.estadoSunat,
     this.orderListId,
     this.idempotencyKey,
     this.aliasVendedor,
@@ -213,6 +215,7 @@ class Venta {
     double? vuelto,
     bool? synced,
     String? hashCpb,
+    String? estadoSunat,
     String? orderListId,
     String? idempotencyKey,
     String? aliasVendedor,
@@ -236,6 +239,7 @@ class Venta {
       vuelto: vuelto ?? this.vuelto,
       synced: synced ?? this.synced,
       hashCpb: hashCpb ?? this.hashCpb,
+      estadoSunat: estadoSunat ?? this.estadoSunat,
       orderListId: orderListId ?? this.orderListId,
       idempotencyKey: idempotencyKey ?? this.idempotencyKey,
       aliasVendedor: aliasVendedor ?? this.aliasVendedor,
