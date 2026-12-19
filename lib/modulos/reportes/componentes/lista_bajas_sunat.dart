@@ -80,9 +80,12 @@ class _TarjetaBajaSunat extends StatelessWidget {
     final motivo = _texto(baja['motivo'], fallback: 'Sin motivo');
     final solicitante = _texto(baja['solicitado_alias'], fallback: 'ADMIN');
     final fecha = _formatearFecha(
-      baja['fecha_comunicacion'] ?? baja['fecha_generacion'] ?? baja['created_at'],
+      baja['fecha_comunicacion'] ??
+          baja['fecha_generacion'] ??
+          baja['created_at'],
     );
-    final estado = _texto(baja['estado_sunat'], fallback: 'pendiente').toLowerCase();
+    final estado =
+        _texto(baja['estado_sunat'], fallback: 'pendiente').toLowerCase();
     final desc = (baja['sunat_description'] ?? '').toString().trim();
     final esPendiente = estado == 'pendiente';
     final tieneId = (baja['id'] ?? '').toString().trim().isNotEmpty;
@@ -173,7 +176,8 @@ class _TarjetaBajaSunat extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.sync_outlined, size: 16),
-                  label: Text(consultando ? 'Consultando...' : 'Consultar Ticket'),
+                  label:
+                      Text(consultando ? 'Consultando...' : 'Consultar Ticket'),
                 ),
               ),
             ],
@@ -211,29 +215,29 @@ class _BadgeEstadoBaja extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final (label, bgColor, textColor, borderColor) = switch (estado) {
       'aceptado' => (
-        'ACEPTADO',
-        TokensColor.exitoContenedorPara(isDark),
-        TokensColor.exitoTextoPara(isDark),
-        TokensColor.exitoPara(isDark),
-      ),
+          'ACEPTADO',
+          TokensColor.exitoContenedorPara(isDark),
+          TokensColor.exitoTextoPara(isDark),
+          TokensColor.exitoPara(isDark),
+        ),
       'rechazado' => (
-        'RECHAZADO',
-        TokensColor.errorContenedorPara(isDark),
-        TokensColor.errorTextoPara(isDark),
-        TokensColor.errorPara(isDark),
-      ),
+          'RECHAZADO',
+          TokensColor.errorContenedorPara(isDark),
+          TokensColor.errorTextoPara(isDark),
+          TokensColor.errorPara(isDark),
+        ),
       'pendiente' => (
-        'PENDIENTE',
-        TokensColor.advertenciaContenedorPara(isDark),
-        TokensColor.advertenciaTextoPara(isDark),
-        TokensColor.advertenciaPara(isDark),
-      ),
+          'PENDIENTE',
+          TokensColor.advertenciaContenedorPara(isDark),
+          TokensColor.advertenciaTextoPara(isDark),
+          TokensColor.advertenciaPara(isDark),
+        ),
       _ => (
-        estado.toUpperCase(),
-        cs.surfaceContainerHighest,
-        cs.onSurfaceVariant,
-        cs.outlineVariant,
-      ),
+          estado.toUpperCase(),
+          cs.surfaceContainerHighest,
+          cs.onSurfaceVariant,
+          cs.outlineVariant,
+        ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

@@ -30,11 +30,12 @@ class TarjetaBiPenc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final decoracion = BoxDecoration(
-      color: colorFondo ?? TokensColor.superficie,
+      color: colorFondo ?? cs.surface,
       borderRadius: TokensRadio.md,
       border: Border.all(
-        color: colorBorde ?? TokensColor.borde,
+        color: colorBorde ?? cs.outline,
         width: 1.0,
       ),
     );
@@ -104,7 +105,8 @@ class BotonBiPenc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colores = _obtenerColores();
+    final cs = Theme.of(context).colorScheme;
+    final colores = _obtenerColores(cs);
     final estiloTexto = TokensTipografia.subtitulo.copyWith(
       color: colores.texto,
       fontWeight: FontWeight.w600,
@@ -113,7 +115,7 @@ class BotonBiPenc extends StatelessWidget {
     return SizedBox(
       height: altura,
       child: Material(
-        color: onPressed == null ? TokensColor.borde : colores.fondo,
+        color: onPressed == null ? cs.outlineVariant : colores.fondo,
         borderRadius: TokensRadio.sm,
         child: InkWell(
           onTap: cargando ? null : onPressed,
@@ -157,16 +159,16 @@ class BotonBiPenc extends StatelessWidget {
     );
   }
 
-  ({Color fondo, Color texto}) _obtenerColores() {
+  ({Color fondo, Color texto}) _obtenerColores(ColorScheme cs) {
     switch (variante) {
       case VarianteBoton.primario:
-        return (fondo: TokensColor.primario, texto: Colors.black);
+        return (fondo: cs.primary, texto: cs.onPrimary);
       case VarianteBoton.exito:
         return (fondo: TokensColor.exito, texto: Colors.white);
       case VarianteBoton.destructivo:
         return (fondo: TokensColor.error, texto: Colors.white);
       case VarianteBoton.secundario:
-        return (fondo: TokensColor.superficieElevada, texto: TokensColor.textoPrimario);
+        return (fondo: cs.surfaceContainerHighest, texto: cs.onSurface);
     }
   }
 }

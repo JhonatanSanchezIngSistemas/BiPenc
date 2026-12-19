@@ -33,6 +33,7 @@ class _PanelCobroState extends State<PanelCobro> {
   String? _dniApiStatus;
   bool _vueltoConfirmado = false;
   bool _montoEditado = false;
+  String? _paymentEventId;
 
   bool get _buscandoCliente => widget.pos.isLoadingDocument;
   bool get _esEfectivo => widget.pos.metodoPago == MetodoPago.efectivo;
@@ -56,6 +57,7 @@ class _PanelCobroState extends State<PanelCobro> {
 
   @override
   void dispose() {
+    widget.pos.setPaymentEventId(null);
     _montoCtrl.dispose();
     _docCtrl.dispose();
     _nombreCtrl.dispose();
@@ -306,6 +308,12 @@ class _PanelCobroState extends State<PanelCobro> {
       onMetodoChange: _onMetodoChange,
       onConfirmVuelto: () =>
           setState(() => _vueltoConfirmado = !_vueltoConfirmado),
+      onPaymentEventSelected: (id) {
+        _paymentEventId = id;
+        widget.pos.setPaymentEventId(id);
+        setState(() {});
+      },
+      selectedPaymentEventId: _paymentEventId,
       onSiguiente: _avanzarAComprobante,
       onCerrar: () => Navigator.pop(context),
     );

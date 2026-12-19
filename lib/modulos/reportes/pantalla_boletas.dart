@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../ui/modales/modal_escaner.dart';
 import 'componentes/barra_filtros_boletas.dart';
 import 'componentes/coordinador_acciones_boleta.dart';
+import 'componentes/dialogos_boleta.dart';
 import 'componentes/lista_bajas_sunat.dart';
 import 'componentes/tarjeta_boleta.dart';
 import 'logica/boleta_acciones_servicio.dart';
@@ -37,6 +39,70 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _escanearComprobante() async {
+    final code = await openScanner(
+      context,
+      title: 'Escanear comprobante',
+    );
+    if (!mounted || code == null || code.trim().isEmpty) return;
+
+    final correlativo = BoletasConsultaHelper.extraerCorrelativoEscaneado(code);
+    if (correlativo == null) {
+      CoordinadorAccionesBoleta.mostrarAviso(
+        context,
+        'El código escaneado no contiene un correlativo reconocible',
+        tipo: TipoAvisoBoleta.advertencia,
+      );
+      return;
+    }
+    await _buscarComprobanteEscaneado(correlativo);
+  }
+
+  Future<void> _buscarComprobanteEscaneado(String correlativo) async {
+    _search.text = correlativo;
+    await _cargar(query: correlativo);
+    if (!mounted) return;
+    final venta = _buscarVentaPorCorrelativo(correlativo);
+    if (venta == null) {
+      CoordinadorAccionesBoleta.mostrarAviso(
+        context,
+        'No se encontró el comprobante $correlativo',
+        tipo: TipoAvisoBoleta.advertencia,
+      );
+      return;
+    }
+    await _mostrarValidacionEscaneada(venta, correlativo);
+  }
+
+  Map<String, dynamic>? _buscarVentaPorCorrelativo(String correlativo) {
+    for (final venta in _ventas) {
+      if ((venta['correlativo'] ?? '').toString().trim().toUpperCase() ==
+          correlativo) {
+        return venta;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _mostrarValidacionEscaneada(
+    Map<String, dynamic> venta,
+    String correlativo,
+  ) async {
+    final estado =
+        (_sunatEstadoPorCorr[correlativo]?['estado_sunat'] ?? '').toString();
+    final mostrarPreview = await DialogosBoleta.mostrarValidacionComprobante(
+      context,
+      row: venta,
+      estadoSunat: estado,
+    );
+    if (!mounted || !mostrarPreview) return;
+    await CoordinadorAccionesBoleta.previsualizarTicket(
+      context,
+      row: venta,
+      sunatMap: _sunatEstadoPorCorr,
+    );
   }
 
   Future<void> _cargar({String? query}) async {
@@ -103,9 +169,16 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Boletas'),
+        title: const Text('Comprobantes de pago'),
         backgroundColor: cs.surface,
         foregroundColor: cs.onSurface,
+        actions: [
+          IconButton(
+            tooltip: 'Escanear comprobante',
+            onPressed: _escanearComprobante,
+            icon: const Icon(Icons.document_scanner_outlined),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -159,7 +232,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     }
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (visibles.isEmpty) {
-      return const Center(child: Text('No hay boletas para mostrar'));
+      return const Center(child: Text('No hay comprobantes para mostrar'));
     }
     return RefreshIndicator(
       onRefresh: _cargar,
@@ -204,9 +277,10 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
         onRecargarHistorial: _cargar,
         onRecargarBajas: _cargarBajasSunat,
       ),
-      onEditarEnCaja: () => CoordinadorAccionesBoleta.editarNotaVentaEnCaja(
+      onEditarEnCaja: () => CoordinadorAccionesBoleta.editarComprobanteEnCaja(
         context,
         row: v,
+        sunatMap: _sunatEstadoPorCorr,
       ),
     );
   }

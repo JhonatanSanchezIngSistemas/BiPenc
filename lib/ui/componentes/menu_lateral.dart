@@ -112,7 +112,7 @@ class MenuLateral extends StatelessWidget {
       ],
       _DrawerItem(
         icon: Icons.description_outlined,
-        label: 'Boletas y SUNAT',
+        label: 'Comprobantes de pago',
         isActive: currentPath.startsWith('/boletas'),
         onTap: () => _navegar(context, '/boletas'),
       ),

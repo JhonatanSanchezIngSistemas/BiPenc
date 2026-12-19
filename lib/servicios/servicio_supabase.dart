@@ -272,6 +272,23 @@ class ServicioSupabase {
     }
   }
 
+  /// Elimina una imagen pública de Supabase Storage a partir de su URL.
+  static Future<void> eliminarImagenPorUrl(String? publicUrl) async {
+    final raw = (publicUrl ?? '').trim();
+    if (raw.isEmpty || !raw.contains('/storage/v1/object/public/')) return;
+    try {
+      final after = raw.split('/storage/v1/object/public/').last;
+      final slashIdx = after.indexOf('/');
+      if (slashIdx <= 0 || slashIdx >= after.length - 1) return;
+      final bucket = after.substring(0, slashIdx);
+      final objectPath = Uri.decodeComponent(after.substring(slashIdx + 1));
+      await client.storage.from(bucket).remove([objectPath]);
+      RegistroApp.info('Imagen eliminada ($bucket): $objectPath', tag: 'STORAGE');
+    } catch (e) {
+      RegistroApp.warn('No se pudo eliminar imagen anterior', tag: 'STORAGE', error: e);
+    }
+  }
+
   static Future<String?> subirAvatarPerfil(File imageFile) async {
     try {
       final uploadFile = await _prepareUploadFile(imageFile);

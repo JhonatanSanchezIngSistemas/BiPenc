@@ -12,6 +12,7 @@ import '../../../servicios/servicio_db_local.dart';
 import '../../../servicios/servicio_impresion.dart';
 import '../../../servicios/servicio_pdf.dart';
 import '../../../servicios/sunat/servicio_sunat.dart';
+import '../../../utilidades/alias.dart';
 import 'boleta_venta_mapper.dart';
 
 /// Operaciones de impresión, PDF, vista previa, SUNAT y anulación de boletas.
@@ -87,7 +88,8 @@ abstract final class BoletaAccionesServicio {
     final vendedor = await _resolverVendedor(row);
     final prefs = await SharedPreferences.getInstance();
     final config = await ImpresionTicketSecciones.leerConfigNegocio(prefs);
-    final is80mm = (prefs.getString('thermal_paper_size') ?? '80').trim() == '80';
+    final is80mm =
+        (prefs.getString('thermal_paper_size') ?? '80').trim() == '80';
     final terminosPref = (prefs.getString('thermal_terminos') ?? '').trim();
     final tasaIgv = await ServicioConfiguracion.obtenerIGVActual();
     final tieneHash = (venta.hashCpb ?? '').trim().isNotEmpty;
@@ -190,8 +192,7 @@ abstract final class BoletaAccionesServicio {
 
   static Future<String> _resolverVendedor(Map<String, dynamic> row) async {
     final aliasRow = row['alias_vendedor']?.toString().trim() ?? '';
-    if (aliasRow.isNotEmpty) return aliasRow;
-    return ServicioImpresion.obtenerAliasVendedor();
+    return Alias.primerNombre(aliasRow, fallback: 'Tienda');
   }
 
   static String _etiquetaTipoPdf(TipoComprobante tipo) {

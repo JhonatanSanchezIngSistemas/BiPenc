@@ -39,6 +39,8 @@ void main() {
       expect(servicio.isVersionNewer('1.0.6+8', '1.0.7+9'), isTrue);
       expect(servicio.isVersionNewer('1.0.6+8', '1.0.6+9'), isTrue);
       expect(servicio.isVersionNewer('1.0.6+8', '2.0.0+1'), isTrue);
+      expect(servicio.isVersionNewer('2.0.0+2026', '2.0.0+27'), isTrue);
+      expect(servicio.isVersionNewer('2.0.0+2027', '2.0.28+28'), isTrue);
       expect(servicio.isVersionNewer('8', '9'), isTrue);
       expect(servicio.isVersionNewer('1.0.6+8', '9'), isTrue);
     });
@@ -49,6 +51,7 @@ void main() {
       expect(servicio.isVersionNewer('1.0.6+8', '1.0.6+7'), isFalse);
       expect(servicio.isVersionNewer('9', '9'), isFalse);
       expect(servicio.isVersionNewer('10', '9'), isFalse);
+      expect(servicio.isVersionNewer('2.0.0+2027', '2.0.0+27'), isFalse);
     });
   });
 

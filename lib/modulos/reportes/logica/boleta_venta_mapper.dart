@@ -22,8 +22,7 @@ abstract final class BoletaVentaMapper {
     final subtotal = _parsearMonto(row['subtotal'], desglose.operacionGravada);
     final igv = _parsearMonto(row['igv'], desglose.igv);
     final correlativo = row['correlativo']?.toString();
-    final sunatInfo =
-        correlativo != null ? sunatMap[correlativo.trim()] : null;
+    final sunatInfo = correlativo != null ? sunatMap[correlativo.trim()] : null;
     final doc = (row['documento_cliente'] ?? '').toString();
 
     return Venta(

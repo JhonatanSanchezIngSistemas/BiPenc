@@ -198,14 +198,14 @@ class _MenuMasAcciones extends StatelessWidget {
             title: Text('Vista previa'),
           ),
         ),
-        if (!anulada && esNotaVenta)
+        if (!anulada)
           const PopupMenuItem(
             value: 'editar_caja',
             child: ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.edit_note_outlined),
-              title: Text('Editar en Caja'),
+              title: Text('Reabrir / reemplazar en Caja'),
             ),
           ),
         if (!anulada && esComprobanteSunat)

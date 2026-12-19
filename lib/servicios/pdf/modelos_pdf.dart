@@ -253,7 +253,7 @@ class DocMetaPdf {
     required bool esFact,
   }) {
     if (esNota) {
-      return 'Nota de Venta - Documento de control interno sin validez tributaria.';
+      return 'Nota de Venta - Control interno.';
     }
     return esFact
         ? 'Representación impresa de la Factura Electrónica.'

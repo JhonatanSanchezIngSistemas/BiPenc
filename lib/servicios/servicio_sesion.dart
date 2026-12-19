@@ -54,6 +54,15 @@ class ServicioSesion extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final sesion = await ServicioBackend.obtenerSesionActual();
+      if (sesion == null) {
+        RegistroApp.warn(
+          'Intento de cargar perfil sin sesión activa; bloqueado.',
+          tag: 'SESSION',
+        );
+        _perfil = null;
+        return null;
+      }
       Perfil? p = await ServicioBackend.obtenerPerfil();
 
       // Si falló red/DNS, usar perfil cacheado antes de intentar recuperación lenta
@@ -107,13 +116,11 @@ class ServicioSesion extends ChangeNotifier {
           detalle: 'Rol ${_perfil?.rol}',
         ));
       } else {
-        _perfil = const Perfil(
-          id: 'guest',
-          nombre: 'Usuario',
-          apellido: 'BiPenc',
-          alias: 'INVITADO',
-          rol: RolesApp.ventas,
+        RegistroApp.warn(
+          'Perfil no encontrado para sesión activa; acceso bloqueado.',
+          tag: 'SESSION',
         );
+        _perfil = null;
       }
       RegistroApp.info(
           'Perfil activo: alias=${_perfil?.alias} rol=${_perfil?.rol}',

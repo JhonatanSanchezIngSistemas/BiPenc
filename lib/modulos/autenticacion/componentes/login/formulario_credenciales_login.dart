@@ -89,13 +89,6 @@ class FormularioCredencialesLogin extends StatelessWidget {
           _construirBotonIniciarSesion(cs),
           const SizedBox(height: 16),
           const NotaPrimerIngresoLogin(),
-          if (huellaHabilitada) ...[
-            const SizedBox(height: 12),
-            BotonBiometriaLogin(
-              onPressed: onBiometria,
-              cargando: isAuthenticating,
-            ),
-          ],
         ],
       ),
     );

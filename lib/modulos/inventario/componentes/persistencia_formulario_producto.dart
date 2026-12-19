@@ -227,11 +227,17 @@ class PersistenciaFormularioProducto {
 
   static Future<String?> _resolverImagenPath(
       DatosFormularioProducto datos) async {
-    var imgPath = datos.imagenFinal?.path ?? datos.productoInicial?.imagenPath;
+    final prevUrl = datos.productoInicial?.imagenPath;
+    var imgPath = datos.imagenFinal?.path ?? prevUrl;
     if (datos.imagenFinal != null) {
       try {
         final uploaded = await ServicioBackend.subirImagen(datos.imagenFinal!);
-        if (uploaded != null && uploaded.isNotEmpty) imgPath = uploaded;
+        if (uploaded != null && uploaded.isNotEmpty) {
+          imgPath = uploaded;
+          if (prevUrl != null && prevUrl != uploaded) {
+            unawaited(ServicioBackend.eliminarImagenPorUrl(prevUrl));
+          }
+        }
       } catch (e, st) {
         RegistroApp.warn(
           'No se pudo subir imagen ahora, se conserva local',

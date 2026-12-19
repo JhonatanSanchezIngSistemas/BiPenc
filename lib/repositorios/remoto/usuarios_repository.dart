@@ -160,12 +160,15 @@ class SupabaseUsuariosRepository implements UsuariosRemotoRepository {
   @override
   Future<String> obtenerAliasVendedorActual() async {
     final perfil = await obtenerPerfil();
-    if (perfil != null && perfil.alias.isNotEmpty) return perfil.alias;
+    if (perfil != null) {
+      final base = perfil.nombre.trim().isNotEmpty ? perfil.nombre : perfil.alias;
+      if (base.trim().isNotEmpty) return Alias.primerNombre(base);
+    }
     final email = _client.auth.currentUser?.email;
     if (email != null && email.contains('@')) {
-      return email.split('@').first.toUpperCase();
+      return Alias.primerNombre(email.split('@').first, fallback: 'Vendedor');
     }
-    return 'VENDEDOR';
+    return 'Vendedor';
   }
 
   @override

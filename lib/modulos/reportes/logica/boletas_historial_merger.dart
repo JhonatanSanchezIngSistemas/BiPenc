@@ -26,7 +26,8 @@ abstract final class BoletasHistorialMerger {
       final remoto = normalizarVentaRemota(remotos[i]);
       final clave = _claveRemota(remoto, i);
       final local = porClave[clave];
-      porClave[clave] = local != null ? _combinarNubeSobreLocal(local, remoto) : remoto;
+      porClave[clave] =
+          local != null ? _combinarNubeSobreLocal(local, remoto) : remoto;
       _registrarSunatInfo(sunatMap, remoto);
     }
 
@@ -140,6 +141,5 @@ abstract final class BoletasHistorialMerger {
     return double.tryParse(value?.toString() ?? '') ?? 0.0;
   }
 
-  static int _toBoolInt(dynamic value) =>
-      value == true || value == 1 ? 1 : 0;
+  static int _toBoolInt(dynamic value) => value == true || value == 1 ? 1 : 0;
 }

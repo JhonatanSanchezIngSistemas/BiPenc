@@ -11,6 +11,8 @@ class EncabezadoSaludoInicio extends StatelessWidget {
 
   /// Indica si el usuario posee permisos de administración.
   final bool esAdmin;
+  /// Versión completa visible de la aplicación.
+  final String? version;
 
   /// Crea el encabezado de saludo para la pantalla de inicio.
   const EncabezadoSaludoInicio({
@@ -18,6 +20,7 @@ class EncabezadoSaludoInicio extends StatelessWidget {
     required this.alias,
     required this.rol,
     required this.esAdmin,
+    this.version,
   });
 
   @override
@@ -42,7 +45,24 @@ class EncabezadoSaludoInicio extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        _InsigniaRol(rol: rol, esAdmin: esAdmin, isDark: isDark),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _InsigniaRol(rol: rol, esAdmin: esAdmin, isDark: isDark),
+            if (version != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                version!,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }

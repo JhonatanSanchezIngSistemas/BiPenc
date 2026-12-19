@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
@@ -132,6 +133,7 @@ class ControladorInventario extends ChangeNotifier {
     try {
       await ServicioDbLocal.eliminarProducto(producto.id,
           sku: producto.skuCode);
+      unawaited(ServicioBackend.eliminarImagenPorUrl(producto.imagenPath));
       await ServicioDbLocal.logAudit(
         accion: 'ELIMINAR_PRODUCTO',
         usuario: ServicioSesion().perfil?.alias,

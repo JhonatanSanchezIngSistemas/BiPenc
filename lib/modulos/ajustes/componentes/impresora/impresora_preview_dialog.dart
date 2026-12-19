@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bipenc/datos/modelos/presentacion.dart';
 import 'package:bipenc/datos/modelos/producto.dart';
+import 'package:bipenc/modulos/reportes/componentes/dialogos_boleta.dart';
+import 'package:bipenc/servicios/impresion/impresion_ticket_secciones.dart';
 import 'package:bipenc/servicios/servicio_impresion.dart';
 
-/// Muestra un diálogo con la vista previa en texto plano del ticket de prueba.
-Future<void> mostrarPreviewTicketImpresora(BuildContext context) {
+/// Muestra un diálogo con la vista previa detallada idéntica a la impresora térmica.
+Future<void> mostrarPreviewTicketImpresora(BuildContext context) async {
+  final prefs = await SharedPreferences.getInstance();
+  final config = await ImpresionTicketSecciones.leerConfigNegocio(prefs);
+  final is80mm = (prefs.getString('thermal_paper_size') ?? '80').trim() == '80';
+  final terminosPref = (prefs.getString('thermal_terminos') ?? '').trim();
   final dummyItem = ItemCarrito(
     producto: Producto(
       id: 'p1',
@@ -16,50 +23,21 @@ Future<void> mostrarPreviewTicketImpresora(BuildContext context) {
     presentacion: Presentacion.unit,
     cantidad: 1,
   );
-  final text = ServicioImpresion.renderTicketPreview(
+  final text = ServicioImpresion.renderTicketDetallado(
+    config: config,
     items: [dummyItem],
     total: dummyItem.subtotal,
-    serie: 'B001',
-    correlativo: 'TEST-001',
-    cliente: 'Cliente Demo',
-    vendedor: 'Preview',
+    serie: config.serie,
+    correlativo: '${config.serie}-00001',
+    cliente: 'PUBLICO GENERAL',
+    tipo: 'NOTA DE VENTA',
+    vendedor: 'PREVIEW',
     metodoPago: 'efectivo',
     montoRecibido: 10,
-    vuelto: 4.5,
+    vuelto: 10 - dummyItem.subtotal,
+    is80mm: is80mm,
+    terminosPref: terminosPref,
   );
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => _DialogoPreviewTicket(texto: text),
-  );
-}
-
-class _DialogoPreviewTicket extends StatelessWidget {
-  const _DialogoPreviewTicket({required this.texto});
-
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return AlertDialog(
-      backgroundColor: cs.surface,
-      title: Text('Preview Ticket', style: TextStyle(color: cs.onSurface)),
-      content: SingleChildScrollView(
-        child: Text(
-          texto,
-          style: TextStyle(
-            fontFamily: 'monospace',
-            color: cs.onSurface,
-            fontSize: 12,
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('Cerrar', style: TextStyle(color: cs.primary)),
-        ),
-      ],
-    );
-  }
+  if (!context.mounted) return;
+  await DialogosBoleta.mostrarPreviewTicket(context, text);
 }

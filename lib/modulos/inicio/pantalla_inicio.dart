@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../servicios/cola_impresion.dart';
 import '../../servicios/servicio_db_local.dart';
 import '../../servicios/servicio_impresion.dart';
@@ -30,12 +31,31 @@ class _PantallaInicioState extends State<PantallaInicio> {
   EstadisticasInicio _stats = const EstadisticasInicio();
   StreamSubscription<bool>? _btSub;
   StreamSubscription<List<ConnectivityResult>>? _connSub;
+  String? _appVersion;
 
   @override
   void initState() {
     super.initState();
+    _cargarVersion();
     _suscribirStreams();
     _cargarDatos();
+  }
+
+  Future<void> _cargarVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      setState(() {
+        _appVersion = '${info.version}+${info.buildNumber}';
+      });
+    } catch (e, st) {
+      RegistroApp.warn(
+        'No se pudo cargar la versión de la aplicación',
+        tag: 'INICIO',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   void _suscribirStreams() {
@@ -164,7 +184,12 @@ class _PantallaInicioState extends State<PantallaInicio> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            EncabezadoSaludoInicio(alias: alias, rol: rol, esAdmin: esAdmin),
+            EncabezadoSaludoInicio(
+              alias: alias,
+              rol: rol,
+              esAdmin: esAdmin,
+              version: _appVersion,
+            ),
             const SizedBox(height: 14),
             SelectorFechaInicio(
               dayOffset: _dayOffset,

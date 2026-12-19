@@ -152,7 +152,7 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     if (location.startsWith('/inventario')) return 'Inventario';
     if (location.startsWith('/cierre_caja')) return 'Cierre de Caja';
     if (location.startsWith('/admin')) return 'Tablero Admin';
-    if (location.startsWith('/boletas')) return 'Boletas y SUNAT';
+    if (location.startsWith('/boletas')) return 'Comprobantes de pago';
     if (location.startsWith('/mas')) return 'Más opciones';
     if (location.startsWith('/settings/profile')) return 'Mi Perfil';
     if (location.startsWith('/settings') || location.startsWith('/config')) {
@@ -166,11 +166,16 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
       path.startsWith('/cierre_caja') ||
       path.startsWith('/admin') ||
       path.startsWith('/config_dashboard') ||
-      path.startsWith('/settings');
+      path.startsWith('/settings') ||
+      path.startsWith('/debug/logs');
 
-  void _volverDesdeSubruta(BuildContext context) {
+  void _volverDesdeSubruta(BuildContext context, String path) {
     if (context.canPop()) {
       context.pop();
+    } else if (path.startsWith('/debug/logs')) {
+      context.go('/settings');
+    } else if (path.startsWith('/admin/logs')) {
+      context.go('/admin/dashboard');
     } else {
       context.go('/mas');
     }
@@ -178,7 +183,11 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
 
   void _manejarBotonAtras(BuildContext context, String path) {
     if (_esSubrutaMas(path)) {
-      _volverDesdeSubruta(context);
+      _volverDesdeSubruta(context, path);
+      return;
+    }
+    if (path.startsWith('/inventario/') && !context.canPop()) {
+      context.go('/inventario');
       return;
     }
     if (context.canPop()) {
@@ -282,10 +291,11 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
   }
 
   Widget _buildBotonAtras(BuildContext context) {
+    final path = GoRouterState.of(context).uri.path;
     return IconButton(
       icon: const Icon(Icons.arrow_back_rounded, size: 20),
       tooltip: 'Volver',
-      onPressed: () => _volverDesdeSubruta(context),
+      onPressed: () => _volverDesdeSubruta(context, path),
     );
   }
 

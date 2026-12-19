@@ -11,6 +11,7 @@ import 'package:bipenc/servicios/servicio_configuracion.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_supabase.dart';
+import 'package:bipenc/servicios/servicio_yape.dart';
 import 'package:bipenc/servicios/sunat/servicio_sunat.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
@@ -37,6 +38,7 @@ class CajaCobroOrchestrator {
     required String ventaIdSupabase,
     String? direccionCliente,
   })? _emitirComprobanteOverride;
+
   /// Registra la venta localmente de forma atómica e intenta sincronizarla.
   Future<Venta> procesarVenta({
     required List<ItemCarrito> items,
@@ -51,6 +53,7 @@ class CajaCobroOrchestrator {
     String? nombreCliente,
     String? direccionCliente,
     String? orderListId,
+    String? paymentEventId,
     bool? esAdminOverride,
   }) async {
     final bool esAdmin =
@@ -61,7 +64,8 @@ class CajaCobroOrchestrator {
     final idempotencyKey = _generarUuidV4();
     final serieActiva = await _serieActivaParaTipo(tipo);
     final correlativoReservado = await _reservarCorrelativo(serieActiva);
-    if (correlativoReservado != null && correlativoReservado.trim().isNotEmpty) {
+    if (correlativoReservado != null &&
+        correlativoReservado.trim().isNotEmpty) {
       final numeroReservado = VentasCorrelativosHelper.extraerNumeroCorrelativo(
         serieActiva,
         correlativoReservado,
@@ -119,6 +123,12 @@ class CajaCobroOrchestrator {
 
     final (syncSuccess, docId) =
         await ServicioBackend.insertarVentaWaterfall(ventaBase);
+    await _conciliarPagoRecibido(
+      paymentEventId: paymentEventId,
+      ventaId: docId,
+      metodoPago: metodoPago,
+      syncSuccess: syncSuccess,
+    );
     String? sunatHash;
     if (syncSuccess) {
       await ServicioDbLocal.marcarVentaSincronizada(localResult.ventaId);
@@ -148,6 +158,39 @@ class CajaCobroOrchestrator {
           ? 'pendiente_aprobacion'
           : ventaBase.estadoSunat,
     );
+  }
+
+  Future<void> _conciliarPagoRecibido({
+    required String? paymentEventId,
+    required String? ventaId,
+    required MetodoPago metodoPago,
+    required bool syncSuccess,
+  }) async {
+    if (paymentEventId == null ||
+        ventaId == null ||
+        !syncSuccess ||
+        metodoPago != MetodoPago.yapePlin) {
+      return;
+    }
+    try {
+      final conciliado = await ServicioYape.conciliarPaymentEvent(
+        paymentEventId: paymentEventId,
+        ventaId: ventaId,
+      );
+      if (!conciliado) {
+        RegistroApp.warn(
+          'El evento Yape/Plin seleccionado sigue pendiente para cierre de caja',
+          tag: 'YAPE',
+        );
+      }
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Pago recibido no conciliado automáticamente; queda pendiente para cierre de caja',
+        tag: 'YAPE',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   Future<String?> _intentarEmitirSunat({
@@ -235,9 +278,7 @@ class CajaCobroOrchestrator {
         DateTime.now();
 
     return Venta(
-      id: correlativo?.isNotEmpty == true
-          ? correlativo!
-          : row['id'].toString(),
+      id: correlativo?.isNotEmpty == true ? correlativo! : row['id'].toString(),
       correlativo: correlativo,
       fecha: fecha,
       tipoComprobante: (correlativo?.contains('F') ?? false)

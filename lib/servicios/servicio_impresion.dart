@@ -8,6 +8,7 @@ import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/datos/modelos/pedido.dart';
 import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
+import 'package:bipenc/utilidades/alias.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
 import 'impresion/impresion_conexion.dart';
@@ -180,14 +181,17 @@ class ServicioImpresion {
           .eq('id', user.id)
           .maybeSingle();
       if (response != null) {
-        final alias = response['alias'] as String?;
         final nombre = response['nombre'] as String?;
-        return alias ??
-            nombre ??
-            user.email?.split('@').first.toUpperCase() ??
-            'VENDEDOR';
+        final alias = response['alias'] as String?;
+        final base = (nombre != null && nombre.trim().isNotEmpty)
+            ? nombre
+            : (alias ?? user.email?.split('@').first);
+        return Alias.primerNombre(base, fallback: 'Vendedor');
       }
-      return user.email?.split('@').first.toUpperCase() ?? 'VENDEDOR';
+      return Alias.primerNombre(
+        user.email?.split('@').first,
+        fallback: 'Vendedor',
+      );
     } catch (e, st) {
       RegistroApp.warn(
         'No se pudo obtener alias vendedor',

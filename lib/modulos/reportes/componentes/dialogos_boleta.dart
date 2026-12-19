@@ -1,11 +1,48 @@
 import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../servicios/sunat/servicio_sunat.dart';
 
+enum AccionReaperturaComprobante { copiar, anularYReabrir, cancelar }
+
 /// Diálogos y hojas modales reutilizables del módulo de boletas.
 abstract final class DialogosBoleta {
-  /// Muestra el texto monoespaciado de vista previa de un ticket con formato papel.
+  /// Presenta solo las acciones legalmente disponibles para el comprobante.
+  static Future<AccionReaperturaComprobante> mostrarOpcionesReapertura(
+    BuildContext context, {
+    required String correlativo,
+    required bool esNotaVenta,
+    required bool aceptadoSunat,
+  }) async {
+    final res = await showDialog<AccionReaperturaComprobante>(
+      context: context,
+      builder: (ctx) => _DialogoReapertura(
+        correlativo: correlativo,
+        esNotaVenta: esNotaVenta,
+        aceptadoSunat: aceptadoSunat,
+      ),
+    );
+    return res ?? AccionReaperturaComprobante.cancelar;
+  }
+
+  /// Resume el resultado tributario y los datos del documento escaneado.
+  static Future<bool> mostrarValidacionComprobante(
+    BuildContext context, {
+    required Map<String, dynamic> row,
+    required String estadoSunat,
+  }) async {
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _DialogoValidacionComprobante(
+        row: row,
+        estadoSunat: estadoSunat,
+      ),
+    );
+    return res ?? false;
+  }
+
+  /// Muestra el texto monoespaciado de vista previa de un ticket con formato papel térmico.
   static Future<void> mostrarPreviewTicket(
     BuildContext context,
     String text,
@@ -16,38 +53,59 @@ abstract final class DialogosBoleta {
         final cs = Theme.of(ctx).colorScheme;
         return AlertDialog(
           backgroundColor: cs.surface,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
           title: Row(
             children: [
               Icon(Icons.receipt_long_outlined, size: 20, color: cs.primary),
               const SizedBox(width: 8),
-              Text('Vista previa de ticket',
-                  style: TextStyle(color: cs.onSurface, fontSize: 17)),
+              Expanded(
+                child: Text('Vista previa de ticket',
+                    style: TextStyle(color: cs.onSurface, fontSize: 17)),
+              ),
             ],
           ),
           content: Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
             decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: cs.outline.withValues(alpha: 0.3)),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.grey.shade300),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: SingleChildScrollView(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SelectableText(
                   text,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 11.5,
                     height: 1.35,
-                    color: cs.onSurface,
+                    color: Color(0xFF111827),
                   ),
                 ),
               ),
             ),
           ),
           actions: [
+            TextButton.icon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: text));
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(
+                      content: Text('Ticket copiado al portapapeles')),
+                );
+              },
+              icon: const Icon(Icons.copy_outlined, size: 18),
+              label: const Text('Copiar'),
+            ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Cerrar'),
@@ -80,35 +138,6 @@ abstract final class DialogosBoleta {
         ),
       ),
     );
-  }
-
-  /// Solicita confirmación antes de reabrir una Nota de Venta en Caja.
-  static Future<bool> mostrarConfirmacionEdicionNv(
-    BuildContext context, {
-    required String correlativo,
-    required dynamic rawId,
-  }) async {
-    final etiqueta = correlativo.isNotEmpty ? correlativo : 'Ticket #$rawId';
-    final res = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Editar en Caja'),
-        content: Text(
-          'Los productos de $etiqueta se cargarán en Caja para editar y la nota anterior quedará anulada. ¿Continuar?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Continuar'),
-          ),
-        ],
-      ),
-    );
-    return res == true;
   }
 
   /// Solicita el motivo de anulación y si debe enviarse Comunicación de Baja (RA).
@@ -256,4 +285,134 @@ class _DialogoAnulacionBoletaState extends State<_DialogoAnulacionBoleta> {
       ],
     );
   }
+}
+
+class _DialogoReapertura extends StatelessWidget {
+  const _DialogoReapertura({
+    required this.correlativo,
+    required this.esNotaVenta,
+    required this.aceptadoSunat,
+  });
+
+  final String correlativo;
+  final bool esNotaVenta;
+  final bool aceptadoSunat;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Reabrir en Caja'),
+        content: Text(_mensaje),
+        actions: _acciones(context),
+      );
+
+  String get _mensaje {
+    if (aceptadoSunat) {
+      return '$correlativo ya fue aceptado por SUNAT. Se conserva sin cambios; '
+          'para corregirlo use Baja SUNAT (RA/RC) o Nota de Crédito (07).';
+    }
+    return 'Elija si desea copiar sus productos a Caja o anular la versión '
+        'anterior antes de reabrir.';
+  }
+
+  List<Widget> _acciones(BuildContext context) {
+    final options = <Widget>[
+      TextButton(
+        onPressed: () =>
+            Navigator.pop(context, AccionReaperturaComprobante.cancelar),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton.tonal(
+        onPressed: () =>
+            Navigator.pop(context, AccionReaperturaComprobante.copiar),
+        child: const Text('Solo copiar a Caja'),
+      ),
+    ];
+    if (esNotaVenta || !aceptadoSunat) options.add(_botonAnular(context));
+    return options;
+  }
+
+  Widget _botonAnular(BuildContext context) => FilledButton(
+        onPressed: () => Navigator.pop(
+          context,
+          AccionReaperturaComprobante.anularYReabrir,
+        ),
+        child: const Text('Anular anterior y reabrir'),
+      );
+}
+
+class _DialogoValidacionComprobante extends StatelessWidget {
+  const _DialogoValidacionComprobante({
+    required this.row,
+    required this.estadoSunat,
+  });
+
+  final Map<String, dynamic> row;
+  final String estadoSunat;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Validación de comprobante'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: _detalles(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cerrar'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(context, true),
+            icon: const Icon(Icons.visibility_outlined),
+            label: const Text('Vista previa'),
+          ),
+        ],
+      );
+
+  List<Widget> _detalles() {
+    final corr = (row['correlativo'] ?? '').toString();
+    return [
+      _estado(corr),
+      _dato('Comprobante', corr),
+      _dato('RUC / DNI', _valor('documento_cliente')),
+      _dato('Monto', 'S/ ${_valor('total')}'),
+      _dato('Atendió', _resolverVendedor()),
+    ];
+  }
+
+  String _resolverVendedor() {
+    final nombre = _valor('emisor_nombre_completo');
+    return nombre == 'No registrado' ? _valor('alias_vendedor') : nombre;
+  }
+
+  Widget _estado(String corr) {
+    final rawAnulada = row['anulado'];
+    final anulada = rawAnulada == true ||
+        rawAnulada == 1 ||
+        rawAnulada?.toString().toLowerCase() == 'true';
+    final esNv = corr.toUpperCase().startsWith('NV');
+    final valido = estadoSunat.toLowerCase() == 'aceptado';
+    final label = anulada
+        ? 'ANULADO'
+        : esNv
+            ? 'CONTROL INTERNO'
+            : valido
+                ? 'VÁLIDO · ACEPTADO SUNAT'
+                : 'PENDIENTE SUNAT';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+    );
+  }
+
+  String _valor(String key, {String? alternativa}) {
+    final value = (row[key] ?? (alternativa == null ? null : row[alternativa]))
+        ?.toString()
+        .trim();
+    return value == null || value.isEmpty ? 'No registrado' : value;
+  }
+
+  Widget _dato(String label, String value) => Padding(
+      padding: const EdgeInsets.only(bottom: 4), child: Text('$label: $value'));
 }

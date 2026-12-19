@@ -69,7 +69,8 @@ class BotonFigma extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (fondo, frente, borde) = _colores();
+    final cs = Theme.of(context).colorScheme;
+    final (fondo, frente, borde) = _colores(cs);
     final boton = FilledButton(
       onPressed: cargando ? null : onPressed,
       style: FilledButton.styleFrom(
@@ -84,11 +85,11 @@ class BotonFigma extends StatelessWidget {
     return expandir ? SizedBox(width: double.infinity, child: boton) : boton;
   }
 
-  (Color, Color, Color?) _colores() => switch (estilo) {
-        EstiloBotonFigma.primario => (TokensColor.primario, Colors.white, null),
-        EstiloBotonFigma.secundario => (TokensColor.superficie, TokensColor.primario, TokensColor.borde),
+  (Color, Color, Color?) _colores(ColorScheme cs) => switch (estilo) {
+        EstiloBotonFigma.primario => (cs.primary, cs.onPrimary, null),
+        EstiloBotonFigma.secundario => (cs.surface, cs.primary, cs.outline),
         EstiloBotonFigma.cobro => (TokensColor.exito, Colors.white, null),
-        EstiloBotonFigma.peligro => (TokensColor.errorContenedor, TokensColor.errorTexto, null),
+        EstiloBotonFigma.peligro => (cs.errorContainer, cs.onErrorContainer, null),
       };
 
   Widget _contenido(Color frente) {
@@ -126,7 +127,9 @@ class EtiquetaFigma extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (fondo, frente, borde) = _paleta();
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final (fondo, frente, borde) = _paleta(cs, isDark);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: TokensEspacio.xs, vertical: TokensEspacio.xxs),
       decoration: BoxDecoration(
@@ -147,14 +150,42 @@ class EtiquetaFigma extends StatelessWidget {
     );
   }
 
-  (Color, Color, Color?) _paleta() => switch (tono) {
-        TonoEtiquetaFigma.neutro => (TokensColor.superficieElevada, TokensColor.textoSecundario, TokensColor.borde),
-        TonoEtiquetaFigma.marca => (TokensColor.doradoContenedor, TokensColor.doradoTexto, null),
-        TonoEtiquetaFigma.exito => (TokensColor.exitoContenedor, TokensColor.exitoTexto, null),
-        TonoEtiquetaFigma.aviso => (TokensColor.advertenciaContenedor, TokensColor.advertenciaTexto, null),
-        TonoEtiquetaFigma.error => (TokensColor.errorContenedor, TokensColor.errorTexto, null),
-        TonoEtiquetaFigma.info => (TokensColor.infoContenedor, TokensColor.info, null),
-        TonoEtiquetaFigma.activo => (TokensColor.primarioContenedor, TokensColor.primario, null),
+  (Color, Color, Color?) _paleta(ColorScheme cs, bool isDark) => switch (tono) {
+        TonoEtiquetaFigma.neutro => (
+            cs.surfaceContainerHighest,
+            cs.onSurfaceVariant,
+            cs.outline,
+          ),
+        TonoEtiquetaFigma.marca => (
+            isDark ? TokensColor.doradoContenedorOscuro : TokensColor.doradoContenedor,
+            isDark ? TokensColor.advertenciaTextoOscuro : TokensColor.doradoTexto,
+            null,
+          ),
+        TonoEtiquetaFigma.exito => (
+            isDark ? TokensColor.exitoContenedorOscuro : TokensColor.exitoContenedor,
+            isDark ? TokensColor.exitoTextoOscuro : TokensColor.exitoTexto,
+            null,
+          ),
+        TonoEtiquetaFigma.aviso => (
+            isDark ? TokensColor.advertenciaContenedorOscuro : TokensColor.advertenciaContenedor,
+            isDark ? TokensColor.advertenciaTextoOscuro : TokensColor.advertenciaTexto,
+            null,
+          ),
+        TonoEtiquetaFigma.error => (
+            cs.errorContainer,
+            cs.onErrorContainer,
+            null,
+          ),
+        TonoEtiquetaFigma.info => (
+            isDark ? TokensColor.primarioContenedorOscuro : TokensColor.infoContenedor,
+            isDark ? TokensColor.infoTextoOscuro : TokensColor.info,
+            null,
+          ),
+        TonoEtiquetaFigma.activo => (
+            cs.primaryContainer,
+            cs.onPrimaryContainer,
+            null,
+          ),
       };
 }
 

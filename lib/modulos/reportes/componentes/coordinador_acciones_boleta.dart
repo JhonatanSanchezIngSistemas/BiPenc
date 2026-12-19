@@ -184,41 +184,152 @@ abstract final class CoordinadorAccionesBoleta {
     );
   }
 
-  /// Reabre una Nota de Venta en Caja tras confirmar y anular la versión previa.
-  static Future<void> editarNotaVentaEnCaja(
+  /// Abre en Caja los productos de un comprobante según el estado fiscal.
+  static Future<void> editarComprobanteEnCaja(
     BuildContext context, {
     required Map<String, dynamic> row,
+    required Map<String, Map<String, dynamic>> sunatMap,
   }) async {
     final correlativo = (row['correlativo'] ?? '').toString().trim();
-    RegistroApp.info('Editar NV en Caja: $correlativo', tag: 'UX_ACCION');
-    final confirmar = await DialogosBoleta.mostrarConfirmacionEdicionNv(
+    final estadoSunat = _estadoSunat(row, sunatMap, correlativo);
+    final decision = await _mostrarOpcionesReapertura(
       context,
       correlativo: correlativo,
-      rawId: row['id'],
+      aceptadoSunat: estadoSunat == 'aceptado',
     );
-    if (!confirmar || !context.mounted) return;
+    if (!context.mounted || decision == AccionReaperturaComprobante.cancelar) {
+      return;
+    }
+    await _copiarComprobanteEnCaja(
+      context,
+      row: row,
+      correlativo: correlativo,
+      estadoSunat: estadoSunat,
+      decision: decision,
+    );
+  }
+
+  static Future<AccionReaperturaComprobante> _mostrarOpcionesReapertura(
+    BuildContext context, {
+    required String correlativo,
+    required bool aceptadoSunat,
+  }) =>
+      DialogosBoleta.mostrarOpcionesReapertura(
+        context,
+        correlativo: correlativo,
+        esNotaVenta: correlativo.toUpperCase().startsWith('NV'),
+        aceptadoSunat: aceptadoSunat,
+      );
+
+  static String _estadoSunat(
+    Map<String, dynamic> row,
+    Map<String, Map<String, dynamic>> sunatMap,
+    String correlativo,
+  ) =>
+      (sunatMap[correlativo]?['estado_sunat'] ?? row['estado_sunat'] ?? '')
+          .toString()
+          .toLowerCase();
+
+  static Future<void> _copiarComprobanteEnCaja(
+    BuildContext context, {
+    required Map<String, dynamic> row,
+    required String correlativo,
+    required String estadoSunat,
+    required AccionReaperturaComprobante decision,
+  }) async {
     final items = await BoletaNvEdicionHelper.reconstruirItemsParaCaja(row);
     if (!context.mounted) return;
     if (items.isEmpty) {
-      mostrarAviso(
-        context,
-        'No se encontraron productos en esta nota de venta',
-        tipo: TipoAvisoBoleta.advertencia,
-      );
+      mostrarAviso(context, 'No se encontraron productos para copiar');
       return;
     }
-    final anuladaOk =
-        await BoletaNvEdicionHelper.anularNvParaEdicion(row, correlativo);
-    if (!context.mounted) return;
-    if (!anuladaOk) {
-      mostrarAviso(
-        context,
-        'No se pudo anular la nota de venta localmente',
-        tipo: TipoAvisoBoleta.error,
-      );
+    final puedeContinuar = await _confirmarAccionDeAnulacion(
+      context,
+      row,
+      correlativo,
+      estadoSunat,
+      decision,
+    );
+    if (!context.mounted || !puedeContinuar) {
       return;
     }
     BoletaNvEdicionHelper.cargarItemsYIrACaja(context, row, items);
+  }
+
+  static Future<bool> _confirmarAccionDeAnulacion(
+    BuildContext context,
+    Map<String, dynamic> row,
+    String correlativo,
+    String estadoSunat,
+    AccionReaperturaComprobante decision,
+  ) async {
+    if (decision != AccionReaperturaComprobante.anularYReabrir) return true;
+    final anulada = await _anularComprobanteAnterior(
+      context,
+      row,
+      correlativo,
+      estadoSunat,
+    );
+    return context.mounted && anulada;
+  }
+
+  static Future<bool> _anularComprobanteAnterior(
+    BuildContext context,
+    Map<String, dynamic> row,
+    String correlativo,
+    String estadoSunat,
+  ) async {
+    if (correlativo.toUpperCase().startsWith('NV')) {
+      return BoletaNvEdicionHelper.anularNvParaEdicion(row, correlativo);
+    }
+    return _anularComprobanteFiscal(context, row, correlativo, estadoSunat);
+  }
+
+  static Future<bool> _anularComprobanteFiscal(
+    BuildContext context,
+    Map<String, dynamic> row,
+    String correlativo,
+    String estadoSunat,
+  ) async {
+    final id = row['id'] as int?;
+    if (estadoSunat == 'aceptado') {
+      return _rechazarAnulacionFiscal(context);
+    }
+    if (id == null) return _rechazarVentaSinId(context);
+    final result = await BoletaAccionesServicio.anularLocalYNube(
+      ventaId: id,
+      correlativo: correlativo,
+      motivo: 'Reabierta para edición y reemplazo en Caja',
+    );
+    if (!context.mounted) return false;
+    return result.localOk || _mostrarErrorAnulacionFiscal(context);
+  }
+
+  static bool _rechazarAnulacionFiscal(BuildContext context) {
+    mostrarAviso(
+      context,
+      'Un comprobante aceptado por SUNAT no se puede anular localmente.',
+      tipo: TipoAvisoBoleta.error,
+    );
+    return false;
+  }
+
+  static bool _rechazarVentaSinId(BuildContext context) {
+    mostrarAviso(
+      context,
+      'No se pudo identificar el comprobante anterior',
+      tipo: TipoAvisoBoleta.error,
+    );
+    return false;
+  }
+
+  static bool _mostrarErrorAnulacionFiscal(BuildContext context) {
+    mostrarAviso(
+      context,
+      'No se pudo anular el comprobante anterior',
+      tipo: TipoAvisoBoleta.error,
+    );
+    return false;
   }
 
   static bool _validarPermitidoImprimir(

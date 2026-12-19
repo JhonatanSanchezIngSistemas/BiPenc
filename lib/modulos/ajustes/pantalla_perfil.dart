@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:bipenc/base/tema_controller.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
@@ -33,6 +34,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   bool _savingProfile = false;
   bool _savingPass = false;
   bool _savingEmail = false;
+  String? _appVersion;
 
   String get _email => ServicioBackend.emailUsuarioActual;
 
@@ -44,6 +46,18 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      _appVersion = '${packageInfo.version}+${packageInfo.buildNumber}';
+    } catch (e, st) {
+      RegistroApp.warn(
+        'No se pudo cargar la versión en Mi Cuenta',
+        tag: 'PERFIL',
+        error: e,
+        stackTrace: st,
+      );
+      _appVersion = null;
+    }
     final perfil = await ServicioSesion().obtenerPerfil(forceRefresh: true);
     if (!mounted) return;
     final rawAlias = (perfil?.alias ?? '').trim();
@@ -276,6 +290,21 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           children: [
             _tarjetaApariencia(context),
             const SizedBox(height: 16),
+            if (_appVersion != null)
+              Card(
+                color: esquema.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: esquema.outline),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.info_outline),
+                  title: const Text('Versión de BiPenc'),
+                  subtitle: Text(_appVersion!),
+                  trailing: const Text('INSTALADA'),
+                ),
+              ),
+            if (_appVersion != null) const SizedBox(height: 16),
             Card(
               color: esquema.surface,
               shape: RoundedRectangleBorder(

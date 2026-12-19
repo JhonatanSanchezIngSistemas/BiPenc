@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
+import 'package:bipenc/servicios/servicio_yape.dart';
+import 'package:bipenc/servicios/yape_qr_helper.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/ui/modales/modal_escaner.dart';
 
 /// Selector compacto de método de pago para el Paso 1 de [PanelCobro].
 class SelectorPago extends StatelessWidget {
@@ -12,6 +16,8 @@ class SelectorPago extends StatelessWidget {
   final void Function(double value) onQuickAmount;
   final void Function(MetodoPago metodo) onMetodoChange;
   final VoidCallback onConfirmVuelto;
+  final ValueChanged<String>? onPaymentEventSelected;
+  final String? selectedPaymentEventId;
 
   /// Crea el selector de método de pago sin scroll interno.
   const SelectorPago({
@@ -24,6 +30,8 @@ class SelectorPago extends StatelessWidget {
     required this.onQuickAmount,
     required this.onMetodoChange,
     required this.onConfirmVuelto,
+    this.onPaymentEventSelected,
+    this.selectedPaymentEventId,
   });
 
   @override
@@ -41,7 +49,21 @@ class SelectorPago extends StatelessWidget {
           const SizedBox(height: 10),
           _buildVueltoRow(cs, isDark),
         ] else
-          _buildMensajeDigital(cs, pos.metodoPago),
+          _buildMensajeDigital(context, cs, pos.metodoPago),
+        if (selectedPaymentEventId != null &&
+            pos.metodoPago == MetodoPago.yapePlin)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Pago recibido seleccionado',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: cs.primary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -295,9 +317,7 @@ class SelectorPago extends StatelessWidget {
 
   Widget _buildCheckVuelto(ColorScheme cs, Color exitoColor) {
     return Material(
-      color: vueltoConfirmado
-          ? exitoColor.withValues(alpha: 0.14)
-          : cs.surface,
+      color: vueltoConfirmado ? exitoColor.withValues(alpha: 0.14) : cs.surface,
       borderRadius: TokensRadio.sm,
       child: InkWell(
         borderRadius: TokensRadio.sm,
@@ -355,15 +375,20 @@ class SelectorPago extends StatelessWidget {
     );
   }
 
-  Widget _buildMensajeDigital(ColorScheme cs, MetodoPago metodo) {
+  Widget _buildMensajeDigital(
+    BuildContext context,
+    ColorScheme cs,
+    MetodoPago metodo,
+  ) {
     final esYape = metodo == MetodoPago.yapePlin;
     final texto = esYape
         ? 'Confirma recepción en Yape/Plin antes de avanzar'
         : 'Confirma aprobación en el terminal POS antes de avanzar';
-    final icono = esYape ? Icons.qr_code_2_outlined : Icons.credit_card_outlined;
+    final icono =
+        esYape ? Icons.qr_code_2_outlined : Icons.credit_card_outlined;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest,
         borderRadius: TokensRadio.md,
@@ -383,8 +408,178 @@ class SelectorPago extends StatelessWidget {
               ),
             ),
           ),
+          if (esYape) ...[
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              onPressed: () => _mostrarQrYape(context),
+              icon: const Icon(Icons.qr_code_2, size: 18),
+              label: const Text('QR Yape'),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Future<void> _mostrarQrYape(BuildContext context) async {
+    final baseQr = await _obtenerQrBase(context);
+    if (!context.mounted || baseQr == null) return;
+    final selectedId = await _abrirDialogoQr(context, baseQr);
+    if (selectedId != null && context.mounted) {
+      onPaymentEventSelected?.call(selectedId);
+    }
+  }
+
+  Future<String?> _obtenerQrBase(BuildContext context) async {
+    final storedQr = await YapeQrHelper.obtenerQrBase();
+    if (!context.mounted || storedQr != null) return storedQr;
+    final scanned = await openScanner(
+      context,
+      title: 'Escanear QR base de Yape',
+    );
+    if (!context.mounted || scanned == null || scanned.trim().isEmpty) {
+      return null;
+    }
+    await YapeQrHelper.guardarQrBase(scanned);
+    return scanned.trim();
+  }
+
+  Future<String?> _abrirDialogoQr(
+    BuildContext context,
+    String baseQr,
+  ) {
+    final dynamicQr = YapeQrHelper.construirQrDinamico(baseQr, pos.totalCobrar);
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _QrYapePaymentDialog(
+        qr: dynamicQr,
+        total: pos.totalCobrar,
+        onChangeQr: () => _cambiarQrBase(dialogContext, context),
+      ),
+    );
+  }
+
+  Future<void> _cambiarQrBase(
+    BuildContext dialogContext,
+    BuildContext context,
+  ) async {
+    Navigator.pop(dialogContext);
+    final scanned = await openScanner(
+      context,
+      title: 'Actualizar QR base de Yape',
+    );
+    if (scanned == null || scanned.trim().isEmpty) return;
+    await YapeQrHelper.guardarQrBase(scanned);
+  }
+}
+
+class _QrYapePaymentDialog extends StatelessWidget {
+  const _QrYapePaymentDialog({
+    required this.qr,
+    required this.total,
+    required this.onChangeQr,
+  });
+
+  final String qr;
+  final double total;
+  final VoidCallback onChangeQr;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text('Yape • S/ ${total.toStringAsFixed(2)}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: QrImageView(data: qr, size: 220),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Escanea desde Yape o Plin para cobrar el monto exacto.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              _PaymentEventOptions(total: total),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: onChangeQr,
+            child: const Text('Cambiar QR'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Listo'),
+          ),
+        ],
+      );
+}
+
+class _PaymentEventOptions extends StatefulWidget {
+  const _PaymentEventOptions({required this.total});
+
+  final double total;
+
+  @override
+  State<_PaymentEventOptions> createState() => _PaymentEventOptionsState();
+}
+
+class _PaymentEventOptionsState extends State<_PaymentEventOptions> {
+  late final Stream<List<Map<String, dynamic>>> _events =
+      ServicioYape.streamPaymentEventsDelDia(DateTime.now());
+
+  @override
+  Widget build(BuildContext context) =>
+      StreamBuilder<List<Map<String, dynamic>>>(
+        stream: _events,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Text('No se pudieron cargar los pagos recibidos.');
+          }
+          final events = snapshot.data ?? const [];
+          if (events.isEmpty) return const Text('Esperando pago recibido…');
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Pagos recibidos hoy',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              for (final event in events) _buildEventButton(context, event),
+            ],
+          );
+        },
+      );
+
+  Widget _buildEventButton(
+    BuildContext context,
+    Map<String, dynamic> event,
+  ) {
+    final compatible =
+        ServicioYape.montosCoincidenPaymentEvent(event['monto'], widget.total);
+    final amount = (event['monto'] as num?)?.toDouble() ?? 0;
+    final sender = (event['remitente'] ?? 'Cliente').toString();
+    final wallet = (event['wallet'] ?? 'Pago').toString();
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text('$sender · $wallet', maxLines: 1),
+      subtitle: Text('S/ ${amount.toStringAsFixed(2)}'),
+      trailing: Icon(
+        compatible ? Icons.check_circle_outline : Icons.block_outlined,
+      ),
+      enabled: compatible,
+      onTap: compatible
+          ? () => Navigator.pop(context, event['id']?.toString())
+          : null,
     );
   }
 }

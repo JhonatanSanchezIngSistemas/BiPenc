@@ -78,8 +78,23 @@ class ServicioDatosTableroAdmin {
     }
   }
 
-  /// Obtiene los registros recientes de auditoría local.
-  Future<List<Map<String, dynamic>>> cargarAuditoriaLocal({int limit = 50}) {
-    return ServicioDbLocal.obtenerAuditLogs(limit: limit);
+  static const _accionesRuido = {
+    'REIMPRESION',
+    'ELIMINAR_ITEM',
+    'CONSULTA_DNI',
+    'CONSULTA_RUC',
+    'IMPRESION',
+  };
+
+  /// Obtiene los registros más importantes de auditoría local.
+  Future<List<Map<String, dynamic>>> cargarAuditoriaLocal({
+    int limit = 50,
+  }) async {
+    final rows = await ServicioDbLocal.obtenerAuditLogs(limit: limit * 3);
+    final filtrados = rows.where((row) {
+      final accion = (row['accion'] ?? '').toString().trim().toUpperCase();
+      return accion.isNotEmpty && !_accionesRuido.contains(accion);
+    });
+    return filtrados.take(limit).toList();
   }
 }

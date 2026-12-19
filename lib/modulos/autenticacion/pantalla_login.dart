@@ -128,7 +128,19 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 
   Future<void> _authenticateBiometric() async {
-    if (_isAuthenticating || !_biometria.soportaBiometriaMovil()) return;
+    if (_isAuthenticating || !_hasSession || !_biometria.soportaBiometriaMovil()) {
+      return;
+    }
+    final sesion = await ServicioBackend.obtenerSesionActual();
+    if (!mounted) return;
+    if (sesion == null) {
+      setState(() {
+        _hasSession = false;
+        _errorMensaje =
+            'Tu sesión está cerrada. Inicia sesión con tu DNI/usuario y contraseña.';
+      });
+      return;
+    }
     if (!await _biometria.puedeVerificarBiometria() || !mounted) return;
     setState(() => _isAuthenticating = true);
     final resultado = await _biometria.autenticarSesion();
@@ -180,14 +192,27 @@ class _PantallaLoginState extends State<PantallaLogin> {
 
   Future<void> _ingresarApp() async {
     if (!mounted) return;
+    final sesion = await ServicioBackend.obtenerSesionActual();
+    if (!mounted) return;
+    if (sesion == null && ServicioBackend.usuarioActualId == null) {
+      ServicioSesion().limpiarSesion();
+      setState(() {
+        _hasSession = false;
+        _errorMensaje =
+            'Tu sesión está cerrada. Inicia sesión con tu DNI/usuario y contraseña.';
+      });
+      return;
+    }
     if (ServicioSesion().perfil == null) {
       await ServicioSesion().obtenerPerfil(forceRefresh: true);
     }
     if (!mounted) return;
-    if (ServicioSesion().perfil == null) {
+    final perfil = ServicioSesion().perfil;
+    if (perfil == null || perfil.id == 'guest') {
+      ServicioSesion().limpiarSesion();
       setState(() {
         _errorMensaje =
-            'No se pudo cargar tu perfil. Inicia sesión nuevamente.';
+            'No se pudo validar tu perfil. Inicia sesión nuevamente.';
       });
       return;
     }

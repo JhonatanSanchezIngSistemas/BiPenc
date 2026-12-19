@@ -30,6 +30,25 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
   String? _error;
   String _moduloActivo = 'TODOS';
   String _busqueda = '';
+  bool _soloImportantes = true;
+
+  static const _clavesImportantes = [
+    'ANUL',
+    'BAJA',
+    'CIERRE',
+    'REABRIR',
+    'DELETE',
+    'PRECIO',
+    'STOCK',
+    'CORRELATIV',
+    'CONFIG',
+    'PIN',
+    'USUARIO',
+    'ELIMINAR',
+    'SIN_STOCK',
+    'DESCUENTO',
+    'ERROR',
+  ];
 
   @override
   void initState() {
@@ -113,8 +132,9 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
 
   List<Map<String, dynamic>> get _logsFiltrados {
     final q = _busqueda.trim().toLowerCase();
-    if (q.isEmpty) return _logs;
     return _logs.where((row) {
+      if (_soloImportantes && !_esEventoImportante(row)) return false;
+      if (q.isEmpty) return true;
       final texto = [
         row['usuario_nombre'],
         row['rol'],
@@ -128,6 +148,15 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
     }).toList();
   }
 
+  bool _esEventoImportante(Map<String, dynamic> row) {
+    final texto = [
+      row['operacion'],
+      row['tabla'],
+      row['detalle'],
+    ].map((e) => (e ?? '').toString().toUpperCase()).join(' ');
+    return _clavesImportantes.any(texto.contains);
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _logsFiltrados;
@@ -135,6 +164,16 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
       appBar: AppBar(
         title: const Text('Logs y Auditoría'),
         actions: [
+          IconButton(
+            tooltip: _soloImportantes
+                ? 'Mostrando solo importantes (toca para ver todos)'
+                : 'Mostrando todos (toca para filtrar importantes)',
+            icon: Icon(
+              _soloImportantes ? Icons.filter_alt : Icons.filter_alt_outlined,
+            ),
+            onPressed: () =>
+                setState(() => _soloImportantes = !_soloImportantes),
+          ),
           IconButton(
             tooltip: 'Purgar logs > 90 días',
             icon: const Icon(Icons.cleaning_services_outlined),

@@ -27,6 +27,7 @@ abstract class ProveedorBackend {
   });
   Future<String?> obtenerVersionMinima();
   Future<String?> subirImagen(File imageFile);
+  Future<void> eliminarImagenPorUrl(String? publicUrl);
   Future<String?> subirAvatarPerfil(File imageFile);
   Future<Perfil?> obtenerPerfil();
   Future<bool> actualizarPerfil({
@@ -147,6 +148,10 @@ class ProveedorSupabase implements ProveedorBackend {
   @override
   Future<String?> subirImagen(File imageFile) =>
       ServicioSupabase.subirImagen(imageFile);
+
+  @override
+  Future<void> eliminarImagenPorUrl(String? publicUrl) =>
+      ServicioSupabase.eliminarImagenPorUrl(publicUrl);
 
   @override
   Future<String?> subirAvatarPerfil(File imageFile) =>
@@ -481,6 +486,9 @@ class ProveedorOracle implements ProveedorBackend {
   Future<String?> subirImagen(File imageFile) => _noImplementado();
 
   @override
+  Future<void> eliminarImagenPorUrl(String? publicUrl) async {}
+
+  @override
   Future<String?> subirAvatarPerfil(File imageFile) => _noImplementado();
 
   @override
@@ -667,6 +675,9 @@ class ServicioBackend {
 
   static Future<String?> subirImagen(File imageFile) =>
       _proveedor.subirImagen(imageFile);
+
+  static Future<void> eliminarImagenPorUrl(String? publicUrl) =>
+      _proveedor.eliminarImagenPorUrl(publicUrl);
 
   static Future<String?> subirAvatarPerfil(File imageFile) =>
       _proveedor.subirAvatarPerfil(imageFile);

@@ -26,14 +26,17 @@ class ProveedorCaja extends ChangeNotifier {
   final CajaPagoState _pago = CajaPagoState();
   late final CajaLiveSync _liveSync;
 
-  final List<List<ItemCarrito>> _carritos = List.generate(maxClientes, (_) => []);
-  final List<Cliente?> _clientes = List.filled(maxClientes, null, growable: false);
+  final List<List<ItemCarrito>> _carritos =
+      List.generate(maxClientes, (_) => []);
+  final List<Cliente?> _clientes =
+      List.filled(maxClientes, null, growable: false);
 
   int _carritoActivoIndex = 0;
   String? _orderListId;
   String? _orderFotoUrl;
   bool _isLoadingDocument = false;
   bool _cajaEnabled = false;
+  String? _paymentEventId;
 
   ProveedorCaja({
     bool testMode = false,
@@ -69,8 +72,10 @@ class ProveedorCaja extends ChangeNotifier {
   String? get orderFotoUrl => _orderFotoUrl;
   bool get hasPedidoActivo => _orderListId != null;
 
-  bool isCartEmpty(int index) => index < 0 || index >= maxClientes || _carritos[index].isEmpty;
-  int cartItemCount(int index) => index >= 0 && index < maxClientes ? _carritos[index].length : 0;
+  bool isCartEmpty(int index) =>
+      index < 0 || index >= maxClientes || _carritos[index].isEmpty;
+  int cartItemCount(int index) =>
+      index >= 0 && index < maxClientes ? _carritos[index].length : 0;
 
   /// Calcula el total monetario del carrito en [index] sin cambiar el carrito activo.
   double cartTotal(int index) {
@@ -121,7 +126,8 @@ class ProveedorCaja extends ChangeNotifier {
     return list.isNotEmpty ? list.first : null;
   }
 
-  Future<void> vincularCodigo(String codigo, Producto producto, {String? variante}) =>
+  Future<void> vincularCodigo(String codigo, Producto producto,
+          {String? variante}) =>
       _busqueda.vincularCodigo(codigo, producto, variante: variante);
 
   Future<void> corregirVinculo(
@@ -130,7 +136,8 @@ class ProveedorCaja extends ChangeNotifier {
     Producto productoNuevo, {
     String? variante,
   }) =>
-      _busqueda.corregirVinculo(codigo, productoAntiguo, productoNuevo, variante: variante);
+      _busqueda.corregirVinculo(codigo, productoAntiguo, productoNuevo,
+          variante: variante);
 
   Future<void> buscarDocumentoCliente(String numero) async {
     final normalized = numero.trim();
@@ -146,28 +153,34 @@ class ProveedorCaja extends ChangeNotifier {
     }
   }
 
-  Future<List<Producto>> buscarProductos(String query) => _busqueda.buscarProductos(query);
+  Future<List<Producto>> buscarProductos(String query) =>
+      _busqueda.buscarProductos(query);
 
   // ── OPERACIONES DE CARRITO ──────────────────────────────────────────────────
-  Future<void> agregarProducto(Producto product, {int cantidad = 1, Presentacion? presentacion}) async {
+  Future<void> agregarProducto(Producto product,
+      {int cantidad = 1, Presentacion? presentacion}) async {
     if (await _busqueda.bloquearPorStock(product)) {
       _busqueda.notificarStockBloqueado(product);
       return;
     }
     final selectedPres = presentacion ??
-        (product.presentaciones.isNotEmpty ? product.presentaciones.first : Presentacion.unit);
+        (product.presentaciones.isNotEmpty
+            ? product.presentaciones.first
+            : Presentacion.unit);
     CajaCarritoHelper.upsertItemCarrito(items, product, selectedPres, cantidad);
     _notificarYSincronizar();
   }
 
   void agregarProductoGenerico({String? nombre, double? precio}) {
-    items.insert(0, CajaCarritoHelper.crearItemGenerico(nombre: nombre, precio: precio));
+    items.insert(
+        0, CajaCarritoHelper.crearItemGenerico(nombre: nombre, precio: precio));
     _notificarYSincronizar();
   }
 
   void cargarDesdePedido(Pedido pedido) {
     setCliente(Cliente(nombre: pedido.clienteNombre, documento: ''));
-    CajaCarritoHelper.cargarItemsDesdePedido(_carritos[_carritoActivoIndex], pedido);
+    CajaCarritoHelper.cargarItemsDesdePedido(
+        _carritos[_carritoActivoIndex], pedido);
     attachOrderLink(
       orderId: pedido.id,
       fotoUrl: pedido.fotosUrls.isNotEmpty ? pedido.fotosUrls.first : null,
@@ -217,18 +230,24 @@ class ProveedorCaja extends ChangeNotifier {
   void toggleMayorista(int index) => setTipoPrecio(index, 'WHOLESALE');
 
   void setTipoPrecio(int index, String tipo) {
-    if (CajaCarritoHelper.cambiarTipoPrecio(items, index, tipo)) _notificarYSincronizar();
+    if (CajaCarritoHelper.cambiarTipoPrecio(items, index, tipo)) {
+      _notificarYSincronizar();
+    }
   }
 
   Future<void> eliminarItem(int index) async {
     if (index < 0 || index >= items.length) return;
     final removed = items.removeAt(index);
     _notificarYSincronizar();
-    unawaited(CajaCarritoHelper.logAudit('ELIMINAR_ITEM', detalle: '${removed.producto.nombre} x${removed.cantidad}'));
+    unawaited(CajaCarritoHelper.logAudit('ELIMINAR_ITEM',
+        detalle: '${removed.producto.nombre} x${removed.cantidad}'));
   }
 
   void editarItemGenerico(int index, String nuevoNombre, double nuevoPrecio) {
-    if (CajaCarritoHelper.editarItemGenerico(items, index, nuevoNombre, nuevoPrecio)) _notificarYSincronizar();
+    if (CajaCarritoHelper.editarItemGenerico(
+        items, index, nuevoNombre, nuevoPrecio)) {
+      _notificarYSincronizar();
+    }
   }
 
   void vaciarCarrito() {
@@ -248,7 +267,8 @@ class ProveedorCaja extends ChangeNotifier {
   double get montoRecibido => _pago.montoRecibido;
   double get vuelto => _pago.vuelto(items);
   double? get vueltoCalculado => _pago.vueltoCalculado(items);
-  bool get canCheckout => _pago.canCheckout(items, cobroHabilitado: cobroHabilitado);
+  bool get canCheckout =>
+      _pago.canCheckout(items, cobroHabilitado: cobroHabilitado);
 
   void setMetodoPago(MetodoPago metodo) {
     _pago.setMetodoPago(metodo, items);
@@ -258,6 +278,10 @@ class ProveedorCaja extends ChangeNotifier {
   void setMontoRecibido(double monto) {
     _pago.montoRecibido = monto;
     notifyListeners();
+  }
+
+  void setPaymentEventId(String? id) {
+    _paymentEventId = id;
   }
 
   void attachOrderLink({String? orderId, String? fotoUrl}) {
@@ -278,6 +302,8 @@ class ProveedorCaja extends ChangeNotifier {
     String? nombreCliente,
   }) async {
     if (!canCheckout) return null;
+    final paymentEventId = _paymentEventId;
+    _paymentEventId = null;
     return _cobro.procesarVenta(
       items: items,
       totalCobrar: totalCobrar,
@@ -291,18 +317,22 @@ class ProveedorCaja extends ChangeNotifier {
       nombreCliente: nombreCliente,
       direccionCliente: clienteActivo?.direccion,
       orderListId: _orderListId,
+      paymentEventId: paymentEventId,
     );
   }
 
   void finalizarVentaYLimpiar() {
     vaciarCarrito();
     _pago.reset();
+    _paymentEventId = null;
     clearOrderLink();
     notifyListeners();
   }
 
-  Future<List<Venta>> obtenerUltimosTickets({int limit = 30}) => _cobro.obtenerUltimosTickets(limit: limit);
+  Future<List<Venta>> obtenerUltimosTickets({int limit = 30}) =>
+      _cobro.obtenerUltimosTickets(limit: limit);
 
-  static List<Venta> mapRowsToVentas(List<Map<String, dynamic>> rows, {double ivaRate = 0.18}) =>
+  static List<Venta> mapRowsToVentas(List<Map<String, dynamic>> rows,
+          {double ivaRate = 0.18}) =>
       CajaCobroOrchestrator.mapRowsToVentas(rows, ivaRate: ivaRate);
 }

@@ -1,4 +1,5 @@
 import 'package:bipenc/datos/logica/calculador_fiscal.dart';
+import 'package:bipenc/utilidades/alias.dart';
 import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 
@@ -128,7 +129,7 @@ class ImpresionPreview {
       sb.writeln('${ImpresionFormato.labelDocumento(dniRuc)}: $dniRuc');
     }
     if (vendedor != null && vendedor.trim().isNotEmpty) {
-      sb.writeln('Atendido: ${vendedor.trim().toUpperCase()}');
+      sb.writeln('Atendido: ${Alias.primerNombre(vendedor)}');
     }
     if (metodoPago != null && metodoPago.isNotEmpty) {
       sb.writeln('Pago: ${ImpresionFormato.labelMetodoPago(metodoPago)}');

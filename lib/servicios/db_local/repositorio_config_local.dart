@@ -33,15 +33,18 @@ class RepositorioConfigLocal {
     required int ultimoNumero,
   }) async {
     final db = await _obtenerDb();
-    await db.insert(
-      'config_correlativos',
-      {
+    await db.transaction((txn) async {
+      await txn.delete(
+        'config_correlativos',
+        where: 'tipo_documento = ?',
+        whereArgs: [tipoDoc],
+      );
+      await txn.insert('config_correlativos', {
         'tipo_documento': tipoDoc,
         'serie': serie,
         'ultimo_numero': ultimoNumero,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+      });
+    });
   }
 
   /// Consulta la configuración de correlativo para [tipoDoc].
@@ -72,8 +75,9 @@ class RepositorioConfigLocal {
     await db.transaction((txn) async {
       await txn.delete('config_correlativos');
       for (final r in rows) {
+        final tipo = r['tipo_documento']?.toString();
         await txn.insert('config_correlativos', {
-          'tipo_documento': r['tipo_documento'],
+          'tipo_documento': tipo == 'NV' ? '00' : tipo,
           'serie': r['serie'],
           'ultimo_numero': r['ultimo_numero'],
         });

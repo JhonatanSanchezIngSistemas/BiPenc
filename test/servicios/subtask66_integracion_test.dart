@@ -60,6 +60,14 @@ class _SpyProveedorBackend extends mock_backend.MockProveedorBackend {
   }
 
   @override
+  Future<SesionBackend?> obtenerSesionActual() async {
+    if (perfilResponse != null) {
+      return SesionBackend(id: perfilResponse!.id, email: 'test@bipenc.pe');
+    }
+    return null;
+  }
+
+  @override
   Future<bool?> verificarPinAdmin(String pin) async {
     callsPinAdmin++;
     return pinAdminResponse;

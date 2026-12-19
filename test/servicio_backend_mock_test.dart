@@ -19,6 +19,9 @@ class MockProveedorBackend implements ProveedorBackend {
   int llamadasInsertarVenta = 0;
   bool tieneConexion = true;
 
+  @override
+  Future<void> eliminarImagenPorUrl(String? publicUrl) async {}
+
   static Producto productoMock({
     String id = 'MOCK001',
     String nombre = 'Producto Mock',
@@ -191,8 +194,7 @@ class MockProveedorBackend implements ProveedorBackend {
   @override
   Future<void> upsertCarritoEnVivo(Map<String, dynamic> payload) async {}
   @override
-  Stream<List<Map<String, dynamic>>> streamProductos() =>
-      Stream.value([]);
+  Stream<List<Map<String, dynamic>>> streamProductos() => Stream.value([]);
 }
 
 // ── Tests ────────────────────────────────────────────────────────────────────
@@ -273,8 +275,7 @@ void main() {
         vuelto: 0.0,
       );
 
-      final (ok, docId) =
-          await ServicioBackend.insertarVentaWaterfall(venta);
+      final (ok, docId) = await ServicioBackend.insertarVentaWaterfall(venta);
       expect(ok, isTrue);
       expect(docId, startsWith('MOCK-DOC-'));
       expect(mockBackend.llamadasInsertarVenta, 1);
@@ -298,8 +299,7 @@ void main() {
         vuelto: 0.0,
       );
 
-      final (ok, docId) =
-          await ServicioBackend.insertarVentaWaterfall(venta);
+      final (ok, docId) = await ServicioBackend.insertarVentaWaterfall(venta);
       expect(ok, isFalse);
       expect(docId, isNull);
     });
@@ -349,7 +349,8 @@ void main() {
     });
 
     test('5 carritos aislados sin interferencia', () async {
-      final p1 = MockProveedorBackend.productoMock(id: 'P1', nombre: 'Cuaderno');
+      final p1 =
+          MockProveedorBackend.productoMock(id: 'P1', nombre: 'Cuaderno');
       final p2 = MockProveedorBackend.productoMock(id: 'P2', nombre: 'Lápiz');
 
       await pos.agregarProducto(p1, cantidad: 2); // carrito 0

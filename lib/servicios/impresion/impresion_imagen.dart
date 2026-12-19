@@ -46,7 +46,8 @@ class ImpresionImagen {
       if (src == null) return null;
 
       final cropped = _recortarMargenesVacios(src);
-      // Ancho multiplo de 8 (sin bordes blancos): 168px (80mm) / 136px (58mm).
+      // Ancho multiplo de 8 sin padding de 576px (evita saturar el buffer Bluetooth SPP).
+      // El centrado en papel lo ejecuta la impresora con ESC a 1.
       final logoW = is80mm ? 168 : 136;
       final scaled = img.copyResize(
         cropped,
@@ -59,10 +60,19 @@ class ImpresionImagen {
 
       final gray = img.grayscale(canvas);
       final bands = empaquetarGsV0Franjas(gray, bandHeight: 16);
+      // Centrado por margen izquierdo de hardware (GS L) sin padding 576px:
+      // evita saturar Bluetooth SPP y evita doble desplazamiento con ESC a 1.
+      final leftMargin = is80mm ? ((576 - logoW) ~/ 2) : ((384 - logoW) ~/ 2);
       final frames = <List<int>>[
-        <int>[0x1B, 0x61, 0x01],
+        <int>[
+          0x1B, 0x61, 0x00,
+          0x1D, 0x4C, leftMargin & 0xFF, (leftMargin >> 8) & 0xFF,
+        ],
         ...bands,
-        <int>[0x1B, 0x61, 0x00],
+        <int>[
+          0x1D, 0x4C, 0x00, 0x00,
+          0x1B, 0x61, 0x00,
+        ],
       ];
       if (is80mm) {
         _cachedLogoFrames80 = frames;

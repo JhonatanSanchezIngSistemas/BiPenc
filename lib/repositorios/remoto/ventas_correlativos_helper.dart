@@ -23,11 +23,11 @@ class VentasCorrelativosHelper {
         tag: 'CORRELATIVO',
       );
       final res = await _client
-          .rpc('generar_correlativo', params: {'alias': alias})
-          .maybeSingle();
+          .rpc('generar_correlativo', params: {'alias': alias}).maybeSingle();
       if (res != null && res['correlativo'] != null) {
         final corrResult = res['correlativo'].toString();
-        RegistroApp.info('Correlativo generado por RPC: $corrResult', tag: 'CORRELATIVO');
+        RegistroApp.info('Correlativo generado por RPC: $corrResult',
+            tag: 'CORRELATIVO');
         return corrResult;
       }
       throw Exception('RPC retornó respuesta vacía');
@@ -70,7 +70,8 @@ class VentasCorrelativosHelper {
           .limit(50);
       return (res as List).cast<Map<String, dynamic>>();
     } catch (e) {
-      RegistroApp.error('Error obteniendo config_correlativos', tag: 'CORR', error: e);
+      RegistroApp.error('Error obteniendo config_correlativos',
+          tag: 'CORR', error: e);
       return [];
     }
   }
@@ -81,27 +82,25 @@ class VentasCorrelativosHelper {
     required int ultimoNumero,
   }) async {
     try {
-      final payload = {
-        'tipo_documento': tipoDocumento,
-        'serie': serie,
-        'ultimo_numero': ultimoNumero,
-      };
-      try {
-        await _client
-            .from('config_correlativos')
-            .upsert(payload, onConflict: 'tipo_documento,serie');
-      } on PostgrestException catch (e) {
-        RegistroApp.warn(
-          'Upsert correlativo con conflict compuesto falló, reintentando simple',
-          tag: 'CORR',
-          error: e,
-        );
-        await _client
-            .from('config_correlativos')
-            .upsert(payload, onConflict: 'tipo_documento');
+      final result = await _client.rpc(
+        'configurar_correlativo_activo',
+        params: {
+          'p_tipo_documento': tipoDocumento,
+          'p_serie': serie,
+          'p_ultimo_numero': ultimoNumero,
+        },
+      );
+      if (result != true) {
+        throw StateError('Supabase no confirmó el correlativo activo');
       }
-    } catch (e) {
-      RegistroApp.error('Error upsert correlativo', tag: 'CORR', error: e);
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error sincronizando correlativo activo',
+        tag: 'CORR',
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
     }
   }
 
@@ -136,9 +135,8 @@ class VentasCorrelativosHelper {
       return null;
     }
     try {
-      final res = await client
-          .rpc('generar_siguiente_correlativo', params: {'p_scope': serieNorm})
-          .timeout(timeout);
+      final res = await client.rpc('generar_siguiente_correlativo',
+          params: {'p_scope': serieNorm}).timeout(timeout);
       final num = _parseCorrelativoNumero(res);
       if (num == null || num <= 0) {
         RegistroApp.warn(
@@ -254,7 +252,8 @@ class VentasCorrelativosHelper {
       await _client.rpc('reset_ventas');
       return true;
     } catch (e) {
-      RegistroApp.error('Error ejecutando reset_ventas', tag: 'RESET', error: e);
+      RegistroApp.error('Error ejecutando reset_ventas',
+          tag: 'RESET', error: e);
       return false;
     }
   }

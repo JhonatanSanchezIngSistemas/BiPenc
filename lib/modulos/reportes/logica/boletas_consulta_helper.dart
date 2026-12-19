@@ -45,6 +45,15 @@ abstract final class BoletasConsultaHelper {
   /// Límite de registros consultados en el historial de bajas SUNAT.
   static const int limiteBajas = 80;
 
+  /// Extrae un correlativo de un texto de ticket o QR SUNAT.
+  static String? extraerCorrelativoEscaneado(String payload) {
+    final match = RegExp(
+      r'(?:B\d{3}|F\d{3}|NV\d{2})[-\s|]\d{4,8}',
+      caseSensitive: false,
+    ).firstMatch(payload);
+    return match?.group(0)?.replaceAll(RegExp(r'[-\s|]'), '-').toUpperCase();
+  }
+
   /// Carga historial local y remoto, fusiona duplicados y completa estados SUNAT faltantes.
   static Future<ResultadoCargaBoletas> cargarHistorial({
     required String query,
@@ -164,8 +173,8 @@ abstract final class BoletasConsultaHelper {
         )
         .toList();
     if (corrsFaltantes.isEmpty) return;
-    final extraSunat =
-        await ServicioSunat().obtenerEstadosSunatPorCorrelativos(corrsFaltantes);
+    final extraSunat = await ServicioSunat()
+        .obtenerEstadosSunatPorCorrelativos(corrsFaltantes);
     sunatMap.addAll(extraSunat);
   }
 }

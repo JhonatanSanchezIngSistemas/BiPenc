@@ -228,10 +228,19 @@ class ServicioActualizacion {
       return remInt > currInt;
     }
     if (remInt != null && curr.contains('+')) {
-      final currBuild = int.tryParse(curr.split('+').last);
-      if (currBuild != null) return remInt > currBuild;
+      final rawBuild = int.tryParse(curr.split('+').last);
+      if (rawBuild != null) {
+        final currBuild = _normalizarBuildSplitAbi(rawBuild, remInt);
+        return remInt > currBuild;
+      }
     }
     return _compareSemverAndBuild(curr, rem);
+  }
+
+  int _normalizarBuildSplitAbi(int build, int peer) {
+    // `--split-per-abi` antepone 1000/2000/3000 al versionCode (ej. 2026 vs 27).
+    if (build >= 1000 && peer < 1000) return build % 1000;
+    return build;
   }
 
   /// Descarga el APK a un archivo temporal y verifica su SHA-256 antes de devolverlo.
@@ -437,7 +446,11 @@ class ServicioActualizacion {
         if (c > r) return false;
       }
       if (currentParts.length > 1 && remoteParts.length > 1) {
-        return int.parse(remoteParts[1]) > int.parse(currentParts[1]);
+        final rawCurrBuild = int.parse(currentParts[1]);
+        final rawRemBuild = int.parse(remoteParts[1]);
+        final currBuild = _normalizarBuildSplitAbi(rawCurrBuild, rawRemBuild);
+        final remBuild = _normalizarBuildSplitAbi(rawRemBuild, rawCurrBuild);
+        return remBuild > currBuild;
       }
       return false;
     } catch (e, st) {

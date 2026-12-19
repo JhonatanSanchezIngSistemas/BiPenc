@@ -47,7 +47,8 @@ void main() {
     );
   });
 
-  testWidgets('PantallaBoletas carga listado y muestra buscador', (tester) async {
+  testWidgets('PantallaBoletas carga listado y muestra buscador',
+      (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: PantallaBoletas(),
@@ -57,7 +58,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('Boletas'), findsOneWidget);
+    expect(find.text('Comprobantes de pago'), findsOneWidget);
     expect(find.textContaining('Buscar por N° boleta'), findsOneWidget);
   });
 }

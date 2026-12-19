@@ -31,4 +31,14 @@ class Alias {
     
     return '$n$a';
   }
+
+  /// Extrae y formatea el primer nombre en estilo título (p. ej. `Celeste`).
+  static String primerNombre(String? raw, {String fallback = 'Tienda'}) {
+    final limpio = (raw ?? '').trim();
+    if (limpio.isEmpty) return fallback;
+    final token = limpio.split(RegExp(r'\s+')).first;
+    if (token.isEmpty) return fallback;
+    if (token.length == 1) return token.toUpperCase();
+    return token[0].toUpperCase() + token.substring(1).toLowerCase();
+  }
 }

@@ -34,6 +34,8 @@ class PasoCobroView extends StatelessWidget {
 
   /// Callback para alternar la confirmación de vuelto.
   final VoidCallback onConfirmVuelto;
+  final ValueChanged<String> onPaymentEventSelected;
+  final String? selectedPaymentEventId;
 
   /// Callback para avanzar al Paso 2 (`2/2 · Comprobante`).
   final VoidCallback onSiguiente;
@@ -54,6 +56,8 @@ class PasoCobroView extends StatelessWidget {
     required this.onQuickAmount,
     required this.onMetodoChange,
     required this.onConfirmVuelto,
+    required this.onPaymentEventSelected,
+    required this.selectedPaymentEventId,
     required this.onSiguiente,
     required this.onCerrar,
   });
@@ -82,6 +86,8 @@ class PasoCobroView extends StatelessWidget {
           onQuickAmount: onQuickAmount,
           onMetodoChange: onMetodoChange,
           onConfirmVuelto: onConfirmVuelto,
+          onPaymentEventSelected: onPaymentEventSelected,
+          selectedPaymentEventId: selectedPaymentEventId,
         ),
         const SizedBox(height: 14),
         SizedBox(
