@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../servicios/servicio_supabase.dart';
+import '../../../utilidades/registro_app.dart';
 import '../dominio/modelos_asistente_ia.dart';
 
 /// Repositorio encargado de comunicarse con la Edge Function `asistente-ia`
@@ -35,7 +36,13 @@ class RepositorioAsistenteIa {
         );
       }
       return RespuestaAsistenteIa.fromJson(Map<String, dynamic>.from(data));
-    } on FunctionException catch (e) {
+    } on FunctionException catch (e, st) {
+      RegistroApp.error(
+        'Error invocando Edge Function asistente-ia',
+        tag: 'IA',
+        error: e,
+        stackTrace: st,
+      );
       final detail = e.details is Map ? (e.details['error'] ?? '') : '';
       throw ExcepcionAsistenteIa(
         detail.toString().isNotEmpty

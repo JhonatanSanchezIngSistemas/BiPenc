@@ -92,7 +92,13 @@ class ServicioBiometriaLogin {
             'Huella activada. Tu PIN de 6 dígitos sigue siendo obligatorio como respaldo.',
         colorFondo: TokensColor.exito,
       );
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error activando autenticación biométrica',
+        tag: 'LOGIN',
+        error: e,
+        stackTrace: st,
+      );
       return ResultadoBiometria(
         exito: false,
         mensaje: 'No se pudo activar huella: $e',
@@ -107,7 +113,13 @@ class ServicioBiometriaLogin {
         'Identifícate para entrar a BiPenc',
       );
       return ResultadoBiometria(exito: ok);
-    } on PlatformException catch (e) {
+    } on PlatformException catch (e, st) {
+      RegistroApp.warn(
+        'Error de plataforma en autenticación biométrica (${e.code})',
+        tag: 'LOGIN',
+        error: e,
+        stackTrace: st,
+      );
       if (_codigosIgnorados.any((c) => e.code.contains(c))) {
         return const ResultadoBiometria(exito: false);
       }

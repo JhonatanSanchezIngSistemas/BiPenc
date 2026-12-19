@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:bipenc/servicios/servicio_pedidos.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class ModalCrearPedido extends StatefulWidget {
   final VoidCallback onCreated;
@@ -189,7 +190,13 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error creando pedido',
+        tag: 'PEDIDOS',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

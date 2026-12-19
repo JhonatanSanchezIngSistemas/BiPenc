@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_supabase.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Muestra el diálogo obligatorio para reemplazar la contraseña inicial.
 ///
@@ -63,7 +64,13 @@ class _DialogoCambioPasswordObligatorioState
       await ServicioSupabase.actualizarPasswordObligatoria(p1);
       await ServicioSesion().obtenerPerfil(forceRefresh: true);
       if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error actualizando contraseña obligatoria',
+        tag: 'LOGIN',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() {
         _guardando = false;

@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Un widget robusto para renderizar imágenes de productos.
 /// Soporta:
@@ -49,7 +50,13 @@ class ImagenRobusta extends StatelessWidget {
             cacheWidth: _memCacheWidth(),
             errorBuilder: (context, error, stackTrace) => _buildFallback(),
           );
-        } catch (e) {
+        } catch (e, st) {
+          RegistroApp.warn(
+            'Error decodificando imagen Base64; usando fallback',
+            tag: 'IMG',
+            error: e,
+            stackTrace: st,
+          );
           imageWidget = _buildFallback();
         }
       } else {

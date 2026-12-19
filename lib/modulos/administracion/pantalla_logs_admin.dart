@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../servicios/supabase/servicio_auditoria.dart';
 import '../../ui/diseno/tokens.dart';
+import '../../utilidades/registro_app.dart';
 
 /// Visor centralizado de Logs y Auditoría para Administradores.
 /// Muestra quién realizó cada acción, fecha/hora, dispositivo de origen y detalle.
@@ -49,7 +50,13 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
       );
       if (!mounted) return;
       setState(() => _logs = data);
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error cargando logs de auditoría',
+        tag: 'ADMIN',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() => _error = 'No se pudieron cargar los logs: $e');
     } finally {
@@ -91,7 +98,13 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
         ),
       );
       await _cargarLogs();
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error purgando logs antiguos',
+        tag: 'ADMIN',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error al purgar logs: $e')),

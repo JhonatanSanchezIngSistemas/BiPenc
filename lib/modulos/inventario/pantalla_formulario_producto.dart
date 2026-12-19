@@ -8,6 +8,7 @@ import 'package:bipenc/servicios/servicio_camara.dart';
 import 'package:bipenc/servicios/servicio_inventario.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/ui/modales/modal_escaner.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import 'componentes/dialogos_formulario_producto.dart';
 import 'componentes/modal_camara_producto.dart';
 import 'componentes/seccion_almacen_stock.dart';
@@ -93,7 +94,13 @@ class _PantallaFormularioProductoState
       if (picked == null) return;
       _ctrl.ultimoCapturado = picked;
       await _procesarImagen(picked);
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error al seleccionar foto de galería',
+        tag: 'INVENTORY',
+        error: e,
+        stackTrace: st,
+      );
       _mostrarSnack('Error al abrir galería: $e', TokensColor.error);
     }
   }
@@ -114,7 +121,13 @@ class _PantallaFormularioProductoState
             : 'Optimizado a WebP (< 100 KB) sin recorte.',
         res.exitoRecorte ? TokensColor.exito : TokensColor.advertencia,
       );
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error al procesar imagen de producto',
+        tag: 'INVENTORY',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) setState(() => _ctrl.isProcesandoImagen = false);
       _mostrarSnack('Error al procesar imagen: $e', TokensColor.error);
     }

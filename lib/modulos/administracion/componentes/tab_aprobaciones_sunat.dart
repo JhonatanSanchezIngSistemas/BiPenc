@@ -58,7 +58,13 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
         _cargando = false;
       });
       widget.onCountChanged?.call(lista.length);
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error cargando aprobaciones SUNAT pendientes',
+        tag: 'ADMIN_SUNAT',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() => _cargando = false);
       _mostrarSnack('Error al cargar pendientes: $e', esError: true);
@@ -87,10 +93,12 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
         mapa.putIfAbsent(ventaId, () => []).add(item);
       }
       return mapa;
-    } catch (e) {
+    } catch (e, st) {
       RegistroApp.warn(
-        'No se pudieron cargar venta_items en lote: $e',
+        'No se pudieron cargar venta_items en lote',
         tag: 'ADMIN_SUNAT',
+        error: e,
+        stackTrace: st,
       );
       return {};
     }
@@ -109,7 +117,13 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
       if (!mounted) return;
       await _mostrarResultadoEmision(venta.correlativo ?? id, res);
       await _cargarPendientes();
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error al aprobar y emitir comprobante $id',
+        tag: 'ADMIN_SUNAT',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) _mostrarSnack('Error al emitir: $e', esError: true);
     } finally {
       if (mounted) setState(() => _procesandoId = null);
@@ -132,7 +146,13 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
       if (!mounted) return;
       _mostrarSnack('Solicitud $corr rechazada y anulada.');
       await _cargarPendientes();
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error al rechazar solicitud SUNAT $corr',
+        tag: 'ADMIN_SUNAT',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) _mostrarSnack('Error al rechazar: $e', esError: true);
     } finally {
       if (mounted) setState(() => _procesandoId = null);

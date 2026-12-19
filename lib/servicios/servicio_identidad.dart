@@ -52,7 +52,13 @@ class ServicioIdentidad {
     try {
       final info = await consultarDni(clean);
       return info?.nombreCompleto;
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error consultando documento',
+        tag: 'DNI_API',
+        error: e,
+        stackTrace: st,
+      );
       return apiConfigured ? 'ERROR' : 'OFFLINE';
     }
   }
@@ -97,8 +103,9 @@ class ServicioIdentidad {
       RegistroApp.error('Error DNI API: ${res.statusCode} ${res.body}',
           tag: 'DNI_API');
       return _getCache(sanitized);
-    } catch (e) {
-      RegistroApp.error('Excepción DNI API: $e', tag: 'DNI_API', error: e);
+    } catch (e, st) {
+      RegistroApp.error('Excepción DNI API: $e',
+          tag: 'DNI_API', error: e, stackTrace: st);
       return _getCache(sanitized);
     }
   }

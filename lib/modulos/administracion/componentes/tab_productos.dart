@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../servicios/supabase/servicio_catalogo.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class TabProductos extends StatefulWidget {
   final List<Map<String, dynamic>> productos;
@@ -159,7 +160,13 @@ class _TabProductosState extends State<TabProductos> {
                                     messenger.showSnackBar(
                                       const SnackBar(content: Text('Producto aprobado exitosamente')),
                                     );
-                                  } catch (e) {
+                                  } catch (e, st) {
+                                    RegistroApp.error(
+                                      'Error aprobando producto $id',
+                                      tag: 'ADMIN',
+                                      error: e,
+                                      stackTrace: st,
+                                    );
                                     if (!mounted) return;
                                     messenger.showSnackBar(
                                       SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error),
@@ -173,7 +180,13 @@ class _TabProductosState extends State<TabProductos> {
                                   messenger.showSnackBar(
                                     SnackBar(content: Text('Estado actualizado a $val')),
                                   );
-                                } catch (e) {
+                                } catch (e, st) {
+                                  RegistroApp.error(
+                                    'Error actualizando estado de stock para $id',
+                                    tag: 'ADMIN',
+                                    error: e,
+                                    stackTrace: st,
+                                  );
                                   if (!mounted) return;
                                   messenger.showSnackBar(
                                     SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error),
@@ -235,7 +248,13 @@ class _TabProductosState extends State<TabProductos> {
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Precio actualizado correctamente')));
                 }
-              } catch (e) {
+              } catch (e, st) {
+                RegistroApp.error(
+                  'Error actualizando precio propuesto para ${p['id']}',
+                  tag: 'ADMIN',
+                  error: e,
+                  stackTrace: st,
+                );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: TokensColor.error));
                 }

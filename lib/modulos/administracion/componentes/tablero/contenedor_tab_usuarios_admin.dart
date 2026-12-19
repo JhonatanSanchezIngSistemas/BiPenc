@@ -1,4 +1,5 @@
 import 'package:bipenc/servicios/supabase/servicio_usuarios.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:flutter/material.dart';
 
 import '../tab_usuarios.dart';
@@ -92,7 +93,13 @@ class ContenedorTabUsuariosAdmin extends StatelessWidget {
       await accion();
       if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(mensajeExito)));
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error ejecutando acción sobre usuarios',
+        tag: 'ADMIN',
+        error: e,
+        stackTrace: st,
+      );
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(content: Text('Error: $e'), backgroundColor: cs.error),

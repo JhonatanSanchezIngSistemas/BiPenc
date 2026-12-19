@@ -26,11 +26,12 @@ class UsuariosAuthHelper {
           .rpc('verificar_pin_admin', params: {'p_pin': clean})
           .timeout(const Duration(seconds: 10));
       return res == true;
-    } catch (e) {
+    } catch (e, st) {
       RegistroApp.warn(
         'verificar_pin_admin no disponible; se usará fallback local',
         tag: 'AUTH',
         error: e,
+        stackTrace: st,
       );
       return null;
     }
@@ -40,10 +41,21 @@ class UsuariosAuthHelper {
     try {
       await _client.auth.updateUser(UserAttributes(password: nuevaPassword));
       return null;
-    } on AuthException catch (e) {
+    } on AuthException catch (e, st) {
+      RegistroApp.warn(
+        'Error AuthException actualizando contraseña',
+        tag: 'AUTH',
+        error: e,
+        stackTrace: st,
+      );
       return e.message;
-    } catch (e) {
-      RegistroApp.error('Error actualizando contraseña', tag: 'AUTH', error: e);
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error actualizando contraseña',
+        tag: 'AUTH',
+        error: e,
+        stackTrace: st,
+      );
       return 'No se pudo actualizar la contraseña';
     }
   }
@@ -52,9 +64,21 @@ class UsuariosAuthHelper {
     try {
       await _client.auth.updateUser(UserAttributes(email: nuevoEmail.trim()));
       return null;
-    } on AuthException catch (e) {
+    } on AuthException catch (e, st) {
+      RegistroApp.warn(
+        'Error AuthException actualizando correo',
+        tag: 'AUTH',
+        error: e,
+        stackTrace: st,
+      );
       return e.message;
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error actualizando correo',
+        tag: 'AUTH',
+        error: e,
+        stackTrace: st,
+      );
       return 'No se pudo actualizar el correo: $e';
     }
   }
@@ -88,20 +112,35 @@ class UsuariosAuthHelper {
           .signInWithPassword(email: rawId, password: password);
       RegistroApp.info('Login OK: ${response.user?.email}', tag: 'AUTH');
       return response;
-    } on FunctionException catch (e) {
+    } on FunctionException catch (e, st) {
       final details = e.details;
       final msg = (details is Map && details['error'] != null)
           ? details['error'].toString().trim()
           : (details is String && details.trim().isNotEmpty)
               ? details.trim()
               : 'Credenciales inválidas';
-      RegistroApp.error('Error FunctionException (${e.status}): $msg', tag: 'AUTH');
+      RegistroApp.error(
+        'Error FunctionException (${e.status}): $msg',
+        tag: 'AUTH',
+        error: e,
+        stackTrace: st,
+      );
       throw AuthException(msg.isNotEmpty ? msg : 'Credenciales inválidas');
-    } on AuthException catch (e) {
-      RegistroApp.error('Error AuthException: ${e.message}', tag: 'AUTH');
+    } on AuthException catch (e, st) {
+      RegistroApp.error(
+        'Error AuthException: ${e.message}',
+        tag: 'AUTH',
+        error: e,
+        stackTrace: st,
+      );
       rethrow;
-    } catch (e) {
-      RegistroApp.error('Error inesperado en login', tag: 'AUTH', error: e);
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error inesperado en login',
+        tag: 'AUTH',
+        error: e,
+        stackTrace: st,
+      );
       return null;
     }
   }

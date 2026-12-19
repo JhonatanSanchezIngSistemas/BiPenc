@@ -154,7 +154,13 @@ abstract final class CoordinadorAccionesBoleta {
         '${res.sunatDescription ?? correlativo}',
         tipo: aceptado ? TipoAvisoBoleta.exito : TipoAvisoBoleta.advertencia,
       );
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error enviando comprobante $correlativo a SUNAT',
+        tag: 'BOLETAS',
+        error: e,
+        stackTrace: st,
+      );
       if (!context.mounted) return;
       mostrarAviso(
         context,

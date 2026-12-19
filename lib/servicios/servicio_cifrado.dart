@@ -115,9 +115,21 @@ class ServicioCifrado {
       );
 
       return cipher.decrypt64(parts[1], iv: iv);
-    } on FormatException {
+    } on FormatException catch (e, st) {
+      RegistroApp.warn(
+        'Formato inválido al desencriptar valor',
+        tag: 'ENCRYPTION',
+        error: e,
+        stackTrace: st,
+      );
       rethrow;
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error desencriptando valor',
+        tag: 'ENCRYPTION',
+        error: e,
+        stackTrace: st,
+      );
       throw FormatException('Error desencriptando: $e');
     }
   }

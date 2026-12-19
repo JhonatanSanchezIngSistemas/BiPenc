@@ -90,9 +90,13 @@ class PersistenciaFormularioProducto {
         if (skuExists) {
           return ResultadoGuardadoProducto.duplicado(sku, existingId);
         }
-      } catch (e) {
-        RegistroApp.warning('Error validando SKU (continuando): $e',
-            tag: 'INVENTORY');
+      } catch (e, st) {
+        RegistroApp.warn(
+          'Error validando SKU (continuando)',
+          tag: 'INVENTORY',
+          error: e,
+          stackTrace: st,
+        );
       }
     }
 
@@ -140,13 +144,22 @@ class PersistenciaFormularioProducto {
         await ServicioInventario().saveFullProduct(product);
         RegistroApp.info('Producto sincronizado a Supabase: ${product.skuCode}',
             tag: 'INVENTORY');
-      } catch (supError) {
-        RegistroApp.warning(
-            'Guardado local OK, pero falló Supabase: $supError',
-            tag: 'INVENTORY');
+      } catch (supError, st) {
+        RegistroApp.warn(
+          'Guardado local OK, pero falló Supabase',
+          tag: 'INVENTORY',
+          error: supError,
+          stackTrace: st,
+        );
       }
       return const ResultadoGuardadoProducto.exito();
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error al guardar producto $normalizedSku',
+        tag: 'INVENTORY',
+        error: e,
+        stackTrace: st,
+      );
       return ResultadoGuardadoProducto.error('Error al guardar: $e');
     }
   }
@@ -219,10 +232,13 @@ class PersistenciaFormularioProducto {
       try {
         final uploaded = await ServicioBackend.subirImagen(datos.imagenFinal!);
         if (uploaded != null && uploaded.isNotEmpty) imgPath = uploaded;
-      } catch (e) {
-        RegistroApp.warning(
-            'No se pudo subir imagen ahora, se conserva local: $e',
-            tag: 'INVENTORY');
+      } catch (e, st) {
+        RegistroApp.warn(
+          'No se pudo subir imagen ahora, se conserva local',
+          tag: 'INVENTORY',
+          error: e,
+          stackTrace: st,
+        );
       }
     }
     return imgPath;

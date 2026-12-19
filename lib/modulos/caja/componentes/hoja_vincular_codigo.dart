@@ -138,7 +138,13 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
           duration: const Duration(seconds: 3),
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error vinculando código de barras ${widget.codigoBarras}',
+        tag: 'BARCODE',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('Error al vincular: $e'),

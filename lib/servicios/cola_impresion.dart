@@ -65,9 +65,9 @@ class ColaImpresion {
 
       // Intenta imprimir AHORA, si falla queda en cola para después
       await procesarCola();
-    } catch (e) {
+    } catch (e, st) {
       RegistroApp.error('Error encolando impresión',
-          tag: 'PRINT_QUEUE', error: e);
+          tag: 'PRINT_QUEUE', error: e, stackTrace: st);
     }
   }
 
@@ -159,7 +159,10 @@ class ColaImpresion {
                 'Impresión cola falló: $ventaId (intento ${intentos + 1}/$_maxIntentos)',
                 tag: 'PRINT_QUEUE');
           }
-        } catch (e) {
+        } catch (e, st) {
+          RegistroApp.error('Excepción imprimiendo cola $ventaId: $e',
+              tag: 'PRINT_QUEUE', error: e, stackTrace: st);
+
           // Error: registrar e incrementar intentos
           await db.update(
             'print_queue',
@@ -170,17 +173,14 @@ class ColaImpresion {
             where: 'id = ?',
             whereArgs: [id],
           );
-
-          RegistroApp.error('Excepción imprimiendo cola $ventaId: $e',
-              tag: 'PRINT_QUEUE', error: e);
         }
 
         // Pequeña pausa entre intentos para no saturar
         await Future.delayed(_perItemDelay());
       }
-    } catch (e) {
+    } catch (e, st) {
       RegistroApp.error('Error procesando print_queue',
-          tag: 'PRINT_QUEUE', error: e);
+          tag: 'PRINT_QUEUE', error: e, stackTrace: st);
     }
   }
 
@@ -191,9 +191,9 @@ class ColaImpresion {
       final deleted = await db.delete('print_queue');
       RegistroApp.warn('Cola de impresión vaciada ($deleted registros)',
           tag: 'PRINT_QUEUE');
-    } catch (e) {
+    } catch (e, st) {
       RegistroApp.error('Error vaciando print_queue',
-          tag: 'PRINT_QUEUE', error: e);
+          tag: 'PRINT_QUEUE', error: e, stackTrace: st);
     }
   }
 
@@ -227,9 +227,9 @@ class ColaImpresion {
             'Print queue limpieza: $borrados1 impresos + $borrados2 fallidos',
             tag: 'PRINT_QUEUE');
       }
-    } catch (e) {
+    } catch (e, st) {
       RegistroApp.error('Error limpiando print_queue',
-          tag: 'PRINT_QUEUE', error: e);
+          tag: 'PRINT_QUEUE', error: e, stackTrace: st);
     }
   }
 
@@ -256,9 +256,9 @@ class ColaImpresion {
         'fallidos': fallidos,
         'total': pendientes + impresos,
       };
-    } catch (e) {
+    } catch (e, st) {
       RegistroApp.error('Error obteniendo estadísticas',
-          tag: 'PRINT_QUEUE', error: e);
+          tag: 'PRINT_QUEUE', error: e, stackTrace: st);
       return {
         'pendientes': 0,
         'impresos': 0,

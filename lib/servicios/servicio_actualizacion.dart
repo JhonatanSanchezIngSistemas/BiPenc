@@ -266,7 +266,13 @@ class ServicioActualizacion {
         );
       }
       return file;
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Fallo en descarga/verificación de APK OTA',
+        tag: 'OTA',
+        error: e,
+        stackTrace: st,
+      );
       if (e is! OtaIntegrityException) {
         await _deleteFileSilently(file);
       }
@@ -361,7 +367,13 @@ class ServicioActualizacion {
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
-    } on PostgrestException {
+    } on PostgrestException catch (e, st) {
+      RegistroApp.warn(
+        'Fallback de consulta app_versions con columna es_critica',
+        tag: 'OTA',
+        error: e,
+        stackTrace: st,
+      );
       return _supabase
           .from('app_versions')
           .select('id, version_code, version_name, url_apk, sha256, changelog, es_critica, created_at')
@@ -386,7 +398,13 @@ class ServicioActualizacion {
         errors.add('Host no permitido para actualización');
       }
       return uri;
-    } on FormatException catch (e) {
+    } on FormatException catch (e, st) {
+      RegistroApp.warn(
+        'URL de actualización inválida',
+        tag: 'OTA',
+        error: e,
+        stackTrace: st,
+      );
       errors.add('URL de actualización inválida: ${e.message}');
       return null;
     }
@@ -422,11 +440,13 @@ class ServicioActualizacion {
         return int.parse(remoteParts[1]) > int.parse(currentParts[1]);
       }
       return false;
-    } catch (e) {
+    } catch (e, st) {
       // Fallback conservador: ante formato de versión inválido no fuerza actualización.
-      RegistroApp.debug(
-        'Error comparando versiones OTA ($current vs $remote): $e',
+      RegistroApp.warn(
+        'Error comparando versiones OTA ($current vs $remote)',
         tag: 'OTA',
+        error: e,
+        stackTrace: st,
       );
       return false;
     }
@@ -523,11 +543,12 @@ class ServicioActualizacion {
       if (await file.exists()) {
         await file.delete();
       }
-    } catch (e) {
+    } catch (e, st) {
       RegistroApp.warn(
         'No se pudo eliminar APK temporal',
         tag: 'OTA',
         error: e,
+        stackTrace: st,
       );
     }
   }

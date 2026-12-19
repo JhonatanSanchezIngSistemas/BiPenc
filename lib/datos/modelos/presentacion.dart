@@ -1,3 +1,5 @@
+import 'package:bipenc/utilidades/registro_app.dart';
+
 /// Representa un atributo de una presentación (ej: color, tamaño)
 class AtributoPresentacion {
   final String key;
@@ -118,7 +120,11 @@ class Presentacion {
     try {
       return prices.firstWhere((p) => p.type == type).amount;
     } catch (e) {
-      // Fallback to NORMAL if type not found
+      // Fallback seguro a NORMAL si el tipo solicitado no existe.
+      RegistroApp.debug(
+        'Precio tipo "$type" no encontrado en Presentacion($id); fallback a NORMAL: $e',
+        tag: 'MODELO',
+      );
       return prices.isNotEmpty
           ? prices.firstWhere((p) => p.type == 'NORMAL', orElse: () => prices.first).amount
           : 0.0;
@@ -137,6 +143,11 @@ class Presentacion {
     try {
       return attributes.firstWhere((a) => a.key == key).value;
     } catch (e) {
+      // Fallback seguro a null si el atributo no existe.
+      RegistroApp.debug(
+        'Atributo "$key" no encontrado en Presentacion($id): $e',
+        tag: 'MODELO',
+      );
       return null;
     }
   }

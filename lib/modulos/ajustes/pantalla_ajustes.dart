@@ -8,6 +8,7 @@ import 'package:bipenc/modulos/ajustes/componentes/ajustes/seccion_seguridad_res
 import 'package:bipenc/modulos/ajustes/componentes/ajustes/vista_acceso_admin.dart';
 import 'package:bipenc/servicios/servicio_seguridad.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -71,7 +72,13 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           duration: const Duration(seconds: 4),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error al generar backup local',
+        tag: 'CONFIG',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       _mostrarSnackBar('Error al generar backup: $e', TokensColor.error);
     }
@@ -112,7 +119,13 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     setState(() => _previewing = true);
     try {
       await AccionesAjustes.previsualizarPdfDemo();
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error generando vista previa PDF demo',
+        tag: 'CONFIG',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       _mostrarSnackBar('Error generando PDF: $e', TokensColor.error);
     } finally {
@@ -137,7 +150,13 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         nombre != null ? 'OK: $nombre' : 'Sin respuesta / cache',
         nombre != null ? TokensColor.exito : TokensColor.advertencia,
       );
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error probando consulta de API DNI',
+        tag: 'CONFIG',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       _mostrarSnackBar('Error consultando: $e', TokensColor.error);
     }

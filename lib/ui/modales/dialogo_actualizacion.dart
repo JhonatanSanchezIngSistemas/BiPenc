@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../servicios/servicio_actualizacion.dart';
+import '../../utilidades/registro_app.dart';
 
 /// Diálogo modal de actualización OTA con progreso real, verificación SHA-256
 /// y bloqueo estricto cuando la versión es obligatoria.
@@ -56,14 +57,38 @@ class _DialogoActualizacionState extends State<DialogoActualizacion> {
         _status = 'Abriendo instalador de Android...';
       });
       await _launchNativeInstaller(apkFile);
-    } on OtaIntegrityException catch (e) {
+    } on OtaIntegrityException catch (e, st) {
+      RegistroApp.error(
+        'Fallo de integridad OTA en diálogo de actualización',
+        tag: 'OTA_UI',
+        error: e,
+        stackTrace: st,
+      );
       _verifiedApk = null;
       _setErrorState(e.message);
-    } on OtaDownloadException catch (e) {
+    } on OtaDownloadException catch (e, st) {
+      RegistroApp.error(
+        'Fallo de descarga OTA en diálogo de actualización',
+        tag: 'OTA_UI',
+        error: e,
+        stackTrace: st,
+      );
       _setErrorState(e.message);
-    } on OtaInstallException catch (e) {
+    } on OtaInstallException catch (e, st) {
+      RegistroApp.error(
+        'Fallo de instalación OTA en diálogo de actualización',
+        tag: 'OTA_UI',
+        error: e,
+        stackTrace: st,
+      );
       _setErrorState(e.message);
-    } catch (e) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error inesperado durante actualización OTA',
+        tag: 'OTA_UI',
+        error: e,
+        stackTrace: st,
+      );
       _setErrorState('Error inesperado durante la actualización: $e');
     }
   }
