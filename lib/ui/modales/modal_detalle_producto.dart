@@ -4,6 +4,7 @@ import 'package:bipenc/datos/modelos/presentacion.dart';
 import 'package:bipenc/ui/comun/imagen_robusta.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/servicios/servicio_etiqueta_pdf.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class ModalDetalleProducto extends StatelessWidget {
   final Producto producto;
@@ -201,7 +202,12 @@ class ModalDetalleProducto extends StatelessWidget {
   }) {
     try {
       return p.presentaciones.firstWhere((x) => x.id == id);
-    } catch (_) {
+    } catch (e) {
+      // Fallback: si el ID no existe en el producto, se arma presentación base.
+      RegistroApp.debug(
+        'Presentación $id no encontrada, usando fallback: $e',
+        tag: 'PRODUCTO',
+      );
       return Presentacion(
         id: id,
         skuCode: p.skuCode,

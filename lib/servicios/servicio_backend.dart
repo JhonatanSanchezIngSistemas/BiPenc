@@ -104,8 +104,14 @@ class ProveedorSupabase implements ProveedorBackend {
   Future<void> cerrarSesion() async {
     try {
       await ServicioSupabase.client.auth.signOut();
-    } catch (_) {
+    } catch (e, st) {
       // Fallback local (sin red) para limpiar tokens.
+      RegistroApp.warn(
+        'Sign-out remoto falló, ejecutando sign-out local',
+        tag: 'AUTH',
+        error: e,
+        stackTrace: st,
+      );
       await ServicioSupabase.client.auth.signOut(scope: SignOutScope.local);
     }
   }

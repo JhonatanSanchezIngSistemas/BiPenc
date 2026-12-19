@@ -1,6 +1,21 @@
-part of '../servicio_impresion.dart';
+import 'dart:io';
 
-mixin _ImpresionImagen on _ConexionImpresion {
+import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
+
+import 'impresion_conexion.dart';
+
+/// Procesa e imprime logos e imagenes rasterizadas en formato ESC/POS.
+class ImpresionImagen {
+  /// Crea una instancia asociada al gestor de conexion Bluetooth [_conexion].
+  ImpresionImagen(this._conexion);
+
+  final ImpresionConexion _conexion;
   static List<int>? _cachedLogo80;
   static List<int>? _cachedLogo58;
 
@@ -13,24 +28,18 @@ mixin _ImpresionImagen on _ConexionImpresion {
     if (cached != null) return cached;
 
     try {
-      ByteData? data;
-      try {
-        data = await rootBundle.load('assets/logo/isotipo-leon-termico.png');
-      } catch (_) {
-        try {
-          data = await rootBundle.load('assets/logo/isotipo-leon.png');
-        } catch (_) {
-          data = await rootBundle.load('assets/logo/logo.png');
-        }
-      }
+      final data = await _cargarAssetLogo();
       final src = img.decodeImage(data.buffer.asUint8List());
       if (src == null) return null;
 
       final cropped = _recortarMargenesVacios(src);
       final canvasW = is80mm ? 576 : 384;
       final logoW = is80mm ? 200 : 160;
-      final scaled = img.copyResize(cropped,
-          width: logoW, interpolation: img.Interpolation.average);
+      final scaled = img.copyResize(
+        cropped,
+        width: logoW,
+        interpolation: img.Interpolation.average,
+      );
       final canvas = img.Image(width: canvasW, height: scaled.height);
       img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
       final offsetX = ((canvasW - scaled.width) / 2).round();
@@ -44,14 +53,43 @@ mixin _ImpresionImagen on _ConexionImpresion {
         _cachedLogo58 = bytes;
       }
       return bytes;
-    } catch (e) {
-      RegistroApp.warn('No se pudo renderizar logo térmico: $e', tag: 'BT');
+    } catch (e, st) {
+      RegistroApp.warn(
+        'No se pudo renderizar logo térmico',
+        tag: 'BT',
+        error: e,
+        stackTrace: st,
+      );
       return null;
     }
   }
 
-  /// Convierte un logo a monocromo (dithering Floyd-Steinberg) para ticket térmico.
-  /// Devuelve bytes PNG listos para esc_pos.
+  /// Carga el logo priorizando `isotipo-leon-termico.png` y registrando fallbacks.
+  Future<ByteData> _cargarAssetLogo() async {
+    try {
+      return await rootBundle.load('assets/logo/isotipo-leon-termico.png');
+    } catch (e, st) {
+      RegistroApp.warn(
+        'No se pudo cargar isotipo-leon-termico.png; usando isotipo-leon.png',
+        tag: 'BT',
+        error: e,
+        stackTrace: st,
+      );
+    }
+    try {
+      return await rootBundle.load('assets/logo/isotipo-leon.png');
+    } catch (e, st) {
+      RegistroApp.warn(
+        'No se pudo cargar isotipo-leon.png; usando logo.png',
+        tag: 'BT',
+        error: e,
+        stackTrace: st,
+      );
+    }
+    return await rootBundle.load('assets/logo/logo.png');
+  }
+
+  /// Convierte un logo a monocromo (dithering Floyd-Steinberg) para ticket termico.
   Future<List<int>?> logoMonocromo(String path) async {
     try {
       final file = File(path);
@@ -60,22 +98,27 @@ mixin _ImpresionImagen on _ConexionImpresion {
       final src = img.decodeImage(bytes);
       if (src == null) return null;
 
-      // Escala a 384px (impresora 58mm) para evitar buffer overflow
-      final resized = img.copyResize(src,
-          width: 384, interpolation: img.Interpolation.linear);
+      final resized = img.copyResize(
+        src,
+        width: 384,
+        interpolation: img.Interpolation.linear,
+      );
       final gray = img.grayscale(resized);
       final dithered = _applyDitherOrThreshold(gray);
       return img.encodePng(dithered, level: 6);
-    } catch (e) {
-      RegistroApp.warn('Logo monocromo falló: $e', tag: 'BT');
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Logo monocromo falló',
+        tag: 'BT',
+        error: e,
+        stackTrace: st,
+      );
       return null;
     }
   }
 
-  /// Empaqueta una imagen monocroma en comandos ESC/POS `GS v 0` (`1D 76 30 00`)
-  /// divididos en franjas horizontales de [bandHeight] filas para evitar
-  /// desbordamiento del buffer Bluetooth SPP en impresoras térmicas 80mm (`POS E802B`).
-  /// Garantiza bit 0 para blanco (>= 128) y bit 1 para negro (< 128).
+  /// Empaqueta una imagen monocroma en comandos ESC/POS `GS v 0` (`1D 76 30 00`).
+  /// Divide en franjas de [bandHeight] filas para proteger el buffer SPP 80 mm.
   static List<int> empaquetarGsV0(img.Image mono, {int bandHeight = 24}) {
     final widthBytes = (mono.width + 7) ~/ 8;
     final height = mono.height;
@@ -83,8 +126,7 @@ mixin _ImpresionImagen on _ConexionImpresion {
     final out = <int>[];
 
     for (int yStart = 0; yStart < height; yStart += safeBand) {
-      final bh =
-          (yStart + safeBand <= height) ? safeBand : (height - yStart);
+      final bh = (yStart + safeBand <= height) ? safeBand : (height - yStart);
       out.addAll(<int>[
         0x1D,
         0x76,
@@ -95,35 +137,41 @@ mixin _ImpresionImagen on _ConexionImpresion {
         bh & 0xFF,
         (bh >> 8) & 0xFF,
       ]);
-
-      for (int y = yStart; y < yStart + bh; y++) {
-        for (int bx = 0; bx < widthBytes; bx++) {
-          int byteVal = 0;
-          for (int bit = 0; bit < 8; bit++) {
-            final x = bx * 8 + bit;
-            if (x < mono.width) {
-              final p = mono.getPixel(x, y);
-              final lum = img.getLuminanceRgb(p.r, p.g, p.b);
-              if (lum < 128) {
-                byteVal |= (1 << (7 - bit));
-              }
-            }
-          }
-          out.add(byteVal);
-        }
-      }
+      _empaquetarFranja(out, mono, yStart: yStart, bh: bh, widthBytes: widthBytes);
     }
     return out;
   }
 
-  /// Recorta márgenes transparentes o casi blancos alrededor del isotipo.
+  static void _empaquetarFranja(
+    List<int> out,
+    img.Image mono, {
+    required int yStart,
+    required int bh,
+    required int widthBytes,
+  }) {
+    for (int y = yStart; y < yStart + bh; y++) {
+      for (int bx = 0; bx < widthBytes; bx++) {
+        int byteVal = 0;
+        for (int bit = 0; bit < 8; bit++) {
+          final x = bx * 8 + bit;
+          if (x < mono.width) {
+            final p = mono.getPixel(x, y);
+            if (img.getLuminanceRgb(p.r, p.g, p.b) < 128) {
+              byteVal |= (1 << (7 - bit));
+            }
+          }
+        }
+        out.add(byteVal);
+      }
+    }
+  }
+
   img.Image _recortarMargenesVacios(img.Image src) {
     int minX = src.width, minY = src.height, maxX = -1, maxY = -1;
     for (int y = 0; y < src.height; y++) {
       for (int x = 0; x < src.width; x++) {
         final p = src.getPixel(x, y);
-        final alpha = p.a;
-        final isBlank = alpha < 20 || (p.r > 245 && p.g > 245 && p.b > 245);
+        final isBlank = p.a < 20 || (p.r > 245 && p.g > 245 && p.b > 245);
         if (!isBlank) {
           if (x < minX) minX = x;
           if (y < minY) minY = y;
@@ -142,7 +190,6 @@ mixin _ImpresionImagen on _ConexionImpresion {
     );
   }
 
-  /// Mezcla alfa explícita sobre fondo blanco puro `(255, 255, 255)`.
   void _componerSobreBlanco(
     img.Image canvas,
     img.Image logo, {
@@ -160,20 +207,20 @@ mixin _ImpresionImagen on _ConexionImpresion {
     }
   }
 
-  /// Usa dithering de la librería `image` si está disponible; si no, aplica
-  /// un simple umbral binario para garantizar compatibilidad hacia atrás.
   img.Image _applyDitherOrThreshold(img.Image gray) {
     try {
       return img.ditherImage(gray, kernel: img.DitherKernel.floydSteinberg);
     } catch (e, st) {
-      RegistroApp.warn('Dither no disponible, aplicando umbral',
-          tag: 'BT', error: e, stackTrace: st);
-      // Fallback robusto: threshold manual a 128
+      RegistroApp.warn(
+        'Dither no disponible, aplicando umbral',
+        tag: 'BT',
+        error: e,
+        stackTrace: st,
+      );
       final clone = img.Image.from(gray);
       for (int y = 0; y < clone.height; y++) {
         for (int x = 0; x < clone.width; x++) {
-          final pixel = clone.getPixel(x, y);
-          final luma = img.getLuminance(pixel);
+          final luma = img.getLuminance(clone.getPixel(x, y));
           final value = luma < 128 ? 0 : 255;
           clone.setPixelRgba(x, y, value, value, value, 255);
         }
@@ -182,54 +229,54 @@ mixin _ImpresionImagen on _ConexionImpresion {
     }
   }
 
-  /// Imprime una imagen (ej. foto de lista) en la térmica BT.
+  /// Imprime una imagen (ruta local o URL HTTP) en la impresora termica BT.
   Future<bool> imprimirImagenLista(String pathOrUrl) async {
     try {
-      final conectado = await _ensureConnected();
-      if (!conectado) return false;
-
+      if (!await _conexion.ensureConnected()) return false;
       final prefs = await SharedPreferences.getInstance();
-      final paperSize = (prefs.getString('thermal_paper_size') ?? '80').trim();
-      final is80mm = paperSize == '80';
-      final maxWidthPx = is80mm ? 576 : 384;
-
-      // Descargar o leer archivo
-      final bytes = await (pathOrUrl.startsWith('http')
-          ? (() async {
-              final resp = await http
-                  .get(Uri.parse(pathOrUrl))
-                  .timeout(const Duration(seconds: 8));
-              if (resp.statusCode != 200) {
-                throw Exception(
-                    'HTTP ${resp.statusCode} al descargar imagen (${resp.reasonPhrase})');
-              }
-              return resp.bodyBytes;
-            })()
-          : File(pathOrUrl).readAsBytes());
+      final is80mm =
+          (prefs.getString('thermal_paper_size') ?? '80').trim() == '80';
+      final bytes = await _leerBytesImagen(pathOrUrl);
       final decoded = img.decodeImage(bytes);
       if (decoded == null) throw Exception('Imagen inválida');
 
       final resized = img.copyResize(
         decoded,
-        width: maxWidthPx,
+        width: is80mm ? 576 : 384,
         interpolation: img.Interpolation.average,
       );
-      final gray = img.grayscale(resized);
-      final mono = _applyDitherOrThreshold(gray);
-
+      final mono = _applyDitherOrThreshold(img.grayscale(resized));
       final profile = await CapabilityProfile.load();
       final generator =
           Generator(is80mm ? PaperSize.mm80 : PaperSize.mm58, profile);
-      List<int> data = [];
-      data += generator.imageRaster(mono, align: PosAlign.center);
-      data += generator.feed(2);
-
-      return await PrintBluetoothThermal.writeBytes(
-        Uint8List.fromList(data),
+      final data = <int>[
+        ...generator.imageRaster(mono, align: PosAlign.center),
+        ...generator.feed(2),
+      ];
+      return await PrintBluetoothThermal.writeBytes(Uint8List.fromList(data));
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error imprimiendo imagen',
+        tag: 'PRINT',
+        error: e,
+        stackTrace: st,
       );
-    } catch (e) {
-      RegistroApp.error('Error imprimiendo imagen: $e', tag: 'PRINT', error: e);
       return false;
     }
+  }
+
+  Future<Uint8List> _leerBytesImagen(String pathOrUrl) async {
+    if (!pathOrUrl.startsWith('http')) {
+      return File(pathOrUrl).readAsBytes();
+    }
+    final resp = await http
+        .get(Uri.parse(pathOrUrl))
+        .timeout(const Duration(seconds: 8));
+    if (resp.statusCode != 200) {
+      throw Exception(
+        'HTTP ${resp.statusCode} al descargar imagen (${resp.reasonPhrase})',
+      );
+    }
+    return resp.bodyBytes;
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
-import 'package:bipenc/servicios/supabase/servicio_configuracion.dart';
+import 'package:bipenc/servicios/supabase/servicio_empresa_remoto.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

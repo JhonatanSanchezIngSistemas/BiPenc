@@ -22,7 +22,7 @@ import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/servicios/servicio_seguridad.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_supabase.dart';
-import 'package:bipenc/servicios/supabase/servicio_configuracion.dart';
+import 'package:bipenc/servicios/supabase/servicio_empresa_remoto.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
 import '../servicio_backend_mock_test.dart' as mock_backend;

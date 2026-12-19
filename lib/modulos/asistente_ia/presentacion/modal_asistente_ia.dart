@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import '../datos/repositorio_asistente_ia.dart';
 import '../dominio/modelos_asistente_ia.dart';
 
@@ -117,7 +118,13 @@ class _ContenidoModalAsistenteIaState extends State<_ContenidoModalAsistenteIa> 
       });
     } on ExcepcionAsistenteIa catch (e) {
       _agregarError(e.mensaje);
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error consultando asistente IA',
+        tag: 'IA',
+        error: e,
+        stackTrace: st,
+      );
       _agregarError('Ocurrió un error al consultar el asistente IA.');
     } finally {
       if (mounted) {
@@ -167,7 +174,13 @@ class _ContenidoModalAsistenteIaState extends State<_ContenidoModalAsistenteIa> 
       );
     } on ExcepcionAsistenteIa catch (e) {
       _mostrarSnack(e.mensaje);
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error enviando solicitud al asistente IA',
+        tag: 'IA',
+        error: e,
+        stackTrace: st,
+      );
       _mostrarSnack('No se pudo enviar la solicitud.');
     }
   }

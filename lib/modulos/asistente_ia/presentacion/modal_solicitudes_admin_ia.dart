@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import '../datos/repositorio_asistente_ia.dart';
 import '../dominio/modelos_asistente_ia.dart';
 
@@ -58,7 +59,13 @@ class _ContenidoSolicitudesAdminIaState
         _items = data;
         _cargando = false;
       });
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error cargando solicitudes IA pendientes',
+        tag: 'IA',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() {
         _error = 'No se pudieron cargar las solicitudes pendientes.';
@@ -82,7 +89,13 @@ class _ContenidoSolicitudesAdminIaState
         ),
       );
       await _cargar();
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error resolviendo solicitud IA ${s.id}',
+        tag: 'IA',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo procesar la solicitud.')),

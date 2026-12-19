@@ -72,6 +72,12 @@ class ProveedorCaja extends ChangeNotifier {
   bool isCartEmpty(int index) => index < 0 || index >= maxClientes || _carritos[index].isEmpty;
   int cartItemCount(int index) => index >= 0 && index < maxClientes ? _carritos[index].length : 0;
 
+  /// Calcula el total monetario del carrito en [index] sin cambiar el carrito activo.
+  double cartTotal(int index) {
+    if (index < 0 || index >= maxClientes) return 0.0;
+    return _pago.totalCobrar(_carritos[index]);
+  }
+
   // ── MULTI-CARRITO, CLIENTE Y CONFIG ─────────────────────────────────────────
   void cambiarCarrito(int index) {
     if (index < 0 || index >= maxClientes) return;

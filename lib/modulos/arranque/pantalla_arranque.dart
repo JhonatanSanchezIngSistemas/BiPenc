@@ -1,4 +1,5 @@
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -28,8 +29,12 @@ class _PantallaArranqueState extends State<PantallaArranque> {
       final info = await PackageInfo.fromPlatform();
       if (!mounted || info.version.isEmpty) return;
       setState(() => _version = 'v${info.version}');
-    } catch (_) {
+    } catch (e) {
       // Mantiene el fallback v1.1.0 si la plataforma no expone PackageInfo.
+      RegistroApp.debug(
+        'PackageInfo no disponible en arranque: $e',
+        tag: 'ARRANQUE',
+      );
     }
   }
 

@@ -97,7 +97,13 @@ class ServicioEmpresaSupabase {
       if (raw == null || raw.isEmpty) return null;
       return BusinessProfile.fromJson(
           Map<String, dynamic>.from(jsonDecode(raw) as Map));
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error leyendo caché local de empresa_config',
+        tag: 'CONFIG',
+        error: e,
+        stackTrace: st,
+      );
       return null;
     }
   }

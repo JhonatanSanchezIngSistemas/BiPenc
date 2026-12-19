@@ -44,7 +44,11 @@ class SupabaseUsuariosRepository implements UsuariosRemotoRepository {
                 : () {
                     try {
                       return Supabase.instance.client;
-                    } catch (_) {
+                    } catch (e) {
+                      RegistroApp.debug(
+                        'Cliente Supabase no disponible: $e',
+                        tag: 'USUARIOS',
+                      );
                       return null;
                     }
                   });

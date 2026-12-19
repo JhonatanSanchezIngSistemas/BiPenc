@@ -422,7 +422,12 @@ class ServicioActualizacion {
         return int.parse(remoteParts[1]) > int.parse(currentParts[1]);
       }
       return false;
-    } catch (_) {
+    } catch (e) {
+      // Fallback conservador: ante formato de versión inválido no fuerza actualización.
+      RegistroApp.debug(
+        'Error comparando versiones OTA ($current vs $remote): $e',
+        tag: 'OTA',
+      );
       return false;
     }
   }
@@ -530,9 +535,16 @@ class ServicioActualizacion {
   String _envString(String key) {
     final fromDefine = String.fromEnvironment(key);
     if (fromDefine.isNotEmpty) return fromDefine;
+    if (!dotenv.isInitialized) return '';
     try {
       return dotenv.env[key] ?? '';
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error leyendo variable dotenv $key',
+        tag: 'OTA',
+        error: e,
+        stackTrace: st,
+      );
       return '';
     }
   }

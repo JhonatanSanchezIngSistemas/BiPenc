@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Indicador de conexión discreto para el AppBar.
 /// Constitución BiPenc — Artículo 1.3: "Un indicador discreto siempre visible en la barra superior."
@@ -42,7 +43,11 @@ class _ConectividadIndicadorState extends State<ConectividadIndicador> {
     } on PostgrestException {
       // El servidor respondió (aunque RLS niegue consulta).
       reachable = true;
-    } catch (_) {
+    } catch (e) {
+      RegistroApp.debug(
+        'Ping a Supabase falló (offline o no inicializado): $e',
+        tag: 'CONECTIVIDAD',
+      );
       reachable = false;
     }
     if (mounted) {

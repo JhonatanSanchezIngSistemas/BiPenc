@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../servicios/servicio_pdf.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class TabCierreCaja extends StatefulWidget {
   final double totalHoy;
@@ -61,7 +62,13 @@ TOTAL: S/.${widget.totalHoy.toStringAsFixed(2)}
         ventas: widget.conteoVentas,
       );
       await Share.shareXFiles([XFile(file.path)], text: 'Resumen cierre de caja');
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.error(
+        'Error exportando PDF de cierre de caja',
+        tag: 'CIERRE',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

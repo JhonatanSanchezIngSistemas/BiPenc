@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class IndicadorEstadoImpresora extends StatefulWidget {
   const IndicadorEstadoImpresora({super.key});
@@ -30,7 +31,11 @@ class _IndicadorEstadoImpresoraState extends State<IndicadorEstadoImpresora> {
       if (mounted && status != _isConnected) {
         setState(() => _isConnected = status);
       }
-    } catch (_) {
+    } catch (e) {
+      RegistroApp.debug(
+        'Error consultando estado Bluetooth de impresora: $e',
+        tag: 'PRINTER',
+      );
       if (mounted) setState(() => _isConnected = false);
     }
   }

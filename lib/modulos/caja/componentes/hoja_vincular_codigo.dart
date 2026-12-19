@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Hoja de vinculación "on-the-fly".
 /// Se abre cuando:
@@ -153,7 +154,13 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
       String codigo) async {
     try {
       return await ServicioDbLocal.getVinculosPorCodigo(codigo);
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error consultando vínculos locales por código',
+        tag: 'BARCODE',
+        error: e,
+        stackTrace: st,
+      );
       return [];
     }
   }

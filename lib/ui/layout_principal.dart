@@ -106,7 +106,12 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
         if (c[i] > m[i]) return false;
       }
       return false;
-    } catch (_) {
+    } catch (e) {
+      // Fallback conservador: ante formato de versión inválido no bloquea la app.
+      RegistroApp.debug(
+        'Error comparando versiones ($current vs $min): $e',
+        tag: 'OTA',
+      );
       return false;
     }
   }

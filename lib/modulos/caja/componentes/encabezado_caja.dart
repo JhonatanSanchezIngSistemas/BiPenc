@@ -230,7 +230,7 @@ class EncabezadoCaja extends StatelessWidget {
     final isActive = index == pos.activeCartIndex;
     final count = pos.cartItemCount(index);
     final ocupado = count > 0;
-    final subtitulo = _subtituloCarrito(pos, isActive, count);
+    final subtitulo = _subtituloCarrito(pos, index, count);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
@@ -270,11 +270,11 @@ class EncabezadoCaja extends StatelessWidget {
     );
   }
 
-  String _subtituloCarrito(ProveedorCaja pos, bool isActive, int count) {
+  String _subtituloCarrito(ProveedorCaja pos, int index, int count) {
     if (count == 0) return 'Sin productos';
     final itemsLabel = '$count ${count == 1 ? 'ítem' : 'ítems'}';
-    if (!isActive) return itemsLabel;
-    return '$itemsLabel · S/. ${pos.totalCobrar.toStringAsFixed(2)}';
+    final total = pos.cartTotal(index).toStringAsFixed(2);
+    return '$itemsLabel · S/. $total';
   }
 
   Widget? _buildTrailingCarrito(bool isActive, bool ocupado) {

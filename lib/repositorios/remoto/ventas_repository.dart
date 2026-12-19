@@ -68,7 +68,11 @@ class SupabaseVentasRepository implements VentasRemotoRepository {
                 : () {
                     try {
                       return Supabase.instance.client;
-                    } catch (_) {
+                    } catch (e) {
+                      RegistroApp.debug(
+                        'Cliente Supabase no disponible: $e',
+                        tag: 'VENTAS',
+                      );
                       return null;
                     }
                   });
@@ -339,7 +343,13 @@ class SupabaseVentasRepository implements VentasRemotoRepository {
       return false;
     } on SocketException {
       return false;
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Fallo verificando conectividad Supabase',
+        tag: 'VENTAS',
+        error: e,
+        stackTrace: st,
+      );
       return false;
     }
   }

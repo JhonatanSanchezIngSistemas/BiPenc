@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../utilidades/registro_app.dart';
 import 'producto.dart';
 import 'metodo_pago.dart';
 
@@ -128,7 +129,12 @@ class Venta {
               .map((i) => ItemCarrito.fromJson(Map<String, dynamic>.from(i)))
               .toList();
         }
-      } catch (_) {
+      } catch (e) {
+        // Fallback seguro: lista vacía si el JSON de items está corrupto.
+        RegistroApp.debug(
+          'Error decodificando items de venta: $e',
+          tag: 'VENTA',
+        );
         parsedItems = [];
       }
     }

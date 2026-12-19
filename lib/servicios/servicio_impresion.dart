@@ -1,67 +1,168 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:intl/intl.dart';
-import 'package:http/http.dart' as http;
-import 'package:bipenc/servicios/servicio_configuracion.dart';
-import 'impresion/cola_impresion_remota.dart';
-import 'package:bipenc/datos/logica/calculador_fiscal.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:bipenc/base/llaves.dart';
-import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/datos/modelos/pedido.dart';
 import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
-import 'package:bipenc/servicios/cola_impresion.dart';
-import 'package:bipenc/servicios/sunat/generador_qr_sunat.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 
-part 'impresion/impresion_conexion.dart';
-part 'impresion/impresion_imagen.dart';
-part 'impresion/impresion_tickets.dart';
+import 'impresion/impresion_conexion.dart';
+import 'impresion/impresion_documentos_aux.dart';
+import 'impresion/impresion_formato.dart';
+import 'impresion/impresion_imagen.dart';
+import 'impresion/impresion_preview.dart';
+import 'impresion/impresion_tickets.dart';
 
-abstract class _ImpresionBase {
-  final _connectionController = StreamController<bool>.broadcast();
-  bool _estaConectado = false;
-  Future<void>? _ongoingReconnect;
-  int _failedReconnectCount = 0;
-  Timer? _reconnectTimer;
-  Timer? _watchdogTimer;
-}
-
-class ServicioImpresion extends _ImpresionBase
-    with _ConexionImpresion, _ImpresionImagen, _ImpresionTickets {
-  // ── SINGLETON ──
+/// Fachada Singleton para impresion termica Bluetooth, imagenes y tickets.
+class ServicioImpresion {
   static final ServicioImpresion _instance = ServicioImpresion._();
+
+  /// Retorna la instancia unica de [ServicioImpresion].
   factory ServicioImpresion() => _instance;
+
   ServicioImpresion._() {
-    _initAutoConnect();
+    _conexion.initAutoConnect();
   }
 
-  // ── HARDWARE CONFIG ───────────────────────────────────────────────────────
-  static const int _lineChars58 = 32;
-  static const int _lineChars80 = 48;
-  static const String _forcedCodePage = 'CP1252';
-  static const bool _disableQrOnThermal = false;
+  final ImpresionConexion _conexion = ImpresionConexion();
+  late final ImpresionImagen _imagen = ImpresionImagen(_conexion);
+  late final ImpresionTickets _tickets = ImpresionTickets(
+    conexion: _conexion,
+    imagen: _imagen,
+  );
+  late final ImpresionDocumentosAux _documentosAux =
+      ImpresionDocumentosAux(_conexion);
 
-  // ── ESTADO ──────────────────────────────────────────────────────────────
-  Stream<bool> get connectionStream => _connectionController.stream;
+  /// Flujo reactivo que notifica cambios de conexion Bluetooth.
+  Stream<bool> get connectionStream => _conexion.connectionStream;
 
-  bool get estaConectado => _estaConectado;
+  /// Indica si la impresora Bluetooth esta conectada actualmente.
+  bool get estaConectado => _conexion.estaConectado;
 
-  // ── DEBUG ─────────────────────────────────────────────────────────────────
+  /// Bandera de depuracion para simular fallos y forzar encolado.
   static bool debugForceError = false;
 
-  // ── VENDEDOR ──────────────────────────────────────────────────────────────
-  static Future<String> _getVendedorAlias() async {
+  /// Solicita permisos y activacion de Bluetooth al sistema operativo.
+  Future<bool> solicitarActivarBluetooth({
+    bool soloSiNoPreguntado = false,
+    bool abrirAjustesSiBloqueado = false,
+  }) =>
+      _conexion.solicitarActivarBluetooth(
+        soloSiNoPreguntado: soloSiNoPreguntado,
+        abrirAjustesSiBloqueado: abrirAjustesSiBloqueado,
+      );
+
+  /// Intenta reconectar con la impresora Bluetooth configurada.
+  Future<void> intentarReconectar() => _conexion.intentarReconectar();
+
+  /// Libera los recursos activos del gestor de conexion Bluetooth.
+  void dispose() => _conexion.dispose();
+
+  /// Pre-genera y cachea los bytes ESC/POS del isotipo centrado.
+  Future<List<int>?> generarBytesLogo(
+    Generator generator, {
+    required bool is80mm,
+  }) =>
+      _imagen.generarBytesLogo(generator, is80mm: is80mm);
+
+  /// Convierte un logo local a PNG monocromo con dithering Floyd-Steinberg.
+  Future<List<int>?> logoMonocromo(String path) => _imagen.logoMonocromo(path);
+
+  /// Imprime una imagen (ruta local o URL HTTP) en la impresora termica BT.
+  Future<bool> imprimirImagenLista(String pathOrUrl) =>
+      _imagen.imprimirImagenLista(pathOrUrl);
+
+  /// Imprime una comanda fisica de alistamiento y picking para un [pedido].
+  Future<bool> imprimirComandaAlistamiento(Pedido pedido) =>
+      _documentosAux.imprimirComandaAlistamiento(
+        pedido,
+        forceError: debugForceError,
+      );
+
+  /// Imprime un ticket de cortesia usando el estado actual de caja.
+  Future<bool> imprimirTicketCortesia(
+    ProveedorCaja estadoPos, {
+    double ahorroMayorista = 0.0,
+  }) =>
+      _tickets.imprimirTicketCortesia(
+        estadoPos,
+        ahorroMayorista: ahorroMayorista,
+        forceError: debugForceError,
+      );
+
+  /// Imprime un comprobante formal (boleta, factura o nota de venta) con QR.
+  Future<bool> imprimirComprobante(
+    Venta venta, {
+    String turnoEstado = 'Abierto',
+  }) =>
+      _tickets.imprimirComprobante(
+        venta,
+        turnoEstado: turnoEstado,
+        obtenerAliasVendedor: obtenerAliasVendedor,
+        forceError: debugForceError,
+      );
+
+  /// Construye y transmite un ticket de venta completo con logo y QR nativo.
+  Future<bool> imprimirVenta({
+    required List<ItemCarrito> items,
+    required double total,
+    double ahorroMayorista = 0.0,
+    String? correlativo,
+    String? cliente,
+    String? dniRuc,
+    String tipo = 'TICKET',
+    String? vendedor,
+    String turnoEstado = 'Abierto',
+    String? ventaId,
+    String? metodoPago,
+    double? montoRecibido,
+    double? vuelto,
+    double? subtotalSinIgv,
+    double? igvValue,
+    double? tasaIgv,
+    DateTime? fechaVenta,
+    bool incluirQr = true,
+    String? hashCpb,
+  }) =>
+      _tickets.imprimirVenta(
+        items: items,
+        total: total,
+        ahorroMayorista: ahorroMayorista,
+        correlativo: correlativo,
+        cliente: cliente,
+        dniRuc: dniRuc,
+        tipo: tipo,
+        vendedor: vendedor,
+        turnoEstado: turnoEstado,
+        ventaId: ventaId,
+        metodoPago: metodoPago,
+        montoRecibido: montoRecibido,
+        vuelto: vuelto,
+        subtotalSinIgv: subtotalSinIgv,
+        igvValue: igvValue,
+        tasaIgv: tasaIgv,
+        fechaVenta: fechaVenta,
+        incluirQr: incluirQr,
+        hashCpb: hashCpb,
+        forceError: debugForceError,
+      );
+
+  /// Imprime el ticket de cierre de caja en texto plano.
+  Future<bool> imprimirTicketCierre(String ticketText) =>
+      _documentosAux.imprimirTicketCierre(
+        ticketText,
+        forceError: debugForceError,
+      );
+
+  /// Imprime un ticket corto para calibrar ancho, centrado y caracteres.
+  Future<bool> imprimirPruebaCalibracion() =>
+      _documentosAux.imprimirPruebaCalibracion(forceError: debugForceError);
+
+  /// Obtiene el alias o nombre visible del vendedor autenticado en Supabase.
+  static Future<String> obtenerAliasVendedor() async {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       if (user == null) return 'SISTEMA';
@@ -80,78 +181,26 @@ class ServicioImpresion extends _ImpresionBase
       }
       return user.email?.split('@').first.toUpperCase() ?? 'VENDEDOR';
     } catch (e, st) {
-      RegistroApp.warn('No se pudo obtener alias vendedor', tag: 'PRINT', error: e, stackTrace: st);
+      RegistroApp.warn(
+        'No se pudo obtener alias vendedor',
+        tag: 'PRINT',
+        error: e,
+        stackTrace: st,
+      );
       return 'VENDEDOR';
     }
   }
 
-  static Future<String> obtenerAliasVendedor() async => _getVendedorAlias();
+  /// Normaliza texto UTF-8 a ASCII imprimible compatible con ESC/POS.
+  static String normalizeForEscPos(String input) =>
+      ImpresionFormato.normalizeForEscPos(input);
 
-  // ── UTILIDADES ────────────────────────────────────────────────────────────
-  static List<String> _wrapText(String text, int maxLength) {
-    final lines = <String>[];
-    final words = text.split(' ');
-    var currentLine = '';
-
-    for (final word in words) {
-      if (word.isEmpty) continue;
-      if (word.length > maxLength) {
-        if (currentLine.isNotEmpty) {
-          lines.add(currentLine);
-          currentLine = '';
-        }
-        for (int i = 0; i < word.length; i += maxLength) {
-          final end =
-              (i + maxLength < word.length) ? i + maxLength : word.length;
-          lines.add(word.substring(i, end));
-        }
-        continue;
-      }
-      if ((currentLine.length + word.length + (currentLine.isEmpty ? 0 : 1)) <=
-          maxLength) {
-        currentLine += (currentLine.isEmpty ? '' : ' ') + word;
-      } else {
-        if (currentLine.isNotEmpty) lines.add(currentLine);
-        currentLine = word;
-      }
-    }
-    if (currentLine.isNotEmpty) lines.add(currentLine);
-    return lines;
-  }
-
-  static String normalizeForEscPos(String input) {
-    return input
-        .replaceAll('\n', ' ')
-        .replaceAll('💳', ' TARJETA ')
-        .replaceAll('📱', ' YAPE/PLIN ')
-        .replaceAll('💵', ' EFECTIVO ')
-        .replaceAll('“', '"')
-        .replaceAll('”', '"')
-        .replaceAll('‘', "'")
-        .replaceAll('’', "'")
-        .replaceAll('á', 'a')
-        .replaceAll('é', 'e')
-        .replaceAll('í', 'i')
-        .replaceAll('ó', 'o')
-        .replaceAll('ú', 'u')
-        .replaceAll('Á', 'A')
-        .replaceAll('É', 'E')
-        .replaceAll('Í', 'I')
-        .replaceAll('Ó', 'O')
-        .replaceAll('Ú', 'U')
-        .replaceAll('ñ', 'n')
-        .replaceAll('Ñ', 'N')
-        .replaceAll('—', '-')
-        .replaceAll('–', '-')
-        .replaceAll('\t', ' ')
-        .trimRight()
-        .replaceAll(RegExp(r'[^\x20-\x7E]'), '');
-  }
-
+  /// Formatea [fecha] como `dd/MM/yyyy HH:mm` para tickets.
   @visibleForTesting
   static String formatFechaTicket(DateTime fecha) =>
-      DateFormat('dd/MM/yyyy HH:mm').format(fecha);
+      ImpresionFormato.formatFechaTicket(fecha);
 
+  /// Genera una vista previa textual de ticket para pruebas unitarias.
   @visibleForTesting
   static String buildTicketPreview({
     required List<ItemCarrito> items,
@@ -170,54 +219,27 @@ class ServicioImpresion extends _ImpresionBase
     double? igvValue,
     double tasaIgv = 0.18,
     DateTime? fechaVenta,
-  }) {
-    final fecha = formatFechaTicket(fechaVenta ?? DateTime.now());
-    final correlativoFinal = (correlativo != null && correlativo.contains('-'))
-        ? correlativo
-        : '$serie-${correlativo ?? "00000"}';
-    final subtotal = subtotalSinIgv ?? (total / (1 + tasaIgv));
-    final igv = igvValue ?? (total - subtotal);
-    final totalItems = items.fold<int>(0, (s, i) => s + i.cantidad);
-    final shouldShowVuelto = metodoPago != null &&
-        metodoPago.toLowerCase() == 'efectivo' &&
-        montoRecibido != null &&
-        montoRecibido > 0;
-    final sb = StringBuffer()
-      ..writeln(fecha)
-      ..writeln(tipo.toUpperCase())
-      ..writeln(correlativoFinal)
-      ..writeln('Cliente: ${(cliente ?? "PUBLICO GENERAL").toUpperCase()}');
-    if (dniRuc != null && dniRuc.isNotEmpty && dniRuc != '00000000') {
-      sb.writeln('${_labelDocumentoStatic(dniRuc)}: $dniRuc');
-    }
-    if (vendedor != null && vendedor.isNotEmpty) {
-      sb.writeln('Atendido: $vendedor');
-      sb.writeln('Turno: $turnoEstado');
-    }
-    if (metodoPago != null && metodoPago.isNotEmpty) {
-      sb.writeln('Pago: ${_labelMetodoPagoStatic(metodoPago)}');
-    }
-    sb.writeln('Items: $totalItems');
-    sb.writeln('Subtotal: ${subtotal.toStringAsFixed(2)}');
-    sb.writeln('IGV: ${igv.toStringAsFixed(2)}');
-    if (shouldShowVuelto) {
-      final vueltoCalc =
-          (vuelto ?? (montoRecibido - total)).clamp(0, double.infinity);
-      sb.writeln('Recibido: ${montoRecibido.toStringAsFixed(2)}');
-      sb.writeln('Vuelto: ${vueltoCalc.toStringAsFixed(2)}');
-    }
-    sb.writeln('TOTAL: ${total.toStringAsFixed(2)}');
-    final esNotaVenta = tipo.toUpperCase().contains('NOTA');
-    if (correlativoFinal.contains('-') && !esNotaVenta) {
-      sb.writeln('QR: SI');
-    }
-    if (esNotaVenta) {
-      sb.writeln('ESTE DOCUMENTO NO TIENE VALIDEZ TRIBUTARIA');
-    }
-    return sb.toString();
-  }
+  }) =>
+      ImpresionPreview.buildTicketPreview(
+        items: items,
+        total: total,
+        serie: serie,
+        correlativo: correlativo,
+        cliente: cliente,
+        dniRuc: dniRuc,
+        tipo: tipo,
+        vendedor: vendedor,
+        turnoEstado: turnoEstado,
+        metodoPago: metodoPago,
+        montoRecibido: montoRecibido,
+        vuelto: vuelto,
+        subtotalSinIgv: subtotalSinIgv,
+        igvValue: igvValue,
+        tasaIgv: tasaIgv,
+        fechaVenta: fechaVenta,
+      );
 
-  /// Public wrapper para usar preview de ticket fuera de tests.
+  /// Wrapper publico para renderizar vista previa de ticket fuera de tests.
   static String renderTicketPreview({
     required List<ItemCarrito> items,
     required double total,
@@ -235,139 +257,27 @@ class ServicioImpresion extends _ImpresionBase
     double? igvValue,
     double tasaIgv = 0.18,
     DateTime? fechaVenta,
-  }) {
-    return buildTicketPreview(
-      items: items,
-      total: total,
-      serie: serie,
-      correlativo: correlativo,
-      cliente: cliente,
-      dniRuc: dniRuc,
-      tipo: tipo,
-      vendedor: vendedor,
-      turnoEstado: turnoEstado,
-      metodoPago: metodoPago,
-      montoRecibido: montoRecibido,
-      vuelto: vuelto,
-      subtotalSinIgv: subtotalSinIgv,
-      igvValue: igvValue,
-      tasaIgv: tasaIgv,
-      fechaVenta: fechaVenta,
-    );
-  }
-
-  @override
-  String _normalize(String input) => normalizeForEscPos(input);
-
-  @override
-  List<int> _printCentered(
-    Generator generator,
-    String text, {
-    bool bold = false,
-    int width = _lineChars58,
-  }) {
-    final out = <int>[];
-    final normalized = _normalize(text);
-    final lines = _wrapText(normalized, width);
-    for (final line in lines) {
-      out.addAll(generator.text(
-        line,
-        styles: PosStyles(
-          bold: bold,
-          align: PosAlign.center,
-        ),
-      ));
-    }
-    return out;
-  }
-
-  @override
-  String _lineTotal(String label, num amount, {int width = 32}) {
-    final left = '$label:';
-    final right = 'S/. ${amount.toStringAsFixed(2)}';
-    final spaces = width - left.length - right.length;
-    if (spaces <= 1) return '$left $right';
-    return '$left${' ' * spaces}$right';
-  }
-
-  @override
-  List<String> _buildItemLines({
-    required ItemCarrito item,
-    required int qtyCol,
-    required int productCol,
-    required int amountCol,
-    required int lineWidth,
-  }) {
-    return _buildItemLinesCore(
-      nombre: item.producto.nombre,
-      cantidad: item.cantidad,
-      precioUnitario: item.precioActual,
-      subtotal: item.subtotal,
-      qtyCol: qtyCol,
-      productCol: productCol,
-      amountCol: amountCol,
-      lineWidth: lineWidth,
-    );
-  }
-
-  static List<String> _buildItemLinesCore({
-    required String nombre,
-    required int cantidad,
-    required double precioUnitario,
-    required double subtotal,
-    required int qtyCol,
-    required int productCol,
-    required int amountCol,
-    required int lineWidth,
-  }) {
-    final normalizedName = normalizeForEscPos(
-      (nombre.trim().isEmpty ? 'PRODUCTO' : nombre).toUpperCase(),
-    );
-    final nameLines = _wrapText(normalizedName, productCol);
-    final out = <String>[];
-
-    final qtyText = '${cantidad}x';
-    final amountText = 'S/.${subtotal.toStringAsFixed(2)}';
-
-    if (nameLines.isEmpty) {
-      out.add(
-        '${qtyText.padRight(qtyCol)} ${'PRODUCTO'.padRight(productCol)} ${amountText.padLeft(amountCol)}',
+  }) =>
+      buildTicketPreview(
+        items: items,
+        total: total,
+        serie: serie,
+        correlativo: correlativo,
+        cliente: cliente,
+        dniRuc: dniRuc,
+        tipo: tipo,
+        vendedor: vendedor,
+        turnoEstado: turnoEstado,
+        metodoPago: metodoPago,
+        montoRecibido: montoRecibido,
+        vuelto: vuelto,
+        subtotalSinIgv: subtotalSinIgv,
+        igvValue: igvValue,
+        tasaIgv: tasaIgv,
+        fechaVenta: fechaVenta,
       );
-    } else {
-      out.add(
-        '${qtyText.padRight(qtyCol)} ${_safePadRight(nameLines.first, productCol)} ${amountText.padLeft(amountCol)}',
-      );
-      for (int i = 1; i < nameLines.length; i++) {
-        out.add(
-          '${''.padRight(qtyCol)} ${_safePadRight(nameLines[i], productCol)} ${''.padLeft(amountCol)}',
-        );
-      }
-    }
 
-    final detailLeft = 'P.U.: ${precioUnitario.toStringAsFixed(2)}';
-    final detailRight = 'Sub: ${subtotal.toStringAsFixed(2)}';
-    out.add(_lineJoin(detailLeft, detailRight, lineWidth));
-    return out;
-  }
-
-  static String _safePadRight(String value, int width) {
-    if (value.length >= width) return value.substring(0, width);
-    return value.padRight(width);
-  }
-
-  static String _lineJoin(String left, String right, int width) {
-    final l = left.trim();
-    final r = right.trim();
-    final spaces = width - l.length - r.length;
-    if (spaces >= 2) {
-      return '$l${' ' * spaces}$r';
-    }
-    final shortLeft = l.length > width - r.length - 1
-        ? l.substring(0, (width - r.length - 1).clamp(0, l.length))
-        : l;
-    return '$shortLeft $r';
-  }
-
+  /// Construye lineas de vista previa de un item para pruebas de ancho.
   @visibleForTesting
   static List<String> buildItemPreviewLines({
     required String nombre,
@@ -376,44 +286,26 @@ class ServicioImpresion extends _ImpresionBase
     required double subtotal,
     required int lineWidth,
     required bool is80mm,
-  }) {
-    final qtyCol = is80mm ? 6 : 4;
-    final amountCol = is80mm ? 14 : 12;
-    final productCol = (lineWidth - qtyCol - amountCol - 2).clamp(10, 40);
-    return _buildItemLinesCore(
-      nombre: nombre,
-      cantidad: cantidad,
-      precioUnitario: precioUnitario,
-      subtotal: subtotal,
-      qtyCol: qtyCol,
-      productCol: productCol,
-      amountCol: amountCol,
-      lineWidth: lineWidth,
-    );
-  }
+  }) =>
+      ImpresionFormato.buildItemPreviewLines(
+        nombre: nombre,
+        cantidad: cantidad,
+        precioUnitario: precioUnitario,
+        subtotal: subtotal,
+        lineWidth: lineWidth,
+        is80mm: is80mm,
+      );
 
+  /// Empaqueta una imagen monocroma en comandos ESC/POS `GS v 0`.
   @visibleForTesting
   static List<int> empaquetarGsV0(img.Image mono) =>
-      _ImpresionImagen.empaquetarGsV0(mono);
+      ImpresionImagen.empaquetarGsV0(mono);
 
+  /// Envuelve texto normalizado al ancho maximo permitido en el ticket.
   @visibleForTesting
-  static List<String> wrapForTicket(String text, int width) {
-    return _wrapText(normalizeForEscPos(text), width);
-  }
-
-  static String _labelDocumentoStatic(String value) {
-    final doc = value.replaceAll(RegExp(r'\D'), '');
-    if (doc.length == 11) return 'RUC';
-    if (doc.length == 8) return 'DNI';
-    return 'DOC';
-  }
-
-  static String _labelMetodoPagoStatic(String metodo) {
-    final m = metodo.trim().toLowerCase();
-    if (m == 'yapeplin' || m == 'yape_plin') return 'YAPE/PLIN';
-    if (m == 'tarjeta') return 'TARJETA';
-    if (m == 'efectivo') return 'EFECTIVO';
-    return metodo.toUpperCase();
-  }
-
+  static List<String> wrapForTicket(String text, int width) =>
+      ImpresionFormato.wrapText(
+        ImpresionFormato.normalizeForEscPos(text),
+        width,
+      );
 }

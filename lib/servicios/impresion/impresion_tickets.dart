@@ -1,159 +1,67 @@
-part of '../servicio_impresion.dart';
+import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
+import 'package:bipenc/datos/modelos/venta.dart';
+import 'package:bipenc/modulos/caja/proveedor_caja.dart';
+import 'package:bipenc/servicios/cola_impresion.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
-mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
-  // ── CONFIGURACIÓN DE NEGOCIO ──────────────────────────────────────────────
-  Future<ConfiguracionNegocio> _getConfig() async {
-    final prefs = await SharedPreferences.getInstance();
-    final def = ConfiguracionNegocio.defaultConfig();
-    return ConfiguracionNegocio(
-      nombre: prefs.getString('thermal_nombre') ??
-          prefs.getString('biz_nombre') ??
-          def.nombre,
-      ruc: prefs.getString('thermal_ruc') ??
-          prefs.getString('biz_ruc') ??
-          def.ruc,
-      direccion: prefs.getString('thermal_dir') ??
-          prefs.getString('biz_dir') ??
-          def.direccion,
-      telefono:
-          prefs.getString('thermal_tel') ?? prefs.getString('biz_tel') ?? def.telefono,
-      mensajeDespedida: prefs.getString('thermal_msg') ??
-          prefs.getString('biz_msg') ??
-          def.mensajeDespedida,
-      serie: prefs.getString('biz_serie') ?? def.serie,
-    );
-  }
+import 'cola_impresion_remota.dart';
+import 'impresion_conexion.dart';
+import 'impresion_formato.dart';
+import 'impresion_imagen.dart';
+import 'impresion_qr.dart';
+import 'impresion_ticket_secciones.dart';
 
-  // ── API PÚBLICA ───────────────────────────────────────────────────────────
-  List<int> _buildHeaderComanda(
-    Generator generator,
-    Pedido pedido,
-    ConfiguracionNegocio config,
-    int lineWidth,
-  ) {
-    List<int> bytes = [];
-    bytes += _printCentered(generator, _normalize(config.nombre.toUpperCase()),
-        bold: true, width: lineWidth);
-    bytes += _printCentered(generator, 'COMANDA DE ALISTAMIENTO', bold: true);
-    bytes += _printCentered(generator, 'PEDIDO ${pedido.codigoDisplay}', bold: true);
-    bytes += generator.hr(ch: '=');
-    bytes += generator.text(_normalize('CLIENTE: ${pedido.clienteNombre}'));
-    if (pedido.clienteTelefono != null && pedido.clienteTelefono!.isNotEmpty) {
-      bytes += generator.text(_normalize('TEL: ${pedido.clienteTelefono}'));
-    }
-    bytes += generator.text(_normalize('ORIGEN: ${pedido.origen}'));
-    final fechaStr = DateFormat('dd/MM/yyyy HH:mm').format(pedido.createdAt);
-    bytes += generator.text(_normalize('FECHA REG: $fechaStr'));
-    if (pedido.expiraAt != null) {
-      final expStr = DateFormat('HH:mm').format(pedido.expiraAt!);
-      bytes += generator.text(_normalize('RESERVA HASTA: $expStr'));
-    }
-    bytes += generator.hr(ch: '-');
-    return bytes;
-  }
+/// Orquesta la construccion, envio chunked y respaldo en cola de tickets de venta.
+class ImpresionTickets {
+  /// Crea el orquestador con dependencias de conexion e impresion de imagen.
+  ImpresionTickets({
+    required ImpresionConexion conexion,
+    required ImpresionImagen imagen,
+  })  : _conexion = conexion,
+        _imagen = imagen;
 
-  List<int> _buildItemsComanda(
-    Generator generator,
-    List<dynamic> items,
-  ) {
-    List<int> bytes = [];
-    bytes += generator.text(_normalize('CANT  PRODUCTO / DETALLE'));
-    bytes += generator.hr(ch: '-');
-    for (final it in items) {
-      final map = it is Map ? it : {};
-      final cant = map['cantidad'] ?? 1;
-      final nom = map['nombre'] ?? map['name'] ?? 'Producto';
-      bytes += generator.text(_normalize('$cant x $nom'));
-    }
-    bytes += generator.hr(ch: '-');
-    return bytes;
-  }
+  final ImpresionConexion _conexion;
+  final ImpresionImagen _imagen;
 
-  List<int> _buildFooterComanda(
-    Generator generator,
-    Pedido pedido,
-  ) {
-    List<int> bytes = [];
-    final total = pedido.totalEstimado ?? pedido.totalLista;
-    bytes += generator.text(_normalize('TOTAL REF: S/ ${total.toStringAsFixed(2)}'));
-    bytes += generator.text(_normalize('ESTADO: ${pedido.estado}'));
-    if (pedido.notas != null && pedido.notas!.isNotEmpty) {
-      bytes += generator.text(_normalize('NOTAS: ${pedido.notas}'));
-    }
-    bytes += generator.feed(1);
-    bytes += _printCentered(generator, '** SEPARAR MERCADERIA **', bold: true);
-    bytes += generator.feed(3);
-    bytes += generator.cut();
-    return bytes;
-  }
-
-  /// Imprime una comanda física de alistamiento y picking para un pedido
-  Future<bool> imprimirComandaAlistamiento(Pedido pedido) async {
-    final prefs = await SharedPreferences.getInstance();
-    final config = await _getConfig();
-    final is80mm =
-        (prefs.getString('thermal_paper_size') ?? '80').trim() == '80';
-    final lineWidth = is80mm ? ServicioImpresion._lineChars80 : ServicioImpresion._lineChars58;
-    final profile = await CapabilityProfile.load();
-    final generator = Generator(is80mm ? PaperSize.mm80 : PaperSize.mm58, profile);
-    final safeCodePage = _sanitizeCodePage(
-      prefs.getString('thermal_code_page') ?? ServicioImpresion._forcedCodePage,
-    );
-
-    List<int> bytes = [];
-    bytes += generator.reset();
-    bytes += generator.setGlobalCodeTable(safeCodePage);
-    bytes += _buildHeaderComanda(generator, pedido, config, lineWidth);
-    bytes += _buildItemsComanda(generator, pedido.items);
-    bytes += _buildFooterComanda(generator, pedido);
-
-    bool conectado = await PrintBluetoothThermal.connectionStatus;
-    if (!conectado) {
-      await intentarReconectar();
-      conectado = await PrintBluetoothThermal.connectionStatus;
-    }
-
-    if (!conectado || ServicioImpresion.debugForceError) {
-      await ColaImpresion.encolarImpresion(
-        bytes: bytes,
-        tipoComprobante: 'COMANDA',
-        ventaId: pedido.codigoDisplay,
-      );
-      return false;
-    }
-
-    return await PrintBluetoothThermal.writeBytes(bytes)
-        .timeout(const Duration(seconds: 8), onTimeout: () => false);
-  }
-
+  /// Imprime un ticket de cortesia a partir del carrito actual en caja.
   Future<bool> imprimirTicketCortesia(
     ProveedorCaja estadoPos, {
     double ahorroMayorista = 0.0,
+    bool forceError = false,
   }) {
     return imprimirVenta(
       items: estadoPos.items,
       total: estadoPos.totalCobrar,
       ahorroMayorista: ahorroMayorista,
+      forceError: forceError,
     );
   }
 
-  /// Imprime un comprobante formal con QR code
-  Future<bool> imprimirComprobante(Venta venta,
-      {String turnoEstado = 'Abierto'}) async {
+  /// Imprime un comprobante formal (boleta, factura o nota de venta) con QR.
+  Future<bool> imprimirComprobante(
+    Venta venta, {
+    String turnoEstado = 'Abierto',
+    required Future<String> Function() obtenerAliasVendedor,
+    bool forceError = false,
+  }) async {
     RegistroApp.info('Iniciando impresión de comprobante: ${venta.id}',
         tag: 'PRINT');
-    final vendedor = await ServicioImpresion.obtenerAliasVendedor();
-    final correlativo = _formatCorrelativo(venta);
+    final vendedor = await obtenerAliasVendedor();
+    final correlativo = ImpresionFormato.formatCorrelativo(venta);
+    final tipo = venta.tipoComprobante == TipoComprobante.factura
+        ? 'FACTURA ELECTRÓNICA'
+        : (venta.tipoComprobante == TipoComprobante.notaVenta
+            ? 'NOTA DE VENTA'
+            : 'BOLETA ELECTRÓNICA');
     return imprimirVenta(
       items: venta.items,
       total: venta.total,
       subtotalSinIgv: venta.operacionGravada,
       igvValue: venta.igv,
-      tipo: venta.tipoComprobante == TipoComprobante.factura
-          ? 'FACTURA ELECTRÓNICA'
-          : (venta.tipoComprobante == TipoComprobante.notaVenta
-              ? 'NOTA DE VENTA'
-              : 'BOLETA ELECTRÓNICA'),
+      tipo: tipo,
       correlativo: venta.correlativo?.isNotEmpty == true
           ? venta.correlativo
           : correlativo,
@@ -166,88 +74,13 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
       montoRecibido: venta.montoRecibido,
       vuelto: venta.vuelto,
       fechaVenta: venta.fecha,
-      incluirQr: !ServicioImpresion._disableQrOnThermal,
+      incluirQr: !ImpresionFormato.disableQrOnThermal,
       hashCpb: venta.hashCpb,
+      forceError: forceError,
     );
   }
 
-  String _formatCorrelativo(Venta venta) {
-    final raw = (venta.correlativo?.trim().isNotEmpty == true)
-        ? venta.correlativo!.trim()
-        : venta.id.trim();
-    if (raw.contains('-')) return raw;
-    return raw.length >= 8
-        ? raw.substring(raw.length - 8)
-        : raw.padLeft(8, '0');
-  }
-
-  /// Genera el contenido del QR code para SUNAT (10 campos oficiales)
-  String _generarQRContent({
-    required String ruc,
-    required String tipoDoc,
-    required String serie,
-    required String correlativo,
-    required double total,
-    required double igv,
-    required DateTime fechaEmision,
-    String? dniRuc,
-    String? hashCpb,
-  }) {
-    final docClean = (dniRuc ?? '').trim();
-    final esVarios = docClean.isEmpty || docClean == '00000000' || docClean == '-';
-    final tipoDocCli = esVarios ? '-' : (docClean.length == 11 ? '6' : '1');
-    final numDocCli = esVarios ? '-' : docClean;
-    return GeneradorQrSunat.construirCadena(
-      rucEmisor: ruc,
-      tipoComprobante: tipoDoc,
-      serie: serie,
-      correlativo: correlativo,
-      totalIgv: igv,
-      totalVenta: total,
-      fechaEmision: fechaEmision,
-      tipoDocCliente: tipoDocCli,
-      numDocCliente: numDocCli,
-      hashDigest: hashCpb,
-    );
-  }
-
-  /// Genera QR nativo ESC/POS (`GS ( k`, Modelo 2, nivel M) centrado con `ESC a 1`.
-  /// Verificado en vivo en `POS E802B`: 100% nítido, centrado y ~120 bytes (cero desfase).
-  List<int> _generarQrNativoCentrado(String dataStr, {int moduleSize = 6}) {
-    final data = utf8.encode(dataStr);
-    final pLen = data.length + 3;
-    final pL = pLen & 0xFF;
-    final pH = (pLen >> 8) & 0xFF;
-    return <int>[
-      0x1B, 0x61, 0x01, // Centrar
-      0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00, // Model 2
-      0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, moduleSize.clamp(3, 8),
-      0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31, // Error correction M
-      0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30,
-      ...data,
-      0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30, // Print QR
-      0x1B, 0x61, 0x00, // Restaurar alineación izquierda
-    ];
-  }
-
-  /// Envía bytes a la impresora Bluetooth en bloques controlados de 160 B
-  /// con pausa de 45 ms para no desbordar el buffer SPP de la POS E802B
-  /// al imprimir franjas raster del logo.
-  Future<bool> _writeBytesChunked(List<int> bytes) async {
-    const chunkSize = 160;
-    for (var i = 0; i < bytes.length; i += chunkSize) {
-      final end = (i + chunkSize < bytes.length) ? i + chunkSize : bytes.length;
-      final ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end))
-          .timeout(const Duration(seconds: 6), onTimeout: () => false);
-      if (!ok) return false;
-      if (end < bytes.length) {
-        await Future<void>.delayed(const Duration(milliseconds: 45));
-      }
-    }
-    return true;
-  }
-
-  /// Método genérico para imprimir una venta con QR code mejorado
+  /// Construye y transmite un ticket de venta con logo, QR nativo y cola fallback.
   Future<bool> imprimirVenta({
     required List<ItemCarrito> items,
     required double total,
@@ -268,587 +101,235 @@ mixin _ImpresionTickets on _ConexionImpresion, _ImpresionImagen {
     DateTime? fechaVenta,
     bool incluirQr = true,
     String? hashCpb,
+    bool forceError = false,
   }) async {
-    RegistroApp.debug('Verificando conexión BT para imprimir', tag: 'PRINT');
-    bool conectado = await PrintBluetoothThermal.connectionStatus;
-    if (!conectado) {
-      RegistroApp.info('Bluetooth no conectado, intentando reconectar...',
-          tag: 'PRINT');
-      await intentarReconectar();
-      conectado = await PrintBluetoothThermal.connectionStatus;
-    }
-
-    if (!conectado) {
-      RegistroApp.error('Fallo de conexión BT. Abortando impresión.',
-          tag: 'PRINT');
-    }
-
-    final config = await _getConfig();
+    final conectado = await _verificarConexionVenta();
     final prefs = await SharedPreferences.getInstance();
+    final config = await ImpresionTicketSecciones.leerConfigNegocio(prefs);
     final paperSize = (prefs.getString('thermal_paper_size') ?? '80').trim();
     final is80mm = paperSize == '80';
     final lineWidth =
-        is80mm ? ServicioImpresion._lineChars80 : ServicioImpresion._lineChars58;
-    final profile = await CapabilityProfile.load();
-    final generator =
-        Generator(is80mm ? PaperSize.mm80 : PaperSize.mm58, profile);
-    List<int> bytes = [];
-    final safeCodePage = _sanitizeCodePage(
-      prefs.getString('thermal_code_page') ?? ServicioImpresion._forcedCodePage,
+        is80mm ? ImpresionFormato.lineChars80 : ImpresionFormato.lineChars58;
+    final safeCodePage = ImpresionFormato.sanitizeCodePage(
+      prefs.getString('thermal_code_page') ?? ImpresionFormato.forcedCodePage,
     );
-
-    // ── INICIALIZACIÓN ───────────────────────────────────────────────────
-    bytes += generator.reset();
-    bytes += generator.setGlobalCodeTable(safeCodePage);
-    // Fuerza Font A (12x24), modo normal e interlineado estándar en POS E802B
-    bytes += <int>[0x1B, 0x4D, 0x00, 0x1B, 0x21, 0x00, 0x1B, 0x32];
-    if (is80mm) {
-      // Fuerza área de impresión completa de 80 mm (576 dots, margen izquierdo 0)
-      bytes += <int>[0x1D, 0x4C, 0x00, 0x00, 0x1D, 0x57, 0x40, 0x02];
-    }
     RegistroApp.info(
       'Ticket config: paperSize=$paperSize is80mm=$is80mm lineWidth=$lineWidth',
       tag: 'PRINT',
     );
 
-    // ── LOGO Y ENCABEZADO (boleta.md) ────────────────────────────────────
+    final bytes = await _ensamblarTicketVenta(
+      prefs: prefs,
+      config: config,
+      is80mm: is80mm,
+      safeCodePage: safeCodePage,
+      items: items,
+      total: total,
+      ahorroMayorista: ahorroMayorista,
+      correlativo: correlativo,
+      cliente: cliente,
+      dniRuc: dniRuc,
+      tipo: tipo,
+      vendedor: vendedor,
+      metodoPago: metodoPago,
+      montoRecibido: montoRecibido,
+      vuelto: vuelto,
+      subtotalSinIgv: subtotalSinIgv,
+      igvValue: igvValue,
+      tasaIgv: tasaIgv,
+      fecha: fechaVenta ?? DateTime.now(),
+      incluirQr: incluirQr,
+      hashCpb: hashCpb,
+    );
+
+    return _enviarTicketVenta(
+      bytes: bytes,
+      conectado: conectado,
+      forceError: forceError,
+      incluirQr: incluirQr,
+      tipo: tipo,
+      docId: ventaId ?? correlativo ?? '',
+    );
+  }
+
+  Future<bool> _verificarConexionVenta() async {
+    RegistroApp.debug('Verificando conexión BT para imprimir', tag: 'PRINT');
+    var conectado = await PrintBluetoothThermal.connectionStatus;
+    if (!conectado) {
+      RegistroApp.info('Bluetooth no conectado, intentando reconectar...',
+          tag: 'PRINT');
+      await _conexion.intentarReconectar();
+      conectado = await PrintBluetoothThermal.connectionStatus;
+    }
+    if (!conectado) {
+      RegistroApp.error('Fallo de conexión BT. Abortando impresión.',
+          tag: 'PRINT');
+    }
+    return conectado;
+  }
+
+  Future<List<int>> _ensamblarTicketVenta({
+    required SharedPreferences prefs,
+    required ConfiguracionNegocio config,
+    required bool is80mm,
+    required String safeCodePage,
+    required List<ItemCarrito> items,
+    required double total,
+    required double ahorroMayorista,
+    required String? correlativo,
+    required String? cliente,
+    required String? dniRuc,
+    required String tipo,
+    required String? vendedor,
+    required String? metodoPago,
+    required double? montoRecibido,
+    required double? vuelto,
+    required double? subtotalSinIgv,
+    required double? igvValue,
+    required double? tasaIgv,
+    required DateTime fecha,
+    required bool incluirQr,
+    required String? hashCpb,
+  }) async {
+    final profile = await CapabilityProfile.load();
+    final generator =
+        Generator(is80mm ? PaperSize.mm80 : PaperSize.mm58, profile);
     final rawWidth = is80mm ? 47 : 31;
-    final logoBytes = await generarBytesLogo(generator, is80mm: is80mm);
-    if (logoBytes != null && logoBytes.isNotEmpty) {
-      bytes += logoBytes;
-      bytes += generator.feed(1);
-    }
-    final nombreNegocio = config.nombre.toUpperCase().contains('E.I.R.L')
-        ? config.nombre.toUpperCase()
-        : '${config.nombre.toUpperCase()} E.I.R.L.';
-    bytes += _rawCentered(nombreNegocio, bold: true, width: rawWidth);
-    bytes += _rawCentered('RUC: ${config.ruc}', bold: true, width: rawWidth);
-    bytes += _rawCentered(config.direccion, width: rawWidth);
-    if (config.telefono.isNotEmpty) {
-      bytes += _rawCentered('WhatsApp: ${config.telefono}', width: rawWidth);
-    }
-    bytes += _rawLine('=' * rawWidth);
-
-    // ── INFO TICKET ────────────────────────────────────────────────────────
-    final fecha = fechaVenta ?? DateTime.now();
-    final fechaStr = ServicioImpresion.formatFechaTicket(fecha);
-
-    bytes += _rawCentered(fechaStr, width: rawWidth);
-    bytes += generator.feed(1);
-    final modoPrueba = await ServicioConfiguracion.getModoPrueba();
-    final titulo = modoPrueba
-        ? 'DOCUMENTO NO VÁLIDO / PRUEBA'
-        : _normalize(tipo.toUpperCase());
-    bytes += _rawCentered(titulo, bold: true, width: rawWidth);
-
-    final correlativoFinal = (correlativo != null && correlativo.contains('-'))
-        ? correlativo
-        : '${config.serie}-${correlativo ?? "00000"}';
-    bytes += _rawCentered(correlativoFinal, bold: true, width: rawWidth);
-    bytes += generator.feed(1);
-
-    // ── CLIENTE Y METODO PAGO ─────────────────────────────────────────────
-    final clienteTexto =
-        _normalize('Cliente: ${(cliente ?? "PUBLICO GENERAL").toUpperCase()}');
-    for (final line in ServicioImpresion._wrapText(clienteTexto, rawWidth)) {
-      bytes += _rawLine(line);
-    }
-    if (dniRuc != null && dniRuc.isNotEmpty && dniRuc != '00000000') {
-      bytes += _rawLine('${_labelDocumento(dniRuc)}: $dniRuc');
-    }
-    if (vendedor != null && vendedor.isNotEmpty) {
-      bytes += _rawLine('Atendido: $vendedor');
-    }
-    if (metodoPago != null && metodoPago.isNotEmpty) {
-      bytes += _rawLine('Pago: ${_labelMetodoPago(metodoPago)}');
-    }
-    bytes += _rawLine('-' * rawWidth);
-
-    // ── PRODUCTOS ─────────────────────────────────────────────────────────
-    if (is80mm && rawWidth >= 47) {
-      final header4 =
-          '${'CNT'.padRight(4)}${'DESCRIPCION'.padRight(25)}${'P.UNIT'.padLeft(9)}${'IMPORTE'.padLeft(9)}';
-      bytes += _rawLine(header4, bold: true);
-      bytes += _rawLine('-' * rawWidth);
-      for (final item in items) {
-        final lines = _buildItemLines4Col(item);
-        for (final line in lines) {
-          bytes += _rawLine(line);
-        }
-      }
-    } else {
-      const qtyCol = 4;
-      const amountCol = 12;
-      final productCol = (rawWidth - qtyCol - amountCol - 2).clamp(10, 40);
-      final headerLine =
-          '${'CANT'.padRight(qtyCol)} ${'PRODUCTO'.padRight(productCol)} ${'IMPORTE'.padLeft(amountCol)}';
-      bytes += _rawLine(headerLine, bold: true);
-      bytes += _rawLine('-' * rawWidth);
-      for (final item in items) {
-        final lines = _buildItemLines(
-          item: item,
-          qtyCol: qtyCol,
-          productCol: productCol,
-          amountCol: amountCol,
-          lineWidth: rawWidth,
-        );
-        for (final line in lines) {
-          bytes += _rawLine(line);
-        }
-      }
-    }
-    bytes += _rawLine('-' * rawWidth);
-
-    // ── TOTALES ───────────────────────────────────────────────────────────
-    final ivaRate = tasaIgv ?? await ServicioConfiguracion.obtenerIGVActual();
-    final desglose = CalculadorFiscal.desglosar(total, tasa: ivaRate);
-    final subtotalCalc = subtotalSinIgv ?? desglose.operacionGravada;
-    final igvCalc = igvValue ?? desglose.igv;
-    final igvPercentLabel = (ivaRate * 100).toStringAsFixed(0);
-
-    bytes += _rawLine(_lineTotal('OP. GRAVADA', subtotalCalc, width: rawWidth));
-
-    if (ahorroMayorista > 0) {
-      bytes +=
-          _rawLine(_lineTotal('Descuento', -ahorroMayorista, width: rawWidth));
-    }
-
-    if (metodoPago != null &&
-        metodoPago.toLowerCase() == 'efectivo' &&
-        montoRecibido != null &&
-        montoRecibido > 0) {
-      bytes += _rawLine(_lineTotal('Recibido', montoRecibido, width: rawWidth));
-      final vueltoCalc =
-          (vuelto ?? (montoRecibido - total)).clamp(0, double.infinity);
-      bytes += _rawLine(
-        _lineTotal('Vuelto', vueltoCalc, width: rawWidth),
-        bold: true,
-      );
-    }
-
-    bytes +=
-        _rawLine(_lineTotal('IGV ($igvPercentLabel%)', igvCalc, width: rawWidth));
-    bytes += generator.feed(1);
-    bytes += _rawLine(
-      _lineTotal('TOTAL A PAGAR', total, width: rawWidth),
-      bold: true,
-      doubleHeight: true,
-    );
-    bytes += _rawCentered(
-      'SON: ${total.toStringAsFixed(2)} SOLES',
-      width: rawWidth,
-    );
-
-    bytes += generator.feed(1);
-
-    // ── QR CODE: Nota de Venta -> QR interno | Boleta/Factura -> QR SUNAT ──
-    final esNotaVenta =
-        tipo.toUpperCase().contains('NOTA') || tipo.toUpperCase().contains('TICKET');
+    final logoBytes = await _imagen.generarBytesLogo(generator, is80mm: is80mm);
+    final esNotaVenta = tipo.toUpperCase().contains('NOTA') ||
+        tipo.toUpperCase().contains('TICKET');
     final esFactura = tipo.toUpperCase().contains('FACTURA');
     final tieneHashSunat = (hashCpb ?? '').trim().isNotEmpty;
 
-    if (incluirQr && correlativo != null && correlativo.isNotEmpty) {
-      try {
-        final String qrContent;
-        final String qrTitulo;
-        if (esNotaVenta) {
-          final fechaIso = DateFormat('yyyy-MM-dd').format(fecha);
-          qrContent = 'BIPENC|NV|$correlativo|${total.toStringAsFixed(2)}|$fechaIso';
-          qrTitulo = 'QR Interno (Control de Tienda)';
-        } else if (correlativo.contains('-')) {
-          qrContent = _generarQRContent(
-            ruc: config.ruc,
-            tipoDoc: esFactura ? '01' : '03',
-            serie: correlativo.split('-').first,
-            correlativo: correlativo.split('-').last,
-            total: total,
-            igv: igvCalc,
-            fechaEmision: fecha,
-            dniRuc: dniRuc,
-            hashCpb: hashCpb,
-          );
-          qrTitulo = tieneHashSunat
-              ? 'Escanea el QR (Valida en SUNAT)'
-              : 'QR Referencial (Pendiente SUNAT)';
-        } else {
-          qrContent = '';
-          qrTitulo = '';
-        }
-
-        if (qrContent.isNotEmpty) {
-          bytes += generator.feed(1);
-          bytes += _rawCentered(qrTitulo, width: rawWidth);
-          bytes += _generarQrNativoCentrado(
-            qrContent,
-            moduleSize: is80mm ? 6 : 5,
-          );
-          bytes += generator.feed(1);
-        }
-      } catch (e) {
-        RegistroApp.warn('Error generando QR: $e', tag: 'PRINT');
-      }
-    }
-
-    // ── PIE DE TICKET ─────────────────────────────────────────────────────
-    bytes += _rawLine('-' * rawWidth);
-    if (esNotaVenta) {
-      bytes += _rawCentered(
-        'NOTA DE VENTA - CONTROL INTERNO',
-        bold: true,
-        width: rawWidth,
-      );
-      bytes += _rawCentered(
-        'ESTE DOCUMENTO NO TIENE VALIDEZ TRIBUTARIA',
-        width: rawWidth,
-      );
-    } else {
-      final tituloLegal = esFactura
-          ? 'FACTURA ELECTRONICA'
-          : 'BOLETA DE VENTA ELECTRONICA';
-      if (tieneHashSunat) {
-        bytes += _rawCentered('REPRESENTACION IMPRESA DE LA', width: rawWidth);
-        bytes += _rawCentered(tituloLegal, bold: true, width: rawWidth);
-        bytes += _rawCentered('Consulte en sunat.gob.pe', width: rawWidth);
-      } else {
-        bytes += _rawCentered(
-          '$tituloLegal - PENDIENTE SUNAT',
-          bold: true,
-          width: rawWidth,
-        );
-        bytes += _rawCentered(
-          'Se validara al sincronizar en sunat.gob.pe',
-          width: rawWidth,
-        );
-      }
-    }
-
-    final msgDespedida = config.mensajeDespedida.trim().isNotEmpty
-        ? config.mensajeDespedida.trim()
-        : 'Gracias por su preferencia';
-    final msgLower = msgDespedida.toLowerCase();
-    if (!esNotaVenta &&
-        !msgLower.contains('1993') &&
-        !msgLower.contains('precios justos')) {
-      bytes += _rawCentered(
-        'Desde 1993 vendiendo a precios justos',
-        width: rawWidth,
-      );
-    }
-    bytes += _rawCentered(msgDespedida, bold: true, width: rawWidth);
-
-    final terminosPref = (prefs.getString('thermal_terminos') ?? '').trim();
-    final terminos = terminosPref.isNotEmpty
-        ? terminosPref
-        : 'CAMBIOS Y DEVOLUCIONES: Max. 48h con boleta/ticket y producto sin uso en empaque original. Luces probadas en tienda o liquidacion no tienen cambio.';
-    bytes += _rawLine('-' * rawWidth);
-    bytes += _rawCentered(
-      terminos,
-      fontB: true,
-      width: is80mm ? 62 : 41,
+    final (totalesBytes, igvCalc) =
+        await ImpresionTicketSecciones.construirTotalesVenta(
+      generator: generator,
+      total: total,
+      ahorroMayorista: ahorroMayorista,
+      metodoPago: metodoPago,
+      montoRecibido: montoRecibido,
+      vuelto: vuelto,
+      subtotalSinIgv: subtotalSinIgv,
+      igvValue: igvValue,
+      tasaIgv: tasaIgv,
+      rawWidth: rawWidth,
     );
 
-    // Restaurar Font A antes del corte para no dejar Font B activo
-    bytes += <int>[0x1B, 0x4D, 0x00];
-
-    // ── CORTE (feed 5 para margen limpio sobre cuchilla POS E802B) ────────
-    bytes += generator.feed(5);
-    bytes += generator.cut();
-
-    // ── ENVÍO A IMPRESORA ────────────────────────────────────────────────
-    final docId = ventaId ?? correlativo ?? '';
-    if (!conectado || ServicioImpresion.debugForceError) {
-      await ColaImpresionRemota.publicarTrabajo(
-        bytes: bytes,
-        tipoComprobante: tipo,
-        ventaId: docId,
-      );
-      await ColaImpresion.encolarImpresion(
-        bytes: bytes,
-        tipoComprobante: tipo,
-        ventaId: docId,
-      );
-      return false;
-    }
-
-    var result = await _writeBytesChunked(bytes);
-    RegistroApp.info('writeBytes ticket result=$result incluirQr=$incluirQr',
-        tag: 'PRINT');
-    if (!result) {
-      await intentarReconectar();
-      final reconnectOk = await PrintBluetoothThermal.connectionStatus;
-      if (reconnectOk) {
-        result = await _writeBytesChunked(bytes);
-        RegistroApp.info('writeBytes ticket retry result=$result', tag: 'PRINT');
-      }
-    }
-    if (result) {
-      // Libera el Bluetooth tras 2.2s para asegurar que termine de imprimir el QR
-      Future<void>.delayed(const Duration(milliseconds: 2200), () async {
-        try {
-          await PrintBluetoothThermal.disconnect;
-        } catch (e, st) {
-          RegistroApp.warn(
-            'Error liberando Bluetooth tras imprimir ticket',
-            tag: 'PRINT',
-            error: e,
-            stackTrace: st,
-          );
-        }
-      });
-    } else {
-      await ColaImpresionRemota.publicarTrabajo(
-        bytes: bytes,
-        tipoComprobante: tipo,
-        ventaId: docId,
-      );
-      await ColaImpresion.encolarImpresion(
-        bytes: bytes,
-        tipoComprobante: tipo,
-        ventaId: docId,
-      );
-    }
-    return result;
-  }
-
-  /// Imprime ticket de cierre de caja
-  Future<bool> imprimirTicketCierre(String ticketText) async {
-    bool conectado = await PrintBluetoothThermal.connectionStatus;
-    if (!conectado) {
-      await intentarReconectar();
-      conectado = await PrintBluetoothThermal.connectionStatus;
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    final paperSize = (prefs.getString('thermal_paper_size') ?? '80').trim();
-    final is80mm = paperSize == '80';
-    final profile = await CapabilityProfile.load();
-    final generator =
-        Generator(is80mm ? PaperSize.mm80 : PaperSize.mm58, profile);
-    List<int> bytes = [];
-
-    bytes += generator.reset();
-    bytes += generator.setGlobalCodeTable(
-      _sanitizeCodePage(
-          prefs.getString('thermal_code_page') ??
-              ServicioImpresion._forcedCodePage),
-    );
-    bytes += generator.text(ticketText,
-        styles: const PosStyles(align: PosAlign.left));
-    bytes += generator.feed(3);
-    bytes += generator.cut();
-
-    if (!conectado || ServicioImpresion.debugForceError) {
-      await ColaImpresion.encolarImpresion(
-          bytes: bytes, tipoComprobante: 'CIERRE', ventaId: '');
-      return false;
-    }
-
-    final result = await PrintBluetoothThermal.writeBytes(bytes)
-        .timeout(const Duration(seconds: 8), onTimeout: () => false);
-    if (!result) {
-      await ColaImpresion.encolarImpresion(
-          bytes: bytes, tipoComprobante: 'CIERRE', ventaId: '');
-    }
-    return result;
-  }
-
-  /// Imprime un ticket corto para calibrar ancho, centrado y caracteres.
-  Future<bool> imprimirPruebaCalibracion() async {
-    bool conectado = await PrintBluetoothThermal.connectionStatus;
-    if (!conectado) {
-      await intentarReconectar();
-      conectado = await PrintBluetoothThermal.connectionStatus;
-    }
-
-    final config = await _getConfig();
-    final prefs = await SharedPreferences.getInstance();
-    final paperSize = (prefs.getString('thermal_paper_size') ?? '80').trim();
-    final is80mm = paperSize == '80';
-    final lineWidth =
-        is80mm ? ServicioImpresion._lineChars80 : ServicioImpresion._lineChars58;
-    final codePage = _sanitizeCodePage(
-      prefs.getString('thermal_code_page') ?? ServicioImpresion._forcedCodePage,
-    );
-
-    final profile = await CapabilityProfile.load();
-    final generator =
-        Generator(is80mm ? PaperSize.mm80 : PaperSize.mm58, profile);
-    List<int> bytes = [];
-
-    bytes += generator.reset();
-    bytes += generator.setGlobalCodeTable(codePage);
-    bytes += _printCentered(
-      generator,
-      _normalize(config.nombre.toUpperCase()),
-      bold: true,
-      width: lineWidth,
-    );
-    bytes += _printCentered(
-      generator,
-      'PRUEBA DE IMPRESION',
-      bold: true,
-      width: lineWidth,
-    );
-    bytes += _printCentered(
-      generator,
-      '${is80mm ? "80" : "58"}mm  |  $codePage',
-      width: lineWidth,
-    );
-    bytes += generator.hr(ch: '-');
-    bytes += generator.text(
-        _normalize(ServicioImpresion._lineJoin('|IZQUIERDA', 'DERECHA|', lineWidth)));
-    bytes += _printCentered(generator, 'CENTRADO OK', width: lineWidth);
-    bytes +=
-        generator.text(_normalize('1234567890123456789012345678901234567890'));
-    bytes += generator
-        .text(_normalize(ServicioImpresion.formatFechaTicket(DateTime.now())));
-    bytes += generator.hr(ch: '-');
-    bytes += _printCentered(generator, 'FIN DE PRUEBA', width: lineWidth);
-    bytes += generator.feed(3);
-    bytes += generator.cut();
-
-    if (!conectado || ServicioImpresion.debugForceError) {
-      await ColaImpresion.encolarImpresion(
-        bytes: bytes,
-        tipoComprobante: 'TEST',
-        ventaId: '',
-      );
-      return false;
-    }
-
-    var result = await PrintBluetoothThermal.writeBytes(bytes)
-        .timeout(const Duration(seconds: 8), onTimeout: () => false);
-    if (!result) {
-      await intentarReconectar();
-      final reconnectOk = await PrintBluetoothThermal.connectionStatus;
-      if (reconnectOk) {
-        result = await PrintBluetoothThermal.writeBytes(bytes);
-      }
-    }
-    if (!result) {
-      await ColaImpresion.encolarImpresion(
-        bytes: bytes,
-        tipoComprobante: 'TEST',
-        ventaId: '',
-      );
-    }
-    return result;
-  }
-
-  String _normalize(String input) => ServicioImpresion.normalizeForEscPos(input);
-
-  List<int> _rawLine(
-    String text, {
-    bool bold = false,
-    bool doubleHeight = false,
-    bool fontB = false,
-    bool center = false,
-  }) {
-    final mode = (bold ? 0x08 : 0x00) | (doubleHeight ? 0x10 : 0x00);
-    final encoded =
-        const Latin1Codec(allowInvalid: true).encode('${_normalize(text)}\n');
     return <int>[
-      0x1B, 0x61, center ? 0x01 : 0x00,
-      0x1B, 0x4D, fontB ? 0x01 : 0x00,
-      0x1B, 0x21, mode,
-      ...encoded,
-      0x1B, 0x21, 0x00,
-      0x1B, 0x4D, 0x00,
-      0x1B, 0x61, 0x00,
+      ...ImpresionTicketSecciones.construirInicializacion(
+        generator: generator,
+        safeCodePage: safeCodePage,
+        is80mm: is80mm,
+      ),
+      ...await ImpresionTicketSecciones.construirEncabezadoVenta(
+        generator: generator,
+        config: config,
+        logoBytes: logoBytes,
+        fecha: fecha,
+        tipo: tipo,
+        correlativo: correlativo,
+        cliente: cliente,
+        dniRuc: dniRuc,
+        vendedor: vendedor,
+        metodoPago: metodoPago,
+        rawWidth: rawWidth,
+      ),
+      ...ImpresionTicketSecciones.construirItemsVenta(
+        items: items,
+        is80mm: is80mm,
+        rawWidth: rawWidth,
+      ),
+      ...totalesBytes,
+      ...ImpresionQr.construirBloqueQrVenta(
+        generator: generator,
+        incluirQr: incluirQr,
+        esNotaVenta: esNotaVenta,
+        esFactura: esFactura,
+        tieneHashSunat: tieneHashSunat,
+        is80mm: is80mm,
+        rawWidth: rawWidth,
+        ruc: config.ruc,
+        correlativo: correlativo,
+        total: total,
+        igvCalc: igvCalc,
+        fecha: fecha,
+        dniRuc: dniRuc,
+        hashCpb: hashCpb,
+      ),
+      ...ImpresionTicketSecciones.construirPieVenta(
+        generator: generator,
+        config: config,
+        terminosPref: (prefs.getString('thermal_terminos') ?? '').trim(),
+        esNotaVenta: esNotaVenta,
+        esFactura: esFactura,
+        tieneHashSunat: tieneHashSunat,
+        is80mm: is80mm,
+        rawWidth: rawWidth,
+      ),
     ];
   }
 
-  List<int> _rawCentered(
-    String text, {
-    bool bold = false,
-    bool fontB = false,
-    int width = 31,
-  }) {
-    final out = <int>[];
-    for (final line in ServicioImpresion._wrapText(_normalize(text), width)) {
-      out.addAll(_rawLine(line, bold: bold, fontB: fontB, center: true));
+  Future<bool> _enviarTicketVenta({
+    required List<int> bytes,
+    required bool conectado,
+    required bool forceError,
+    required bool incluirQr,
+    required String tipo,
+    required String docId,
+  }) async {
+    if (!conectado || forceError) {
+      await _encolarTicket(bytes: bytes, tipo: tipo, docId: docId);
+      return false;
     }
-    return out;
-  }
 
-  List<int> _printCentered(
-    Generator generator,
-    String text, {
-    bool bold = false,
-    int width = ServicioImpresion._lineChars58,
-  }) {
-    final out = <int>[];
-    final normalized = _normalize(text);
-    final lines = ServicioImpresion._wrapText(normalized, width);
-    for (final line in lines) {
-      out.addAll(generator.text(
-        line,
-        styles: PosStyles(
-          bold: bold,
-          align: PosAlign.center,
-        ),
-      ));
+    var result = await _conexion.writeBytesChunked(bytes);
+    RegistroApp.info('writeBytes ticket result=$result incluirQr=$incluirQr',
+        tag: 'PRINT');
+    if (!result) {
+      await _conexion.intentarReconectar();
+      if (await PrintBluetoothThermal.connectionStatus) {
+        result = await _conexion.writeBytesChunked(bytes);
+        RegistroApp.info('writeBytes ticket retry result=$result', tag: 'PRINT');
+      }
     }
-    return out;
+
+    if (result) {
+      _programarDesconexionBluetooth();
+    } else {
+      await _encolarTicket(bytes: bytes, tipo: tipo, docId: docId);
+    }
+    return result;
   }
 
-  String _lineTotal(String label, num amount, {int width = 32}) {
-    final left = '$label:';
-    final right = 'S/. ${amount.toStringAsFixed(2)}';
-    final spaces = width - left.length - right.length;
-    if (spaces <= 1) return '$left $right';
-    return '$left${' ' * spaces}$right';
+  void _programarDesconexionBluetooth() {
+    Future<void>.delayed(const Duration(milliseconds: 2200), () async {
+      try {
+        await PrintBluetoothThermal.disconnect;
+      } catch (e, st) {
+        RegistroApp.warn(
+          'Error liberando Bluetooth tras imprimir ticket',
+          tag: 'PRINT',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    });
   }
 
-  List<String> _buildItemLines4Col(ItemCarrito item) {
-    final name = _normalize(item.producto.nombre.trim().toUpperCase());
-    final wrapped = ServicioImpresion._wrapText(
-      name.isEmpty ? 'PRODUCTO' : name,
-      24,
+  Future<void> _encolarTicket({
+    required List<int> bytes,
+    required String tipo,
+    required String docId,
+  }) async {
+    await ColaImpresionRemota.publicarTrabajo(
+      bytes: bytes,
+      tipoComprobante: tipo,
+      ventaId: docId,
     );
-    final qty = '${item.cantidad}'.padRight(4);
-    final pUnit = item.precioActual.toStringAsFixed(2).padLeft(9);
-    final imp = item.subtotal.toStringAsFixed(2).padLeft(9);
-    final firstDesc = (wrapped.isEmpty ? 'PRODUCTO' : wrapped.first).padRight(25);
-    final out = <String>['$qty$firstDesc$pUnit$imp'];
-    for (int i = 1; i < wrapped.length; i++) {
-      out.add('${''.padRight(4)}${wrapped[i].padRight(25)}');
-    }
-    return out;
-  }
-
-  List<String> _buildItemLines({
-    required ItemCarrito item,
-    required int qtyCol,
-    required int productCol,
-    required int amountCol,
-    required int lineWidth,
-  }) {
-    return ServicioImpresion._buildItemLinesCore(
-      nombre: item.producto.nombre,
-      cantidad: item.cantidad,
-      precioUnitario: item.precioActual,
-      subtotal: item.subtotal,
-      qtyCol: qtyCol,
-      productCol: productCol,
-      amountCol: amountCol,
-      lineWidth: lineWidth,
+    await ColaImpresion.encolarImpresion(
+      bytes: bytes,
+      tipoComprobante: tipo,
+      ventaId: docId,
     );
-  }
-
-  String _labelDocumento(String value) {
-    return ServicioImpresion._labelDocumentoStatic(value);
-  }
-
-  String _labelMetodoPago(String metodo) {
-    return ServicioImpresion._labelMetodoPagoStatic(metodo);
-  }
-
-  String _sanitizeCodePage(String cp) {
-    final upper = cp.trim().toUpperCase();
-    if (upper == 'CP1252' || upper == 'CP850' || upper == 'CP437') {
-      return upper;
-    }
-    return 'CP1252';
   }
 }

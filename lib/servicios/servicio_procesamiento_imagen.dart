@@ -5,6 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:bipenc/servicios/servicio_mlkit.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 /// Motor de procesamiento de imágenes — 100% Local, 100% Gratuito.
 /// Pipeline de calidad tipo CamScanner / Adobe Scan para documentos y listas.
@@ -292,7 +293,13 @@ class ServicioProcesamientoImagen {
         }
       }
       return result;
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Fallo aplicando filtro de enfoque, se conserva imagen original',
+        tag: 'IMG',
+        error: e,
+        stackTrace: st,
+      );
       return src;
     }
   }

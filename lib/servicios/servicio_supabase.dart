@@ -57,7 +57,11 @@ class ServicioSupabase {
   static SupabaseClient? get _maybeClient {
     try {
       return clientOverride ?? Supabase.instance.client;
-    } catch (_) {
+    } catch (e) {
+      RegistroApp.debug(
+        'Cliente Supabase no disponible: $e',
+        tag: 'SUPABASE',
+      );
       return null;
     }
   }
@@ -231,7 +235,13 @@ class ServicioSupabase {
       try {
         final prefs = await SharedPreferences.getInstance();
         return prefs.getString('cached_min_version_v1');
-      } catch (_) {
+      } catch (cacheErr, st) {
+        RegistroApp.warn(
+          'Error leyendo caché local de min_version',
+          tag: 'CONFIG',
+          error: cacheErr,
+          stackTrace: st,
+        );
         return null;
       }
     }

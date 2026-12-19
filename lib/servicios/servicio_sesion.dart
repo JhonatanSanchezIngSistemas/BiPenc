@@ -192,7 +192,13 @@ class ServicioSesion extends ChangeNotifier {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       final p = Perfil.fromMap(map);
       return p.id.isEmpty ? null : p;
-    } catch (_) {
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error leyendo caché local de perfil',
+        tag: 'SESSION',
+        error: e,
+        stackTrace: st,
+      );
       return null;
     }
   }

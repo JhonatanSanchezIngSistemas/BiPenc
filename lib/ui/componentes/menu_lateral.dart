@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../datos/modelos/perfil.dart';
 import '../../servicios/servicio_sesion.dart';
+import '../../utilidades/registro_app.dart';
 import '../diseno/componentes_base.dart';
 import '../diseno/tokens.dart';
 
@@ -21,10 +22,18 @@ class MenuLateral extends StatelessWidget {
   String _obtenerRutaActual(BuildContext context) {
     try {
       return GoRouterState.of(context).uri.path;
-    } catch (_) {
+    } catch (e) {
+      RegistroApp.debug(
+        'GoRouterState no disponible, usando provider: $e',
+        tag: 'NAV',
+      );
       try {
         return GoRouter.of(context).routeInformationProvider.value.uri.path;
-      } catch (_) {
+      } catch (e2) {
+        RegistroApp.debug(
+          'GoRouter no disponible en MenuLateral: $e2',
+          tag: 'NAV',
+        );
         return '';
       }
     }

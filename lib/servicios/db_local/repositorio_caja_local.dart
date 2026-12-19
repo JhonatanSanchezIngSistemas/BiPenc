@@ -1,8 +1,25 @@
-part of 'package:bipenc/servicios/servicio_db_local.dart';
+import 'dart:convert';
+import 'db_local_conexion.dart';
+import 'repositorio_auditoria_local.dart';
+import 'repositorio_sync_local.dart';
 
+/// Repositorio local para apertura, resumen y cierre de turnos de caja.
 class RepositorioCajaLocal {
-  static Future<Map<String, dynamic>?> obtenerTurnoCajaAbierto() async {
-    final db = await ServicioDbLocal.database;
+  final ProveedorDbLocal _obtenerDb;
+  final RepositorioAuditoriaLocal _auditoria;
+  final RepositorioSyncLocal _sync;
+
+  /// Crea el repositorio de caja con dependencias locales inyectadas.
+  RepositorioCajaLocal(
+    this._obtenerDb, {
+    RepositorioAuditoriaLocal? auditoria,
+    RepositorioSyncLocal? sync,
+  })  : _auditoria = auditoria ?? RepositorioAuditoriaLocal(_obtenerDb),
+        _sync = sync ?? RepositorioSyncLocal(_obtenerDb);
+
+  /// Obtiene el turno de caja abierto más reciente, o `null` si no existe.
+  Future<Map<String, dynamic>?> obtenerTurnoCajaAbierto() async {
+    final db = await _obtenerDb();
     final rows = await db.query(
       'caja_turnos',
       where: 'estado = ?',
@@ -14,11 +31,12 @@ class RepositorioCajaLocal {
     return Map<String, dynamic>.from(rows.first);
   }
 
-  static Future<int> abrirTurnoCaja({
+  /// Abre un nuevo turno de caja o reutiliza el identificador del ya abierto.
+  Future<int> abrirTurnoCaja({
     required double montoApertura,
     required String aliasUsuario,
   }) async {
-    final db = await ServicioDbLocal.database;
+    final db = await _obtenerDb();
     final abierto = await obtenerTurnoCajaAbierto();
     if (abierto != null) {
       return (abierto['id'] as num).toInt();
@@ -31,8 +49,9 @@ class RepositorioCajaLocal {
     });
   }
 
-  static Future<Map<String, dynamic>> obtenerResumenTurnoActual() async {
-    final db = await ServicioDbLocal.database;
+  /// Calcula el resumen de ventas no anuladas acumuladas en el turno actual.
+  Future<Map<String, dynamic>> obtenerResumenTurnoActual() async {
+    final db = await _obtenerDb();
     final turno = await obtenerTurnoCajaAbierto();
     if (turno == null) {
       return {
@@ -53,6 +72,21 @@ class RepositorioCajaLocal {
       whereArgs: [abiertoAt],
     );
 
+    final totales = _sumarPorMetodoPago(rows);
+    return {
+      'hay_turno_abierto': true,
+      'turno': turno,
+      'conteo_ventas': rows.length,
+      'total_efectivo': totales.efectivo,
+      'total_yapeplin': totales.yapeplin,
+      'total_tarjeta': totales.tarjeta,
+      'total_general': totales.efectivo + totales.yapeplin + totales.tarjeta,
+    };
+  }
+
+  ({double efectivo, double yapeplin, double tarjeta}) _sumarPorMetodoPago(
+    List<Map<String, Object?>> rows,
+  ) {
     double efe = 0, yap = 0, tar = 0;
     for (final r in rows) {
       final total = ((r['total'] ?? 0) as num).toDouble();
@@ -69,25 +103,17 @@ class RepositorioCajaLocal {
         efe += total;
       }
     }
-
-    return {
-      'hay_turno_abierto': true,
-      'turno': turno,
-      'conteo_ventas': rows.length,
-      'total_efectivo': efe,
-      'total_yapeplin': yap,
-      'total_tarjeta': tar,
-      'total_general': efe + yap + tar,
-    };
+    return (efectivo: efe, yapeplin: yap, tarjeta: tar);
   }
 
-  static Future<bool> cerrarTurnoCaja({
+  /// Cierra un turno abierto y audita/encola descuadres cuando `diferencia != 0`.
+  Future<bool> cerrarTurnoCaja({
     required int turnoId,
     required double montoCierreReal,
     required String aliasUsuario,
     String? observaciones,
   }) async {
-    final db = await ServicioDbLocal.database;
+    final db = await _obtenerDb();
     final rows = await db.query(
       'caja_turnos',
       where: 'id = ? AND estado = ?',
@@ -105,14 +131,7 @@ class RepositorioCajaLocal {
       where: 'creado_at >= ? AND (anulado IS NULL OR anulado = 0)',
       whereArgs: [abiertoAt],
     );
-
-    double efectivoTurno = 0;
-    for (final v in ventas) {
-      final metodo = (v['metodo_pago'] ?? 'EFECTIVO').toString().toUpperCase();
-      if (metodo == 'EFECTIVO') {
-        efectivoTurno += ((v['total'] ?? 0) as num).toDouble();
-      }
-    }
+    final efectivoTurno = _sumarPorMetodoPago(ventas).efectivo;
     final montoTeorico = montoApertura + efectivoTurno;
     final diferencia = montoCierreReal - montoTeorico;
 
@@ -132,37 +151,54 @@ class RepositorioCajaLocal {
     );
 
     if (diferencia != 0) {
-      final detalleDesc =
-          'Descuadre de caja. Turno ID: $turnoId. Esperado: \$${montoTeorico.toStringAsFixed(2)}. Real: \$${montoCierreReal.toStringAsFixed(2)}. Diferencia: \$${diferencia.toStringAsFixed(2)}. Obs: ${observaciones ?? "N/A"}';
-
-      await RepositorioAuditoriaLocal.logAudit(
-        accion: 'DESCUADRE_CAJA',
-        usuario: aliasUsuario,
-        detalle: detalleDesc,
-      );
-
-      final syncId =
-          'audit_caja_${turnoId}_${DateTime.now().millisecondsSinceEpoch}';
-      final datosAudit = {
-        'schema_name': 'public',
-        'table_name': 'caja_turnos',
-        'operation': 'DESCUADRE_CAJA',
-        'record': {
-          'turno_id': turnoId,
-          'detalle': detalleDesc,
-          'usuario': aliasUsuario,
-        },
-        'changed_by': aliasUsuario,
-      };
-
-      await RepositorioSyncLocal.insertarEnSyncQueueV2(
-        id: syncId,
-        tabla: 'audit_log',
-        operacion: 'INSERT',
-        datosJson: jsonEncode(datosAudit),
+      await _registrarDescuadre(
+        turnoId: turnoId,
+        montoTeorico: montoTeorico,
+        montoCierreReal: montoCierreReal,
+        diferencia: diferencia,
+        aliasUsuario: aliasUsuario,
+        observaciones: observaciones,
       );
     }
-
     return true;
+  }
+
+  Future<void> _registrarDescuadre({
+    required int turnoId,
+    required double montoTeorico,
+    required double montoCierreReal,
+    required double diferencia,
+    required String aliasUsuario,
+    String? observaciones,
+  }) async {
+    final detalleDesc =
+        'Descuadre de caja. Turno ID: $turnoId. Esperado: \$${montoTeorico.toStringAsFixed(2)}. Real: \$${montoCierreReal.toStringAsFixed(2)}. Diferencia: \$${diferencia.toStringAsFixed(2)}. Obs: ${observaciones ?? "N/A"}';
+
+    await _auditoria.guardarAudit(
+      accion: 'DESCUADRE_CAJA',
+      usuario: aliasUsuario,
+      detalle: detalleDesc,
+    );
+
+    final syncId =
+        'audit_caja_${turnoId}_${DateTime.now().millisecondsSinceEpoch}';
+    final datosAudit = {
+      'schema_name': 'public',
+      'table_name': 'caja_turnos',
+      'operation': 'DESCUADRE_CAJA',
+      'record': {
+        'turno_id': turnoId,
+        'detalle': detalleDesc,
+        'usuario': aliasUsuario,
+      },
+      'changed_by': aliasUsuario,
+    };
+
+    await _sync.insertarEnSyncQueueV2(
+      id: syncId,
+      tabla: 'audit_log',
+      operacion: 'INSERT',
+      datosJson: jsonEncode(datosAudit),
+    );
   }
 }
