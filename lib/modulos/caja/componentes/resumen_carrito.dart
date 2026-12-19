@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/ui/comun/imagen_robusta.dart';
+import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/ui/modales/modal_detalle_producto.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 import 'hoja_vincular_codigo.dart';
@@ -11,14 +12,22 @@ class ResumenCarrito extends StatelessWidget {
   /// Proveedor de estado de caja.
   final ProveedorCaja pos;
 
-  /// Callback para abrir el escáner cuando el carrito está vacío.
-  final Future<void> Function() onScanProduct;
+  /// Callback opcional para abrir el escáner.
+  final Future<void> Function()? onScanProduct;
+
+  /// Callback para agregar un producto rápido (nombre, cantidad y precio).
+  final VoidCallback onAgregarProductoRapido;
+
+  /// Callback para abrir o enfocar la búsqueda de productos.
+  final VoidCallback onAbrirBusqueda;
 
   /// Constructor estándar.
   const ResumenCarrito({
     super.key,
     required this.pos,
-    required this.onScanProduct,
+    this.onScanProduct,
+    required this.onAgregarProductoRapido,
+    required this.onAbrirBusqueda,
   });
 
   @override
@@ -28,6 +37,18 @@ class ResumenCarrito extends StatelessWidget {
       return _buildEstadoVacio(cs);
     }
 
+    return Column(
+      children: [
+        Expanded(child: _buildGridCarrito()),
+        _BarraAgregarRapido(
+          onAgregarProductoRapido: onAgregarProductoRapido,
+          onAbrirBusqueda: onAbrirBusqueda,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGridCarrito() {
     return LayoutBuilder(
       builder: (_, constraints) {
         final w = constraints.maxWidth;
@@ -41,7 +62,7 @@ class ResumenCarrito extends StatelessWidget {
             childAspectRatio: 0.72,
           ),
           itemCount: pos.items.length,
-          itemBuilder: (ctx, i) => FilaItemCarrito(
+          itemBuilder: (_, i) => FilaItemCarrito(
             index: i,
             item: pos.items[i],
             pos: pos,
@@ -65,17 +86,85 @@ class ResumenCarrito extends StatelessWidget {
                 style: TextStyle(color: cs.onSurfaceVariant, fontSize: 15)),
             const SizedBox(height: 14),
             FilledButton.icon(
-              onPressed: onScanProduct,
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('ESCANEAR PRODUCTO'),
+              onPressed: () {
+                RegistroApp.info(
+                  'Botón + Producto rápido (carrito vacío)',
+                  tag: 'UX_ACCION',
+                );
+                onAgregarProductoRapido();
+              },
+              icon: const Icon(Icons.post_add_rounded, size: 20),
+              label: const Text('+ Producto rápido'),
               style: FilledButton.styleFrom(
-                backgroundColor: cs.primaryContainer,
-                foregroundColor: cs.onPrimaryContainer,
-                side: BorderSide(color: cs.primary),
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BarraAgregarRapido extends StatelessWidget {
+  final VoidCallback onAgregarProductoRapido;
+  final VoidCallback onAbrirBusqueda;
+
+  const _BarraAgregarRapido({
+    required this.onAgregarProductoRapido,
+    required this.onAbrirBusqueda,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(top: BorderSide(color: cs.outline)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: () {
+                RegistroApp.info(
+                  'Botón + Producto rápido (barra carrito)',
+                  tag: 'UX_ACCION',
+                );
+                onAgregarProductoRapido();
+              },
+              icon: const Icon(Icons.post_add_rounded, size: 18),
+              label: const Text('+ Producto rápido',
+                  overflow: TextOverflow.ellipsis),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                backgroundColor: cs.primaryContainer,
+                foregroundColor: cs.onPrimaryContainer,
+                side: BorderSide(color: cs.primary.withValues(alpha: 0.45)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: () {
+              RegistroApp.info(
+                'Botón Buscar (barra carrito)',
+                tag: 'UX_ACCION',
+              );
+              onAbrirBusqueda();
+            },
+            icon: const Icon(Icons.search, size: 18),
+            label: const Text('Buscar'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 40),
+              foregroundColor: cs.onSurface,
+              side: BorderSide(color: cs.outline),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -126,11 +215,8 @@ class FilaItemCarrito extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) => ModalDetalleProducto(producto: item.producto),
-          ),
-          onLongPress: () => _editarItemCompleto(context),
+          onTap: () => _alTocarItem(context),
+          onLongPress: () => _alTocarItem(context),
           child: Container(
             color: cs.surfaceContainerHighest,
             child: ImagenRobusta(
@@ -159,6 +245,18 @@ class FilaItemCarrito extends StatelessWidget {
     );
   }
 
+  void _alTocarItem(BuildContext context) {
+    RegistroApp.info(
+      'Tap ítem carrito (${item.producto.nombre})',
+      tag: 'UX_ACCION',
+    );
+    if (item.producto.id.startsWith('GEN-')) {
+      _mostrarDialogoEdicionGenerico(context);
+      return;
+    }
+    _editarItemCompleto(context);
+  }
+
   Widget _buildInfoYControles(BuildContext context, ColorScheme cs) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
@@ -176,76 +274,94 @@ class FilaItemCarrito extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 4),
-          GestureDetector(
-            onLongPress: () => _editarPrecio(context),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'S/.${item.subtotal.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    color: cs.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13.5,
-                  ),
-                ),
-                Text(
-                  '@${item.precioActual.toStringAsFixed(2)}',
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 10.5),
-                ),
-              ],
+          _buildPrecios(context, cs),
+          const SizedBox(height: 4),
+          _buildControlesCantidad(context, cs),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrecios(BuildContext context, ColorScheme cs) {
+    return GestureDetector(
+      onLongPress: () => _editarPrecio(context),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'S/.${item.subtotal.toStringAsFixed(2)}',
+            style: TextStyle(
+              color: cs.primary,
+              fontWeight: FontWeight.bold,
+              fontSize: 13.5,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                iconSize: 24,
-                color: cs.onSurfaceVariant,
-                onPressed: () => pos.actualizarCantidad(index, -1),
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              Tooltip(
-                message: 'Tocar para editar cantidad',
-                child: InkWell(
-                  onTap: () => _editarCantidad(context),
-                  borderRadius: BorderRadius.circular(8),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                    child: Container(
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: cs.outlineVariant),
-                      ),
-                      child: Text(
-                        '${item.cantidad}',
-                        style: TextStyle(
-                          color: cs.onSurface,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                iconSize: 24,
-                color: cs.primary,
-                onPressed: () => pos.actualizarCantidad(index, 1),
-                icon: const Icon(Icons.add_circle_outline),
-              ),
-            ],
+          Text(
+            '@${item.precioActual.toStringAsFixed(2)}',
+            style: TextStyle(
+              color: cs.onSurfaceVariant,
+              fontSize: 10.5,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildControlesCantidad(BuildContext context, ColorScheme cs) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          iconSize: 24,
+          color: cs.onSurfaceVariant,
+          onPressed: () => pos.actualizarCantidad(index, -1),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+        Tooltip(
+          message: 'Tocar para editar cantidad',
+          child: InkWell(
+            onTap: () => _editarCantidad(context),
+            borderRadius: BorderRadius.circular(8),
+            child: _buildBadgeCantidad(cs),
+          ),
+        ),
+        IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          iconSize: 24,
+          color: cs.primary,
+          onPressed: () => pos.actualizarCantidad(index, 1),
+          icon: const Icon(Icons.add_circle_outline),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBadgeCantidad(ColorScheme cs) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: cs.outlineVariant),
+        ),
+        child: Text(
+          '${item.cantidad}',
+          style: TextStyle(
+            color: cs.onSurface,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
       ),
     );
   }
@@ -319,7 +435,10 @@ class FilaItemCarrito extends StatelessWidget {
           controller: ctrl,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: TextStyle(color: cs.onSurface),
+          style: TextStyle(
+            color: cs.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
           decoration: InputDecoration(
             prefixText: 'S/. ',
             prefixStyle: TextStyle(color: cs.primary),
@@ -340,7 +459,7 @@ class FilaItemCarrito extends StatelessWidget {
               foregroundColor: cs.onPrimary,
             ),
             onPressed: () {
-              final p = double.tryParse(ctrl.text);
+              final p = double.tryParse(ctrl.text.replaceAll(',', '.'));
               if (p != null && p > 0) pos.setPrecioManual(index, p);
               Navigator.pop(ctx);
             },
@@ -352,11 +471,6 @@ class FilaItemCarrito extends StatelessWidget {
   }
 
   void _editarItemCompleto(BuildContext context) {
-    if (item.producto.id.startsWith('GEN-')) {
-      _mostrarDialogoEdicionGenerico(context);
-      return;
-    }
-
     final cs = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
@@ -364,121 +478,291 @@ class FilaItemCarrito extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => _buildSheetOpcionesItem(context, ctx, cs),
+    );
+  }
+
+  Widget _buildSheetOpcionesItem(
+    BuildContext parentCtx,
+    BuildContext sheetCtx,
+    ColorScheme cs,
+  ) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: cs.outline,
-                borderRadius: BorderRadius.circular(4),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: cs.outline,
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
             ),
             const SizedBox(height: 12),
-            ListTile(
-              leading: Icon(Icons.edit_outlined, color: cs.onSurfaceVariant),
-              title: Text('Ver detalle / Editar precio',
-                  style: TextStyle(color: cs.onSurface)),
-              onTap: () {
-                Navigator.pop(ctx);
-                showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => ModalDetalleProducto(
-                    producto: item.producto,
-                    onApplyManualPrice: (precio) =>
-                        pos.setPrecioManual(index, precio),
-                  ),
-                );
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.swap_horiz_rounded, color: cs.primary),
-              title: Text('Corregir vínculo de código',
-                  style: TextStyle(color: cs.primary)),
-              subtitle: Text(
-                '¿El código escaneado era de otro producto?',
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                item.producto.nombre,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
               ),
-              onTap: () async {
-                Navigator.pop(ctx);
-                final codigo = item.producto.presentaciones.isNotEmpty
-                    ? (item.producto.presentaciones.first.barcode ??
-                        item.producto.skuCode)
-                    : item.producto.skuCode;
-                await showHojaVincularCodigo(
-                  context,
-                  pos: pos,
-                  codigoBarras: codigo,
-                  productoAntiguo: item.producto,
-                );
-              },
             ),
+            const SizedBox(height: 6),
+            _buildOpcionEditarPrecio(parentCtx, sheetCtx, cs),
+            _buildOpcionEditarCantidad(parentCtx, sheetCtx, cs),
+            _buildOpcionVincularCodigo(parentCtx, sheetCtx, cs),
             const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(sheetCtx),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: cs.onSurfaceVariant,
+                side: BorderSide(color: cs.outline),
+              ),
+              child: const Text('Cerrar / Volver'),
+            ),
           ],
         ),
       ),
     );
   }
 
-  void _mostrarDialogoEdicionGenerico(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final nombreCtrl = TextEditingController(text: item.producto.nombre);
-    final precioCtrl =
-        TextEditingController(text: item.precioActual.toStringAsFixed(2));
+  Widget _buildOpcionEditarPrecio(
+    BuildContext parentCtx,
+    BuildContext sheetCtx,
+    ColorScheme cs,
+  ) {
+    return ListTile(
+      leading: Icon(Icons.sell_outlined, color: cs.onSurfaceVariant),
+      title: Text('Editar precio', style: TextStyle(color: cs.onSurface)),
+      subtitle: Text(
+        'Actual: S/. ${item.precioActual.toStringAsFixed(2)}',
+        style: TextStyle(
+          color: cs.onSurfaceVariant,
+          fontSize: 11,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      onTap: () {
+        Navigator.pop(sheetCtx);
+        showModalBottomSheet<void>(
+          context: parentCtx,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => ModalDetalleProducto(
+            producto: item.producto,
+            onApplyManualPrice: (precio) => pos.setPrecioManual(index, precio),
+          ),
+        );
+      },
+    );
+  }
 
+  Widget _buildOpcionEditarCantidad(
+    BuildContext parentCtx,
+    BuildContext sheetCtx,
+    ColorScheme cs,
+  ) {
+    return ListTile(
+      leading:
+          Icon(Icons.format_list_numbered_rounded, color: cs.onSurfaceVariant),
+      title: Text('Editar cantidad', style: TextStyle(color: cs.onSurface)),
+      subtitle: Text(
+        'Actual: ${item.cantidad}',
+        style: TextStyle(
+          color: cs.onSurfaceVariant,
+          fontSize: 11,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      onTap: () {
+        Navigator.pop(sheetCtx);
+        _editarCantidad(parentCtx);
+      },
+    );
+  }
+
+  Widget _buildOpcionVincularCodigo(
+    BuildContext parentCtx,
+    BuildContext sheetCtx,
+    ColorScheme cs,
+  ) {
+    return ListTile(
+      leading: Icon(Icons.swap_horiz_rounded, color: cs.primary),
+      title:
+          Text('Corregir vínculo de código', style: TextStyle(color: cs.primary)),
+      subtitle: Text(
+        'El código escaneado era de otro producto',
+        style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
+      ),
+      onTap: () async {
+        Navigator.pop(sheetCtx);
+        final codigo = item.producto.presentaciones.isNotEmpty
+            ? (item.producto.presentaciones.first.barcode ??
+                item.producto.skuCode)
+            : item.producto.skuCode;
+        await showHojaVincularCodigo(
+          parentCtx,
+          pos: pos,
+          codigoBarras: codigo,
+          productoAntiguo: item.producto,
+        );
+      },
+    );
+  }
+
+  void _mostrarDialogoEdicionGenerico(BuildContext context) {
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cs.surface,
-        title: Text('Editar Producto Rápido',
-            style: TextStyle(color: cs.onSurface)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nombreCtrl,
-              style: TextStyle(color: cs.onSurface),
-              decoration: InputDecoration(
-                labelText: 'Nombre',
-                labelStyle: TextStyle(color: cs.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: precioCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              style: TextStyle(color: cs.onSurface),
-              decoration: InputDecoration(
-                labelText: 'Precio',
-                labelStyle: TextStyle(color: cs.onSurfaceVariant),
-                prefixText: 'S/. ',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final p = double.tryParse(precioCtrl.text.replaceAll(',', '.'));
-              if (p != null) {
-                pos.editarItemGenerico(index, nombreCtrl.text.trim(), p);
-              }
-              Navigator.pop(ctx);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
+      builder: (_) => _DialogoEditarGenerico(
+        index: index,
+        item: item,
+        pos: pos,
       ),
     );
+  }
+}
+
+class _DialogoEditarGenerico extends StatefulWidget {
+  final int index;
+  final ItemCarrito item;
+  final ProveedorCaja pos;
+
+  const _DialogoEditarGenerico({
+    required this.index,
+    required this.item,
+    required this.pos,
+  });
+
+  @override
+  State<_DialogoEditarGenerico> createState() => _DialogoEditarGenericoState();
+}
+
+class _DialogoEditarGenericoState extends State<_DialogoEditarGenerico> {
+  late final TextEditingController _nombreCtrl;
+  late final TextEditingController _cantidadCtrl;
+  late final TextEditingController _precioCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _nombreCtrl = TextEditingController(text: widget.item.producto.nombre);
+    _cantidadCtrl = TextEditingController(text: '${widget.item.cantidad}');
+    _precioCtrl = TextEditingController(
+      text: widget.item.precioActual.toStringAsFixed(2),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nombreCtrl.dispose();
+    _cantidadCtrl.dispose();
+    _precioCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return AlertDialog(
+      backgroundColor: cs.surface,
+      title: Text('Editar producto rápido',
+          style: TextStyle(color: cs.onSurface)),
+      content: _buildCampos(cs),
+      actions: [
+        TextButton(
+          onPressed: _eliminar,
+          style: TextButton.styleFrom(foregroundColor: TokensColor.error),
+          child: const Text('Eliminar'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('Cancelar', style: TextStyle(color: cs.onSurfaceVariant)),
+        ),
+        FilledButton(
+          onPressed: _guardar,
+          child: const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCampos(ColorScheme cs) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _nombreCtrl,
+          style: TextStyle(color: cs.onSurface),
+          decoration: InputDecoration(
+            labelText: 'Nombre',
+            labelStyle: TextStyle(color: cs.onSurfaceVariant),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _cantidadCtrl,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: TextStyle(
+            color: cs.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          decoration: InputDecoration(
+            labelText: 'Cantidad',
+            labelStyle: TextStyle(color: cs.onSurfaceVariant),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _precioCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(
+            color: cs.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          decoration: InputDecoration(
+            labelText: 'Precio',
+            labelStyle: TextStyle(color: cs.onSurfaceVariant),
+            prefixText: 'S/. ',
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _eliminar() {
+    RegistroApp.info(
+      'Eliminar producto rápido (${widget.item.producto.nombre})',
+      tag: 'UX_ACCION',
+    );
+    widget.pos.eliminarItem(widget.index);
+    Navigator.pop(context);
+  }
+
+  Future<void> _guardar() async {
+    final nombre = _nombreCtrl.text.trim();
+    final precio = double.tryParse(_precioCtrl.text.replaceAll(',', '.'));
+    final cant = int.tryParse(_cantidadCtrl.text.trim());
+    RegistroApp.info('Guardar edición producto rápido', tag: 'UX_ACCION');
+
+    if (precio != null && precio > 0) {
+      final nombreFinal = nombre.isEmpty ? widget.item.producto.nombre : nombre;
+      widget.pos.editarItemGenerico(widget.index, nombreFinal, precio);
+    }
+    if (cant != null && cant >= 1 && cant != widget.item.cantidad) {
+      await widget.pos.establecerCantidad(widget.index, cant);
+    }
+    if (mounted) Navigator.pop(context);
   }
 }

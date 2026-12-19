@@ -36,8 +36,10 @@ class PantallaCaja extends StatefulWidget {
 
 class _PantallaCajaState extends State<PantallaCaja> {
   final _searchCtrl = TextEditingController();
+  final _searchFocusNode = FocusNode();
   List<Producto> _resultados = [];
   bool _buscando = false;
+  bool _busquedaAbierta = false;
   Timer? _searchDebounce;
   bool _modoEscaneoContinuo = false;
   DateTime? _ultimoScanTs;
@@ -62,6 +64,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
   void dispose() {
     _searchDebounce?.cancel();
     _searchCtrl.dispose();
+    _searchFocusNode.dispose();
     _rafagaController.dispose();
     _modoEscaneoContinuo = false;
     super.dispose();
@@ -400,59 +403,21 @@ class _PantallaCajaState extends State<PantallaCaja> {
 
   Future<void> _agregarGenericoDialog(ProveedorCaja pos) async {
     if (!mounted) return;
-    final cs = Theme.of(context).colorScheme;
-    final nombreCtrl = TextEditingController(text: 'Producto rápido');
-    final precioCtrl = TextEditingController(text: '1.00');
-    final ok = await showDialog<bool>(
+    RegistroApp.info('Abrir diálogo producto rápido', tag: 'UX_ACCION');
+    final datos =
+        await showDialog<({String nombre, int cantidad, double precio})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cs.surface,
-        title: Text('Producto genérico',
-            style: TextStyle(color: cs.onSurface)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nombreCtrl,
-              style: TextStyle(color: cs.onSurface),
-              decoration: InputDecoration(
-                labelText: 'Nombre',
-                labelStyle: TextStyle(color: cs.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: precioCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              style: TextStyle(color: cs.onSurface),
-              decoration: InputDecoration(
-                labelText: 'Precio',
-                labelStyle: TextStyle(color: cs.onSurfaceVariant),
-                prefixText: 'S/. ',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Agregar'),
-          ),
-        ],
-      ),
+      builder: (_) => const _DialogoAgregarGenerico(),
     );
-
-    if (ok == true) {
-      final precio =
-          double.tryParse(precioCtrl.text.replaceAll(',', '.')) ?? 1.0;
-      pos.agregarProductoGenerico(
-          nombre: nombreCtrl.text.trim(), precio: precio);
+    if (datos == null) return;
+    pos.agregarProductoGenerico(nombre: datos.nombre, precio: datos.precio);
+    if (datos.cantidad > 1) {
+      await pos.establecerCantidad(0, datos.cantidad);
     }
+    RegistroApp.info(
+      'Producto rápido agregado: ${datos.nombre} x${datos.cantidad}',
+      tag: 'UX_ACCION',
+    );
   }
 
   @override
@@ -488,9 +453,13 @@ class _PantallaCajaState extends State<PantallaCaja> {
   Widget _buildSeccionEscaneo(
     ProveedorCaja pos, {
     bool expandirResultados = false,
+    bool autofocus = false,
+    VoidCallback? onCerrar,
   }) {
     return SeccionEscaneo(
       searchCtrl: _searchCtrl,
+      focusNode: _searchFocusNode,
+      autofocus: autofocus,
       buscando: _buscando,
       resultados: _resultados,
       expandirResultados: expandirResultados,
@@ -507,7 +476,36 @@ class _PantallaCajaState extends State<PantallaCaja> {
       },
       onDetalleProducto: (p) => _mostrarDetalleProducto(p, pos),
       onEscanear: () => _iniciarEscaneoSimple(pos),
+      onCerrar: onCerrar,
     );
+  }
+
+  void _toggleBusqueda() {
+    if (_busquedaAbierta) {
+      _cerrarBusqueda();
+      return;
+    }
+    _abrirBusqueda();
+  }
+
+  void _abrirBusqueda() {
+    RegistroApp.info('Abrir búsqueda POS', tag: 'UX_ACCION');
+    if (MediaQuery.sizeOf(context).width >= 800) {
+      _searchFocusNode.requestFocus();
+      return;
+    }
+    setState(() => _busquedaAbierta = true);
+  }
+
+  void _cerrarBusqueda() {
+    RegistroApp.info('Cerrar búsqueda POS', tag: 'UX_ACCION');
+    _searchDebounce?.cancel();
+    _searchCtrl.clear();
+    setState(() {
+      _resultados = [];
+      _buscando = false;
+      _busquedaAbierta = false;
+    });
   }
 
   void _mostrarDetalleProducto(Producto p, ProveedorCaja pos) {
@@ -537,18 +535,27 @@ class _PantallaCajaState extends State<PantallaCaja> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
+        top: true,
         bottom: false,
         child: Column(
           children: [
             if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
               SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
-            _buildEncabezado(pos, isAdmin),
-            _buildSeccionEscaneo(pos),
-            Divider(height: 1, color: cs.outline, indent: 12, endIndent: 12),
+            _buildEncabezado(pos, isAdmin, mostrarToggleBusqueda: true),
+            if (_busquedaAbierta) ...[
+              _buildSeccionEscaneo(
+                pos,
+                autofocus: true,
+                onCerrar: _cerrarBusqueda,
+              ),
+              Divider(height: 1, color: cs.outline, indent: 12, endIndent: 12),
+            ],
             Expanded(
               child: ResumenCarrito(
                 pos: pos,
                 onScanProduct: () => _iniciarEscaneoSimple(pos),
+                onAgregarProductoRapido: () => _agregarGenericoDialog(pos),
+                onAbrirBusqueda: _abrirBusqueda,
               ),
             ),
           ],
@@ -567,6 +574,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
+        top: true,
         bottom: false,
         child: Row(
           children: [
@@ -576,7 +584,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
                 children: [
                   if (pos.hasPedidoActivo && pos.orderFotoUrl != null)
                     SuperposicionPedido(fotoUrl: pos.orderFotoUrl!),
-                  _buildEncabezado(pos, isAdmin),
+                  _buildEncabezado(pos, isAdmin, mostrarToggleBusqueda: false),
                   Expanded(
                     child: _buildSeccionEscaneo(pos, expandirResultados: true),
                   ),
@@ -600,6 +608,9 @@ class _PantallaCajaState extends State<PantallaCaja> {
                       child: ResumenCarrito(
                         pos: pos,
                         onScanProduct: () => _iniciarEscaneoSimple(pos),
+                        onAgregarProductoRapido: () =>
+                            _agregarGenericoDialog(pos),
+                        onAbrirBusqueda: _abrirBusqueda,
                       ),
                     ),
                     BarraInferiorCaja(
@@ -617,24 +628,20 @@ class _PantallaCajaState extends State<PantallaCaja> {
     );
   }
 
-  Widget _buildEncabezado(ProveedorCaja pos, bool isAdmin) {
+  Widget _buildEncabezado(
+    ProveedorCaja pos,
+    bool isAdmin, {
+    required bool mostrarToggleBusqueda,
+  }) {
     return EncabezadoCaja(
       pos: pos,
       isAdmin: isAdmin,
+      onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
       onModoRafaga: () => _activarModoRafaga(pos),
       onRayito: () => _abrirConsultaRapida(pos),
-      onAgregarProducto: () => _abrirAgregarProducto(pos),
-      onAgregarGenerico: () => _agregarGenericoDialog(pos),
+      busquedaAbierta: _busquedaAbierta,
+      onToggleBusqueda: mostrarToggleBusqueda ? _toggleBusqueda : null,
     );
-  }
-
-  Future<void> _abrirAgregarProducto(ProveedorCaja pos) async {
-    RegistroApp.info('Botón + Producto', tag: 'UX_ACCION');
-    try {
-      await context.push<bool>('/inventario/nuevo');
-    } catch (_) {
-      if (mounted) await _agregarGenericoDialog(pos);
-    }
   }
 
   Future<void> _iniciarCobro(BuildContext context, ProveedorCaja pos) async {
@@ -901,11 +908,116 @@ class _PantallaCajaState extends State<PantallaCaja> {
               child: ResumenCarrito(
                 pos: pos,
                 onScanProduct: () => _iniciarEscaneoSimple(pos),
+                onAgregarProductoRapido: () => _agregarGenericoDialog(pos),
+                onAbrirBusqueda: () {
+                  _rafagaController.stop();
+                  setState(() {
+                    _modoEscaneoContinuo = false;
+                    _busquedaAbierta = true;
+                  });
+                },
               ),
             ),
           ),
         ],
       ),
     );
+  }
+}
+
+class _DialogoAgregarGenerico extends StatefulWidget {
+  const _DialogoAgregarGenerico();
+
+  @override
+  State<_DialogoAgregarGenerico> createState() =>
+      _DialogoAgregarGenericoState();
+}
+
+class _DialogoAgregarGenericoState extends State<_DialogoAgregarGenerico> {
+  final _nombreCtrl = TextEditingController(text: 'Producto rápido');
+  final _cantidadCtrl = TextEditingController(text: '1');
+  final _precioCtrl = TextEditingController(text: '1.00');
+
+  @override
+  void dispose() {
+    _nombreCtrl.dispose();
+    _cantidadCtrl.dispose();
+    _precioCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return AlertDialog(
+      backgroundColor: cs.surface,
+      title: Text('Producto rápido', style: TextStyle(color: cs.onSurface)),
+      content: _buildCampos(cs),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _confirmar,
+          child: const Text('Agregar'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCampos(ColorScheme cs) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _nombreCtrl,
+          style: TextStyle(color: cs.onSurface),
+          decoration: InputDecoration(
+            labelText: 'Nombre',
+            labelStyle: TextStyle(color: cs.onSurfaceVariant),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _cantidadCtrl,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: TextStyle(
+            color: cs.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          decoration: InputDecoration(
+            labelText: 'Cantidad',
+            labelStyle: TextStyle(color: cs.onSurfaceVariant),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _precioCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(
+            color: cs.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          decoration: InputDecoration(
+            labelText: 'Precio',
+            labelStyle: TextStyle(color: cs.onSurfaceVariant),
+            prefixText: 'S/. ',
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _confirmar() {
+    final nombre = _nombreCtrl.text.trim();
+    final cantRaw = int.tryParse(_cantidadCtrl.text.trim()) ?? 1;
+    final precioRaw = double.tryParse(_precioCtrl.text.replaceAll(',', '.'));
+    Navigator.pop(context, (
+      nombre: nombre.isEmpty ? 'Producto rápido' : nombre,
+      cantidad: cantRaw < 1 ? 1 : cantRaw,
+      precio: (precioRaw != null && precioRaw > 0) ? precioRaw : 1.0,
+    ));
   }
 }

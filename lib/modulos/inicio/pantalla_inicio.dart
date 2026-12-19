@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
 import '../../servicios/cola_impresion.dart';
 import '../../servicios/servicio_db_local.dart';
 import '../../servicios/servicio_impresion.dart';
 import '../../servicios/servicio_sesion.dart';
 import '../../servicios/servicio_yape.dart';
+import '../../utilidades/registro_app.dart';
 import 'componentes/grid_acciones_inicio.dart';
 import 'componentes/selector_fecha_inicio.dart';
 import 'componentes/tarjeta_ventas_dia.dart';
@@ -66,6 +69,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
         ColaImpresion.obtenerEstadisticas(),
         Connectivity().checkConnectivity(),
         ServicioYape().estaAutorizado(),
+        _cargarPendientesSunat(),
       ]);
 
       final ventas = results[0] as List<Map<String, dynamic>>;
@@ -73,6 +77,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
       final printStats = results[2] as Map<String, dynamic>;
       final conn = results[3] as List<ConnectivityResult>;
       final yapeOk = results[4] as bool;
+      final pendientesSunat = results[5] as int;
 
       final fechaBase = _fechaSoloDia(
         DateTime.now().add(Duration(days: _dayOffset)),
@@ -86,6 +91,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
           ventasDia: resumen.cantidad,
           totalDia: resumen.total,
           barras7Dias: resumen.barras7Dias,
+          facturasDia: resumen.facturas,
+          boletasDia: resumen.boletas,
+          notasVentaDia: resumen.notasVenta,
+          pendientesSunat: pendientesSunat,
           pendientesSync: pendientesSync.length,
           pendientesPrint: (printStats['pendientes'] ?? 0) as int,
           isOnline: !conn.contains(ConnectivityResult.none),
@@ -93,9 +102,35 @@ class _PantallaInicioState extends State<PantallaInicio> {
           yapeActivo: yapeOk,
         );
       });
-    } catch (e) {
-      debugPrint('Error cargando inicio: $e');
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error cargando inicio',
+        tag: 'INICIO',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<int> _cargarPendientesSunat() async {
+    if (ServicioSesion().rol != RolesApp.admin) return 0;
+    try {
+      final res = await Supabase.instance.client
+          .from('ventas')
+          .select('id')
+          .eq('estado_sunat', 'pendiente_aprobacion')
+          .eq('anulado', false)
+          .limit(50);
+      return (res as List).length;
+    } catch (e, st) {
+      RegistroApp.warn(
+        'Error consultando pendientes SUNAT en inicio',
+        tag: 'INICIO',
+        error: e,
+        stackTrace: st,
+      );
+      return 0;
     }
   }
 
@@ -111,20 +146,26 @@ class _PantallaInicioState extends State<PantallaInicio> {
     );
     final totales = List<double>.filled(7, 0);
     int cantidadObjetivo = 0;
+    int facturas = 0;
+    int boletas = 0;
+    int notasVenta = 0;
 
     for (final v in ventas) {
-      final rawFecha = v['creado_at']?.toString();
-      if (rawFecha == null || rawFecha.isEmpty) continue;
-      final parsed = DateTime.tryParse(rawFecha)?.toLocal();
-      if (parsed == null) continue;
-      final diaVenta = _fechaSoloDia(parsed);
+      final diaVenta = _extraerDiaVenta(v);
+      if (diaVenta == null) continue;
       final monto = ((v['total'] ?? 0) as num).toDouble();
-
-      for (int i = 0; i < 7; i++) {
-        if (diaVenta == dias[i]) {
-          totales[i] += monto;
-          if (i == 6) cantidadObjetivo++;
-          break;
+      final idx = dias.indexOf(diaVenta);
+      if (idx == -1) continue;
+      totales[idx] += monto;
+      if (idx == 6) {
+        cantidadObjetivo++;
+        final tipo = _clasificarComprobante(v['correlativo']?.toString());
+        if (tipo == _TipoResumen.factura) {
+          facturas++;
+        } else if (tipo == _TipoResumen.notaVenta) {
+          notasVenta++;
+        } else {
+          boletas++;
         }
       }
     }
@@ -133,7 +174,24 @@ class _PantallaInicioState extends State<PantallaInicio> {
       total: totales[6],
       cantidad: cantidadObjetivo,
       barras7Dias: totales,
+      facturas: facturas,
+      boletas: boletas,
+      notasVenta: notasVenta,
     );
+  }
+
+  DateTime? _extraerDiaVenta(Map<String, dynamic> venta) {
+    final rawFecha = venta['creado_at']?.toString();
+    if (rawFecha == null || rawFecha.isEmpty) return null;
+    final parsed = DateTime.tryParse(rawFecha)?.toLocal();
+    return parsed == null ? null : _fechaSoloDia(parsed);
+  }
+
+  _TipoResumen _clasificarComprobante(String? correlativo) {
+    final corrUpper = (correlativo ?? '').trim().toUpperCase();
+    if (corrUpper.startsWith('NV')) return _TipoResumen.notaVenta;
+    if (corrUpper.startsWith('F')) return _TipoResumen.factura;
+    return _TipoResumen.boleta;
   }
 
   void _cambiarFecha(int nuevoOffset) {
@@ -175,6 +233,19 @@ class _PantallaInicioState extends State<PantallaInicio> {
               cargando: _isLoading,
               onRefresh: _cargarDatos,
             ),
+            const SizedBox(height: 14),
+            _TarjetaComprobantesDia(
+              facturas: _stats.facturasDia,
+              boletas: _stats.boletasDia,
+              notasVenta: _stats.notasVentaDia,
+            ),
+            if (esAdmin && _stats.pendientesSunat > 0) ...[
+              const SizedBox(height: 12),
+              _FilaPendientesSunat(
+                cantidad: _stats.pendientesSunat,
+                onTap: () => context.go('/admin/dashboard'),
+              ),
+            ],
             const SizedBox(height: 14),
             TarjetaConexionesInicio(
               isOnline: _stats.isOnline,
@@ -250,15 +321,173 @@ class _EncabezadoSaludo extends StatelessWidget {
   }
 }
 
+enum _TipoResumen { factura, boleta, notaVenta }
+
+class _TarjetaComprobantesDia extends StatelessWidget {
+  final int facturas;
+  final int boletas;
+  final int notasVenta;
+
+  const _TarjetaComprobantesDia({
+    required this.facturas,
+    required this.boletas,
+    required this.notasVenta,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dividerColor = scheme.outline.withValues(alpha: 0.3);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: TokensRadio.lg,
+        border: Border.all(color: dividerColor),
+      ),
+      child: Row(
+        children: [
+          _ColumnaComprobante(etiqueta: 'Facturas', cantidad: facturas),
+          Container(width: 1, height: 30, color: dividerColor),
+          _ColumnaComprobante(etiqueta: 'Boletas', cantidad: boletas),
+          Container(width: 1, height: 30, color: dividerColor),
+          _ColumnaComprobante(etiqueta: 'Notas de venta', cantidad: notasVenta),
+        ],
+      ),
+    );
+  }
+}
+
+class _ColumnaComprobante extends StatelessWidget {
+  final String etiqueta;
+  final int cantidad;
+
+  const _ColumnaComprobante({
+    required this.etiqueta,
+    required this.cantidad,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$cantidad',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              height: 1.15,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            etiqueta,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilaPendientesSunat extends StatelessWidget {
+  final int cantidad;
+  final VoidCallback onTap;
+
+  const _FilaPendientesSunat({
+    required this.cantidad,
+    required this.onTap,
+  });
+
+  String get _textoCantidad {
+    final numLabel = cantidad >= 50 ? '50+' : '$cantidad';
+    final sufijo = cantidad == 1
+        ? 'pendiente de aprobación SUNAT'
+        : 'pendientes de aprobación SUNAT';
+    return '$numLabel $sufijo';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark
+        ? TokensColor.advertencia.withValues(alpha: 0.14)
+        : TokensColor.advertenciaContenedor;
+    final fgColor = isDark ? const Color(0xFFFCD34D) : TokensColor.advertenciaTexto;
+
+    return Material(
+      color: bgColor,
+      borderRadius: TokensRadio.md,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: TokensRadio.md,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: TokensRadio.md,
+            border: Border.all(
+              color: TokensColor.advertencia.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.pending_actions_rounded,
+                size: 18,
+                color: TokensColor.advertencia,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _textoCantidad,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: fgColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 18, color: fgColor),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ResumenFecha {
   final double total;
   final int cantidad;
   final List<double> barras7Dias;
+  final int facturas;
+  final int boletas;
+  final int notasVenta;
 
   const _ResumenFecha({
     required this.total,
     required this.cantidad,
     required this.barras7Dias,
+    required this.facturas,
+    required this.boletas,
+    required this.notasVenta,
   });
 }
 
@@ -266,6 +495,10 @@ class _EstadisticasInicio {
   final int ventasDia;
   final double totalDia;
   final List<double> barras7Dias;
+  final int facturasDia;
+  final int boletasDia;
+  final int notasVentaDia;
+  final int pendientesSunat;
   final int pendientesSync;
   final int pendientesPrint;
   final bool isOnline;
@@ -276,6 +509,10 @@ class _EstadisticasInicio {
     this.ventasDia = 0,
     this.totalDia = 0,
     this.barras7Dias = const [0, 0, 0, 0, 0, 0, 0],
+    this.facturasDia = 0,
+    this.boletasDia = 0,
+    this.notasVentaDia = 0,
+    this.pendientesSunat = 0,
     this.pendientesSync = 0,
     this.pendientesPrint = 0,
     this.isOnline = true,
@@ -291,6 +528,10 @@ class _EstadisticasInicio {
       ventasDia: ventasDia,
       totalDia: totalDia,
       barras7Dias: barras7Dias,
+      facturasDia: facturasDia,
+      boletasDia: boletasDia,
+      notasVentaDia: notasVentaDia,
+      pendientesSunat: pendientesSunat,
       pendientesSync: pendientesSync,
       pendientesPrint: pendientesPrint,
       isOnline: isOnline ?? this.isOnline,

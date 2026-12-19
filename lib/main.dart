@@ -56,6 +56,9 @@ bool _isAdminRoute(String path) =>
     path == '/settings/correlativos' ||
     path == '/config_dashboard';
 
+bool _isInventarioEdicionRoute(String path) =>
+    path == '/inventario/nuevo' || path == '/inventario/editar';
+
 Future<String?> _routerRedirect(BuildContext context, GoRouterState state) async {
   final path = state.matchedLocation;
   if (path == '/splash') return null;
@@ -82,7 +85,11 @@ Future<String?> _routerRedirect(BuildContext context, GoRouterState state) async
   }
 
   final isAdmin = ServicioSesion().rol == RolesApp.admin;
+  final isAlmacen = ServicioSesion().rol == RolesApp.almacen;
   if (_isAdminRoute(path) && !isAdmin) return '/pos';
+  if (_isInventarioEdicionRoute(path) && !isAdmin && !isAlmacen) {
+    return '/inventario';
+  }
 
   return null;
 }
@@ -136,7 +143,15 @@ void _setupErrorHandlers() {
 Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+    );
     _setupErrorHandlers();
 
     final init = await _bootstrapApp();
@@ -437,6 +452,20 @@ class _AplicacionBiPencState extends State<AplicacionBiPenc> {
           theme: TemaApp.lightTheme,
           darkTheme: TemaApp.darkTheme,
           themeMode: temaCtrl.themeMode,
+          builder: (ctx, child) {
+            final isDark = Theme.of(ctx).brightness == Brightness.dark;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness:
+                    isDark ? Brightness.light : Brightness.dark,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarIconBrightness:
+                    isDark ? Brightness.light : Brightness.dark,
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
         ),
       ),
     );

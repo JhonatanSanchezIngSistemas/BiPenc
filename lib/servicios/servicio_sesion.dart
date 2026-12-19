@@ -26,8 +26,12 @@ class ServicioSesion extends ChangeNotifier {
   /// Rol del usuario actual (String vacío si no hay sesión)
   String get rol => _normalizeRole(_perfil?.rol ?? '');
 
-  /// ¿Puede gestionar (crear/editar) productos?
+  /// ¿Puede gestionar (eliminar/administrar) productos?
   bool get puedeGestionarProductos => rol == RolesApp.admin;
+
+  /// ¿Puede crear o editar productos en Inventario? (ADMIN o ALMACEN)
+  bool get puedeEditarCatalogo =>
+      rol == RolesApp.admin || rol == RolesApp.almacen;
 
   /// ¿Puede acceder a módulo de auditoría?
   bool get puedeAuditaria => rol == RolesApp.admin;
@@ -224,6 +228,7 @@ class ServicioSesion extends ChangeNotifier {
   String _normalizeRole(String raw) {
     final upper = raw.toUpperCase();
     if (upper == 'ADMIN' || upper == 'SERVER') return RolesApp.admin;
+    if (upper == 'ALMACEN') return RolesApp.almacen;
     if (upper == 'USER' || upper == 'VENTAS') return RolesApp.ventas;
     return RolesApp.ventas;
   }
@@ -234,7 +239,8 @@ class RolesApp {
   RolesApp._();
   static const String server = 'SERVER';
   static const String admin = 'ADMIN';
+  static const String almacen = 'ALMACEN';
   static const String ventas = 'VENTAS';
 
-  static const List<String> todos = [server, admin, ventas];
+  static const List<String> todos = [server, admin, almacen, ventas];
 }

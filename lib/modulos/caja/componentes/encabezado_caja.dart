@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
-import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/ui/indicador_estado_impresora.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import '../../../ui/diseno/tokens.dart';
 
 /// Cabecera compacta de una sola fila para el punto de venta.
@@ -12,37 +12,39 @@ class EncabezadoCaja extends StatelessWidget {
   /// Indica si el usuario actual es administrador.
   final bool isAdmin;
 
+  /// Callback para abrir el escáner simple desde el menú.
+  final VoidCallback onEscaneoSimple;
+
   /// Callback para activar modo ráfaga.
   final VoidCallback onModoRafaga;
 
   /// Callback para consulta rápida de precio.
   final VoidCallback onRayito;
 
-  /// Callback para agregar producto nuevo o manual.
-  final VoidCallback onAgregarProducto;
+  /// Indica si la barra desplegable de búsqueda está visible.
+  final bool busquedaAbierta;
 
-  /// Callback para agregar producto genérico/manual.
-  final VoidCallback onAgregarGenerico;
+  /// Callback opcional para mostrar u ocultar la barra de búsqueda.
+  final VoidCallback? onToggleBusqueda;
 
   /// Constructor estándar.
   const EncabezadoCaja({
     super.key,
     required this.pos,
     required this.isAdmin,
+    required this.onEscaneoSimple,
     required this.onModoRafaga,
     required this.onRayito,
-    required this.onAgregarProducto,
-    required this.onAgregarGenerico,
+    this.busquedaAbierta = false,
+    this.onToggleBusqueda,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TokensEspacio.sm,
-        vertical: TokensEspacio.xxs,
-      ),
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: TokensEspacio.sm),
       decoration: BoxDecoration(
         color: cs.surface,
         border: Border(bottom: BorderSide(color: cs.outline)),
@@ -52,18 +54,14 @@ class EncabezadoCaja extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: _buildEstadoClientes(context, cs),
+              child: _buildEstadoClientes(context),
             ),
           ),
-          const SizedBox(width: 6),
-          _BotonAccionRapida(
-            icon: Icons.add_box_outlined,
-            label: '+ Producto',
-            onTap: onAgregarProducto,
-            tooltip: 'Crear o agregar producto',
-            isAdmin: isAdmin,
-          ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
+          if (onToggleBusqueda != null) ...[
+            _BotonLupa(activa: busquedaAbierta, onTap: onToggleBusqueda!),
+            const SizedBox(width: 4),
+          ],
           _InsigniaIcono(child: IndicadorEstadoImpresora.custom()),
           const SizedBox(width: 2),
           _buildMenuSecundario(cs),
@@ -72,25 +70,26 @@ class EncabezadoCaja extends StatelessWidget {
     );
   }
 
-  Widget _buildEstadoClientes(BuildContext context, ColorScheme cs) {
-    return SizedBox(
-      height: 40,
-      child: Row(
-        children: [
-          _PildoraCliente(
-            label: 'C${pos.activeCartIndex + 1}',
-            isAdmin: isAdmin,
-            onTap: () => _abrirSelectorCarritos(context, pos),
+  Widget _buildEstadoClientes(BuildContext context) {
+    final count = pos.items.length;
+    final ocupado = count > 0;
+    final idx = pos.activeCartIndex + 1;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _PildoraCliente(
+          label: ocupado ? 'C$idx · $count' : 'C$idx',
+          ocupado: ocupado,
+          onTap: () => _abrirSelectorCarritos(context, pos),
+        ),
+        const SizedBox(width: 2),
+        _BotonAgregarCliente(onTap: () => _crearNuevoCliente(context, pos)),
+        if (pos.hasPedidoActivo)
+          const Padding(
+            padding: EdgeInsets.only(left: 2),
+            child: _InsigniaSuave(text: 'Pedido'),
           ),
-          const SizedBox(width: 6),
-          _BotonAgregarCliente(onTap: () => _crearNuevoCliente(context, pos)),
-          if (pos.hasPedidoActivo)
-            const Padding(
-              padding: EdgeInsets.only(left: 4),
-              child: _InsigniaSuave(text: 'Pedido'),
-            ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -98,58 +97,56 @@ class EncabezadoCaja extends StatelessWidget {
     return PopupMenuButton<String>(
       tooltip: 'Más acciones',
       color: cs.surface,
-      icon: Icon(Icons.more_vert, color: cs.onSurfaceVariant),
-      onSelected: (value) {
-        if (value == 'generico') onAgregarGenerico();
-        if (value == 'rafaga') onModoRafaga();
-        if (value == 'consulta') onRayito();
-      },
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+      icon: Icon(Icons.more_vert, color: cs.onSurfaceVariant, size: 22),
+      onSelected: _manejarAccionMenu,
       itemBuilder: (_) => _buildMenuItems(cs),
     );
   }
 
+  void _manejarAccionMenu(String value) {
+    RegistroApp.info('Menú Caja: $value', tag: 'UX_ACCION');
+    if (value == 'escanear') onEscaneoSimple();
+    if (value == 'rafaga') onModoRafaga();
+    if (value == 'consulta') onRayito();
+  }
+
   List<PopupMenuEntry<String>> _buildMenuItems(ColorScheme cs) {
     return [
-      PopupMenuItem(
-        value: 'generico',
-        child: Row(
-          children: [
-            Icon(Icons.edit_note_outlined, size: 18, color: cs.onSurfaceVariant),
-            const SizedBox(width: 8),
-            Text('Producto rápido (manual)',
-                style: TextStyle(color: cs.onSurface)),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        value: 'rafaga',
-        child: Row(
-          children: [
-            Icon(Icons.bolt, size: 18, color: cs.primary),
-            const SizedBox(width: 8),
-            Text('Modo ráfaga', style: TextStyle(color: cs.onSurface)),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        value: 'consulta',
-        child: Row(
-          children: [
-            Icon(Icons.flash_on_outlined, size: 18, color: cs.onSurfaceVariant),
-            const SizedBox(width: 8),
-            Text('Consulta rápida', style: TextStyle(color: cs.onSurface)),
-          ],
-        ),
-      ),
+      _crearMenuItem('escanear', Icons.qr_code_scanner_rounded,
+          'Escanear producto', cs.primary, cs),
+      _crearMenuItem('rafaga', Icons.bolt, 'Modo ráfaga', cs.primary, cs),
+      _crearMenuItem('consulta', Icons.flash_on_outlined, 'Consulta rápida',
+          cs.onSurfaceVariant, cs),
     ];
   }
 
+  PopupMenuItem<String> _crearMenuItem(
+    String value,
+    IconData icon,
+    String text,
+    Color iconColor,
+    ColorScheme cs,
+  ) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: iconColor),
+          const SizedBox(width: 8),
+          Text(text, style: TextStyle(color: cs.onSurface)),
+        ],
+      ),
+    );
+  }
+
   void _crearNuevoCliente(BuildContext context, ProveedorCaja pos) {
+    RegistroApp.info('Botón + Nuevo cliente', tag: 'UX_ACCION');
     final next = List.generate(pos.maxCarritos, (i) => i).firstWhere(
       (i) => i != pos.activeCartIndex && pos.isCartEmpty(i),
       orElse: () => -1,
     );
-
     if (next == -1) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Ya hay 5 clientes abiertos. Usa el menú para cambiar.'),
@@ -158,33 +155,33 @@ class EncabezadoCaja extends StatelessWidget {
       ));
       return;
     }
-
     pos.cambiarCarrito(next);
   }
 
   Future<void> _abrirSelectorCarritos(
-      BuildContext context, ProveedorCaja pos) async {
+    BuildContext context,
+    ProveedorCaja pos,
+  ) async {
+    RegistroApp.info('Abrir selector carritos', tag: 'UX_ACCION');
     final cs = Theme.of(context).colorScheme;
-    final bool adminActivo = ServicioSesion().rol == RolesApp.admin;
-    final Color activeColor = adminActivo ? TokensColor.advertencia : cs.primary;
-
     final selected = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
       ),
-      builder: (ctx) => _buildSheetCarritos(ctx, cs, pos, activeColor),
+      builder: (ctx) => _buildSheetCarritos(ctx, cs, pos),
     );
-
-    if (selected != null) pos.cambiarCarrito(selected);
+    if (selected != null) {
+      RegistroApp.info('Cambiar carrito a C${selected + 1}', tag: 'UX_ACCION');
+      pos.cambiarCarrito(selected);
+    }
   }
 
   Widget _buildSheetCarritos(
     BuildContext ctx,
     ColorScheme cs,
     ProveedorCaja pos,
-    Color activeColor,
   ) {
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -192,15 +189,7 @@ class EncabezadoCaja extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: cs.outline,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
+            _buildHandle(cs),
             Text(
               'Clientes rápidos',
               style: TextStyle(
@@ -209,57 +198,119 @@ class EncabezadoCaja extends StatelessWidget {
                 letterSpacing: 0.2,
               ),
             ),
-            const SizedBox(height: 6),
-            ...List.generate(pos.maxCarritos, (i) {
-              final isActive = i == pos.activeCartIndex;
-              final count = pos.cartItemCount(i);
-              return ListTile(
-                dense: true,
-                leading: Icon(
-                  isActive
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  color: isActive ? activeColor : cs.onSurfaceVariant,
-                ),
-                title: Text('C${i + 1}', style: TextStyle(color: cs.onSurface)),
-                subtitle: Text(
-                  count == 0 ? 'Sin productos' : '$count en carrito',
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
-                ),
-                trailing: isActive ? const _InsigniaSuave(text: 'Activo') : null,
-                onTap: () => Navigator.pop(ctx, i),
-              );
-            }),
+            const SizedBox(height: 8),
+            ...List.generate(
+              pos.maxCarritos,
+              (i) => _buildTileCarrito(ctx, cs, pos, i),
+            ),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildHandle(ColorScheme cs) {
+    return Container(
+      width: 40,
+      height: 4,
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: cs.outline,
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
+  }
+
+  Widget _buildTileCarrito(
+    BuildContext ctx,
+    ColorScheme cs,
+    ProveedorCaja pos,
+    int index,
+  ) {
+    final isActive = index == pos.activeCartIndex;
+    final count = pos.cartItemCount(index);
+    final ocupado = count > 0;
+    final subtitulo = _subtituloCarrito(pos, isActive, count);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(
+        color: ocupado
+            ? cs.primaryContainer.withValues(alpha: 0.45)
+            : cs.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isActive
+              ? cs.primary
+              : (ocupado ? cs.primary.withValues(alpha: 0.35) : cs.outline),
+        ),
+      ),
+      child: ListTile(
+        dense: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        leading: _InsigniaCarrito(label: 'C${index + 1}', ocupado: ocupado),
+        title: Text(
+          'Cliente ${index + 1}',
+          style: TextStyle(
+            color: ocupado ? cs.primary : cs.onSurface,
+            fontWeight: ocupado ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        subtitle: Text(
+          subtitulo,
+          style: TextStyle(
+            color: ocupado ? cs.onSurface : cs.onSurfaceVariant,
+            fontSize: 11.5,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        trailing: _buildTrailingCarrito(isActive, ocupado),
+        onTap: () => Navigator.pop(ctx, index),
+      ),
+    );
+  }
+
+  String _subtituloCarrito(ProveedorCaja pos, bool isActive, int count) {
+    if (count == 0) return 'Sin productos';
+    final itemsLabel = '$count ${count == 1 ? 'ítem' : 'ítems'}';
+    if (!isActive) return itemsLabel;
+    return '$itemsLabel · S/. ${pos.totalCobrar.toStringAsFixed(2)}';
+  }
+
+  Widget? _buildTrailingCarrito(bool isActive, bool ocupado) {
+    if (isActive) {
+      return _InsigniaSuave(text: 'Activo', destacada: ocupado);
+    }
+    if (ocupado) {
+      return const _InsigniaSuave(text: 'Ocupado', destacada: true);
+    }
+    return null;
+  }
 }
 
 class _PildoraCliente extends StatelessWidget {
   final String label;
+  final bool ocupado;
   final VoidCallback onTap;
-  final bool isAdmin;
+
   const _PildoraCliente({
     required this.label,
+    required this.ocupado,
     required this.onTap,
-    this.isAdmin = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final bgColor = isAdmin ? TokensColor.doradoContenedor : cs.primaryContainer;
-    final borderColor =
-        isAdmin ? TokensColor.dorado : cs.primary.withValues(alpha: 0.3);
-    final textColor = isAdmin ? TokensColor.doradoTexto : cs.onPrimaryContainer;
+    final bgColor = ocupado ? cs.primary : cs.surfaceContainerHighest;
+    final borderColor = ocupado ? cs.primary : cs.outline;
+    final textColor = ocupado ? cs.onPrimary : cs.onSurfaceVariant;
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
@@ -269,7 +320,43 @@ class _PildoraCliente extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(color: textColor, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InsigniaCarrito extends StatelessWidget {
+  final String label;
+  final bool ocupado;
+
+  const _InsigniaCarrito({required this.label, required this.ocupado});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: 38,
+      height: 30,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: ocupado ? cs.primary : cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: ocupado ? cs.primary : cs.outline),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: ocupado ? cs.onPrimary : cs.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
@@ -278,14 +365,15 @@ class _PildoraCliente extends StatelessWidget {
 
 class _BotonAgregarCliente extends StatelessWidget {
   final VoidCallback onTap;
+
   const _BotonAgregarCliente({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return IconButton(
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+      padding: EdgeInsets.zero,
       icon: Icon(Icons.add_circle_outline, color: cs.onSurfaceVariant, size: 22),
       tooltip: 'Nuevo cliente (nuevo carrito)',
       onPressed: onTap,
@@ -293,9 +381,43 @@ class _BotonAgregarCliente extends StatelessWidget {
   }
 }
 
+class _BotonLupa extends StatelessWidget {
+  final bool activa;
+  final VoidCallback onTap;
+
+  const _BotonLupa({required this.activa, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: activa ? cs.primaryContainer : cs.surfaceContainerHighest,
+        borderRadius: TokensRadio.sm,
+        border: Border.all(color: activa ? cs.primary : cs.outline),
+      ),
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+        icon: Icon(
+          Icons.search,
+          size: 20,
+          color: activa ? cs.primary : cs.onSurfaceVariant,
+        ),
+        tooltip: activa ? 'Cerrar búsqueda' : 'Buscar producto',
+        onPressed: onTap,
+      ),
+    );
+  }
+}
+
 class _InsigniaSuave extends StatelessWidget {
   final String text;
-  const _InsigniaSuave({required this.text});
+  final bool destacada;
+
+  const _InsigniaSuave({required this.text, this.destacada = false});
 
   @override
   Widget build(BuildContext context) {
@@ -303,68 +425,16 @@ class _InsigniaSuave extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: cs.primaryContainer,
+        color: destacada ? cs.primary : cs.primaryContainer,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: cs.outline),
+        border: Border.all(color: destacada ? cs.primary : cs.outline),
       ),
       child: Text(
         text,
-        style: TextStyle(color: cs.onPrimaryContainer, fontSize: 11),
-      ),
-    );
-  }
-}
-
-class _BotonAccionRapida extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final String tooltip;
-  final bool isAdmin;
-
-  const _BotonAccionRapida({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    required this.tooltip,
-    this.isAdmin = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final accentColor = isAdmin ? TokensColor.advertencia : cs.primary;
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: cs.outline,
-              width: 1.0,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: accentColor, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  color: cs.onSurface,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
+        style: TextStyle(
+          color: destacada ? cs.onPrimary : cs.onPrimaryContainer,
+          fontSize: 11,
+          fontWeight: destacada ? FontWeight.w600 : FontWeight.w500,
         ),
       ),
     );
@@ -373,6 +443,7 @@ class _BotonAccionRapida extends StatelessWidget {
 
 class _InsigniaIcono extends StatelessWidget {
   final Widget child;
+
   const _InsigniaIcono({required this.child});
 
   @override

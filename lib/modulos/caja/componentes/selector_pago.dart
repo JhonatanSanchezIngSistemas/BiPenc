@@ -2,25 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
 
-/// REFACTOR: Selector de método de pago y captura de montos.
+/// Selector compacto de método de pago para el Paso 1 de [PanelCobro].
 class SelectorPago extends StatelessWidget {
   final ProveedorCaja pos;
   final TextEditingController montoCtrl;
   final bool montoEditado;
   final bool vueltoConfirmado;
-  final bool requiereConfirmacionVuelto;
   final VoidCallback onMontoChanged;
   final void Function(double value) onQuickAmount;
   final void Function(MetodoPago metodo) onMetodoChange;
   final VoidCallback onConfirmVuelto;
 
+  /// Crea el selector de método de pago sin scroll interno.
   const SelectorPago({
     super.key,
     required this.pos,
     required this.montoCtrl,
     required this.montoEditado,
     required this.vueltoConfirmado,
-    required this.requiereConfirmacionVuelto,
     required this.onMontoChanged,
     required this.onQuickAmount,
     required this.onMetodoChange,
@@ -30,298 +29,358 @@ class SelectorPago extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _section(
-          cs: cs,
-          title: 'Método de pago',
-          child: Row(
-            children: MetodoPago.values.map((m) {
-              final labels = {
-                MetodoPago.efectivo: 'Efectivo',
-                MetodoPago.yapePlin: 'Yape/Plin',
-                MetodoPago.tarjeta: 'Tarjeta'
-              };
-              final isActive = pos.metodoPago == m;
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => onMetodoChange(m),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    curve: Curves.easeOut,
-                    constraints: const BoxConstraints(minHeight: 48),
-                    alignment: Alignment.center,
-                    margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isActive ? cs.primary : cs.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isActive ? cs.primary : cs.outline,
-                      ),
-                      boxShadow: isActive
-                          ? [
-                              BoxShadow(
-                                color: cs.primary.withValues(alpha: 0.2),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              )
-                            ]
-                          : [],
-                    ),
-                    child: Text(
-                      labels[m]!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: isActive ? cs.onPrimary : cs.onSurfaceVariant,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
+        _buildMetodosRow(cs),
         const SizedBox(height: 12),
-
-        if (pos.metodoPago == MetodoPago.yapePlin)
-          Column(
-            children: [
-              Container(
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: cs.outline),
-                ),
-                width: 180,
-                height: 220,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.qr_code_2, size: 120, color: cs.onSurface),
-                    const SizedBox(height: 12),
-                    Text(
-                      'QR Estático Negocio',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: cs.onSurface,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      vueltoConfirmado ? TokensColor.exito : cs.primary,
-                  foregroundColor:
-                      vueltoConfirmado ? Colors.white : cs.onPrimary,
-                  minimumSize: const Size(180, 48),
-                ),
-                onPressed: onConfirmVuelto,
-                icon: Icon(vueltoConfirmado
-                    ? Icons.verified
-                    : Icons.check_circle_outline),
-                label: Text(vueltoConfirmado
-                    ? 'Pago visual verificado'
-                    : 'Confirmar pago visual'),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
-
-        if (pos.metodoPago == MetodoPago.efectivo) _cashSection(cs),
-
-        if (pos.metodoPago == MetodoPago.efectivo)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: _resumenEfectivo(cs),
-          ),
+        if (pos.metodoPago == MetodoPago.efectivo) ...[
+          _buildCashSection(cs),
+          const SizedBox(height: 10),
+          _buildVueltoRow(cs, isDark),
+        ] else
+          _buildMensajeDigital(cs, pos.metodoPago),
       ],
     );
   }
 
-  Widget _cashSection(ColorScheme cs) {
-    return _section(
-      cs: cs,
-      title: 'Cobro en efectivo',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Paso 1: escribe o toca un atajo de monto',
-            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+  Widget _buildMetodosRow(ColorScheme cs) {
+    const opciones = [
+      (MetodoPago.efectivo, 'Efectivo', Icons.payments_outlined),
+      (MetodoPago.yapePlin, 'Yape/Plin', Icons.qr_code_2_outlined),
+      (MetodoPago.tarjeta, 'Tarjeta', Icons.credit_card_outlined),
+    ];
+    return Row(
+      children: [
+        for (var i = 0; i < opciones.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _buildBotonMetodo(
+              cs: cs,
+              metodo: opciones[i].$1,
+              label: opciones[i].$2,
+              icon: opciones[i].$3,
+            ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
+        ],
+      ],
+    );
+  }
+
+  Widget _buildBotonMetodo({
+    required ColorScheme cs,
+    required MetodoPago metodo,
+    required String label,
+    required IconData icon,
+  }) {
+    final activo = pos.metodoPago == metodo;
+    final fg = activo ? cs.onPrimary : cs.onSurface;
+    return Material(
+      color: activo ? cs.primary : cs.surface,
+      borderRadius: TokensRadio.md,
+      child: InkWell(
+        borderRadius: TokensRadio.md,
+        onTap: () => onMetodoChange(metodo),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: TokensRadio.md,
+            border: Border.all(
+              color: activo ? cs.primary : cs.outline,
+              width: activo ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _montoChip(cs: cs, label: 'Exacto', value: pos.totalCobrar),
-              _montoChip(cs: cs, label: '+ 5', value: pos.totalCobrar + 5),
-              _montoChip(cs: cs, label: '+ 10', value: pos.totalCobrar + 10),
-              _montoChip(cs: cs, label: '+ 20', value: pos.totalCobrar + 20),
+              Icon(icon, size: 20, color: fg),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: montoCtrl,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
-            style: TextStyle(color: cs.onSurface, fontSize: 20),
-            onChanged: (_) => onMontoChanged(),
-            decoration: InputDecoration(
-              labelText: 'Monto recibido',
-              labelStyle: TextStyle(color: cs.onSurfaceVariant),
-              prefixText: 'S/. ',
-              prefixStyle: TextStyle(
-                color: cs.primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-              ),
-              enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: cs.outline),
-              ),
-              focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: cs.primary, width: 2),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _resumenEfectivo(ColorScheme cs) {
+  Widget _buildCashSection(ColorScheme cs) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: cs.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _rowResumen(cs, 'Total', pos.totalCobrar),
-          _rowResumen(cs, 'Recibido', pos.montoRecibido),
-          const SizedBox(height: 6),
-          Text(
-            'Vuelto calculado',
-            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              'S/.${pos.vuelto.toStringAsFixed(2)}',
-              style: const TextStyle(
-                color: TokensColor.exito,
-                fontSize: 44,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (pos.vuelto > 0.009) ...[
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    vueltoConfirmado ? TokensColor.exito : cs.primaryContainer,
-                foregroundColor:
-                    vueltoConfirmado ? Colors.white : cs.onPrimaryContainer,
-                minimumSize: const Size(double.infinity, 48),
-              ),
-              onPressed: onConfirmVuelto,
-              icon: const Icon(Icons.handshake_outlined),
-              label: Text(
-                vueltoConfirmado
-                    ? 'Vuelto entregado'
-                    : 'Confirmar entrega de vuelto',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ] else ...[
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.check_circle_outline,
-                    size: 16, color: TokensColor.exito),
-                SizedBox(width: 6),
-                Text('Pago exacto — sin vuelto',
-                    style: TextStyle(color: TokensColor.exito, fontSize: 12)),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _section({
-    required ColorScheme cs,
-    required String title,
-    required Widget child,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: cs.surface,
-        border: Border.all(color: cs.outline),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: TokensRadio.md,
+        border: Border.all(color: cs.outlineVariant),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: cs.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-          ),
+          _buildMontoField(cs),
           const SizedBox(height: 8),
-          child,
+          _buildChipsRapidos(cs),
         ],
       ),
     );
   }
 
-  Widget _montoChip({
-    required ColorScheme cs,
-    required String label,
-    required double value,
-  }) {
-    return ActionChip(
-      label: Text(
-        label,
-        style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w600),
+  Widget _buildMontoField(ColorScheme cs) {
+    return TextField(
+      controller: montoCtrl,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.done,
+      style: TextStyle(
+        color: cs.onSurface,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      backgroundColor: cs.surfaceContainerHighest,
-      side: BorderSide(color: cs.outline),
-      onPressed: () => onQuickAmount(value),
+      onChanged: (_) => onMontoChanged(),
+      decoration: InputDecoration(
+        labelText: 'Monto recibido',
+        hintText: pos.totalCobrar.toStringAsFixed(2),
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        prefixText: 'S/ ',
+        prefixStyle: TextStyle(
+          color: cs.primary,
+          fontWeight: FontWeight.w700,
+          fontSize: 18,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+        filled: true,
+        fillColor: cs.surfaceContainerHighest,
+        border: OutlineInputBorder(
+          borderRadius: TokensRadio.sm,
+          borderSide: BorderSide(color: cs.outline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: TokensRadio.sm,
+          borderSide: BorderSide(color: cs.outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: TokensRadio.sm,
+          borderSide: BorderSide(color: cs.primary, width: 1.5),
+        ),
+      ),
     );
   }
 
-  Widget _rowResumen(ColorScheme cs, String label, double value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label,
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-          Text(
-            'S/.${value.toStringAsFixed(2)}',
+  Widget _buildChipsRapidos(ColorScheme cs) {
+    final total = pos.totalCobrar;
+    final atajos = [
+      ('Exacto', total),
+      ('+5', total + 5),
+      ('+10', total + 10),
+      ('+20', total + 20),
+    ];
+    return Row(
+      children: [
+        for (var i = 0; i < atajos.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: _buildChipAtajo(cs, atajos[i].$1, atajos[i].$2),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildChipAtajo(ColorScheme cs, String label, double value) {
+    return Material(
+      color: cs.surfaceContainerHighest,
+      borderRadius: TokensRadio.sm,
+      child: InkWell(
+        borderRadius: TokensRadio.sm,
+        onTap: () => onQuickAmount(value),
+        child: Container(
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: TokensRadio.sm,
+            border: Border.all(color: cs.outlineVariant),
+          ),
+          child: Text(
+            label,
             style: TextStyle(
               color: cs.onSurface,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVueltoRow(ColorScheme cs, bool isDark) {
+    final exitoColor = isDark ? const Color(0xFF4ADE80) : TokensColor.exito;
+    final errorColor = isDark ? const Color(0xFFF87171) : TokensColor.error;
+    final vuelto = pos.vuelto;
+    final falta = montoEditado && vuelto < -0.009;
+    final tieneVuelto = montoEditado && vuelto > 0.009;
+    final textoValor = !montoEditado
+        ? 'S/ 0.00'
+        : falta
+            ? 'Falta S/ ${(-vuelto).toStringAsFixed(2)}'
+            : 'S/ ${vuelto.toStringAsFixed(2)}';
+    final colorValor = !montoEditado
+        ? cs.onSurfaceVariant
+        : falta
+            ? errorColor
+            : exitoColor;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: TokensRadio.md,
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  falta ? 'Monto insuficiente' : 'Vuelto',
+                  style: TextStyle(
+                    color: cs.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    textoValor,
+                    style: TextStyle(
+                      color: colorValor,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (tieneVuelto) _buildCheckVuelto(cs, exitoColor),
+          if (montoEditado && !falta && !tieneVuelto)
+            _buildEtiquetaExacto(exitoColor),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCheckVuelto(ColorScheme cs, Color exitoColor) {
+    return Material(
+      color: vueltoConfirmado
+          ? exitoColor.withValues(alpha: 0.14)
+          : cs.surface,
+      borderRadius: TokensRadio.sm,
+      child: InkWell(
+        borderRadius: TokensRadio.sm,
+        onTap: onConfirmVuelto,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: TokensRadio.sm,
+            border: Border.all(
+              color: vueltoConfirmado ? exitoColor : cs.outline,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                vueltoConfirmado
+                    ? Icons.check_box
+                    : Icons.check_box_outline_blank,
+                size: 18,
+                color: vueltoConfirmado ? exitoColor : cs.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                vueltoConfirmado ? 'Confirmado' : 'Confirmar vuelto',
+                style: TextStyle(
+                  color: vueltoConfirmado ? exitoColor : cs.onSurface,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEtiquetaExacto(Color exitoColor) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.check_circle_outline, size: 16, color: exitoColor),
+        const SizedBox(width: 4),
+        Text(
+          'Exacto',
+          style: TextStyle(
+            color: exitoColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMensajeDigital(ColorScheme cs, MetodoPago metodo) {
+    final esYape = metodo == MetodoPago.yapePlin;
+    final texto = esYape
+        ? 'Confirma recepción en Yape/Plin antes de avanzar'
+        : 'Confirma aprobación en el terminal POS antes de avanzar';
+    final icono = esYape ? Icons.qr_code_2_outlined : Icons.credit_card_outlined;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: TokensRadio.md,
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(icono, size: 28, color: cs.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              texto,
+              style: TextStyle(
+                color: cs.onSurface,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

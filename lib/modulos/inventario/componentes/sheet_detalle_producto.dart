@@ -27,7 +27,8 @@ class SheetDetalleProducto extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final sesion = ServicioSesion();
     final rawRol = (sesion.perfil?.rol ?? '').toUpperCase();
-    final esAlmacen = rawRol == RolesApp.server || rawRol == 'ALMACEN';
+    final esAlmacen =
+        sesion.rol == RolesApp.almacen || rawRol == 'ALMACEN';
     final esAdmin = sesion.puedeGestionarProductos && !esAlmacen;
     final maxH = MediaQuery.of(context).size.height * 0.85;
 

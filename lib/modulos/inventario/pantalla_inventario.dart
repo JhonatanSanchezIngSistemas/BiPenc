@@ -169,7 +169,7 @@ class _PantallaInventarioState extends State<PantallaInventario> {
             stream: ServicioBackend.streamProductos(),
             builder: (context, snapshot) => _buildBody(context, snapshot),
           ),
-          floatingActionButton: ServicioSesion().puedeGestionarProductos
+          floatingActionButton: ServicioSesion().puedeEditarCatalogo
               ? FloatingActionButton.extended(
                   heroTag: 'fullAdd',
                   backgroundColor: scheme.primary,

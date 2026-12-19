@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pdf/pdf.dart';
+import 'package:provider/provider.dart';
 
+import '../../datos/modelos/cliente.dart';
+import '../../datos/modelos/presentacion.dart';
 import '../../datos/modelos/venta.dart';
 import '../../modulos/caja/proveedor_caja.dart';
 import '../../servicios/servicio_configuracion.dart';
@@ -642,6 +646,325 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     );
   }
 
+  Future<void> _editarNotaVentaEnCaja(Map<String, dynamic> row) async {
+    final correlativo = (row['correlativo'] ?? '').toString().trim();
+    RegistroApp.info('Editar NV en Caja: $correlativo', tag: 'UX_ACCION');
+    final confirmar = await _confirmarEdicionNotaVenta(correlativo, row['id']);
+    if (!confirmar || !mounted) return;
+
+    final items = await _reconstruirItemsParaCaja(row);
+    if (!mounted) return;
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se encontraron productos en esta nota de venta'),
+          backgroundColor: TokensColor.advertencia,
+        ),
+      );
+      return;
+    }
+
+    final anuladaOk = await _anularNvParaEdicion(row, correlativo);
+    if (!anuladaOk || !mounted) return;
+
+    _cargarItemsYIrACaja(row, items);
+  }
+
+  Future<bool> _confirmarEdicionNotaVenta(
+    String correlativo,
+    dynamic rawId,
+  ) async {
+    final etiqueta = correlativo.isNotEmpty ? correlativo : 'Ticket #$rawId';
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Editar en Caja'),
+        content: Text(
+          'Los productos de $etiqueta se cargarán en Caja para editar y la nota anterior quedará anulada. ¿Continuar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+    return res == true;
+  }
+
+  Future<List<ItemCarrito>> _reconstruirItemsParaCaja(
+    Map<String, dynamic> row,
+  ) async {
+    final rawItems = await _extraerRawItemsDeRow(row);
+    final resultado = <ItemCarrito>[];
+    for (var i = 0; i < rawItems.length; i++) {
+      final item = await _construirItemCarritoSeguro(rawItems[i], i);
+      if (item != null) resultado.add(item);
+    }
+    return resultado;
+  }
+
+  Future<List<Map<String, dynamic>>> _extraerRawItemsDeRow(
+    Map<String, dynamic> row,
+  ) async {
+    final desdeItems = _decodificarListaItems(row['items']);
+    if (desdeItems.isNotEmpty) return desdeItems;
+
+    final ventaId = row['id'] as int?;
+    if (ventaId != null) {
+      try {
+        final locales = await ServicioDbLocal.obtenerItemsDeVenta(ventaId);
+        if (locales.isNotEmpty) return locales;
+      } catch (e) {
+        RegistroApp.warn('Error leyendo venta_items para NV $ventaId: $e',
+            tag: 'BOLETAS');
+      }
+    }
+    return _decodificarListaItems(row['items_json']);
+  }
+
+  List<Map<String, dynamic>> _decodificarListaItems(dynamic fuente) {
+    if (fuente == null) return const [];
+    dynamic decoded = fuente;
+    if (fuente is String) {
+      if (fuente.trim().isEmpty) return const [];
+      try {
+        decoded = jsonDecode(fuente);
+      } catch (e) {
+        RegistroApp.warn('Error decodificando items de NV: $e', tag: 'BOLETAS');
+        return const [];
+      }
+    }
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList(growable: false);
+  }
+
+  Future<ItemCarrito?> _construirItemCarritoSeguro(
+    Map<String, dynamic> raw,
+    int idx,
+  ) async {
+    final prodId = _primerTexto(raw, ['producto_id', 'id', 'sku_code', 'sku']);
+    final nombre = _primerTexto(
+      raw,
+      ['producto_nombre', 'nombre', 'productoName', 'name'],
+      fallback: 'Producto',
+    );
+    final presId = _primerTexto(raw, ['presentacion_id'], fallback: 'unid');
+    final presNombre = _primerTexto(
+      raw,
+      ['presentacion_nombre', 'presentacion', 'presentation_name'],
+      fallback: 'Unitario',
+    );
+    final cantRaw = raw['cantidad'] ?? 1;
+    final cant =
+        cantRaw is num ? cantRaw.toInt() : (int.tryParse('$cantRaw') ?? 1);
+    final cantidadFinal = cant > 0 ? cant : 1;
+    final precioOverride = _parseDoubleNullable(raw['precio_override']);
+    final precioFinal = precioOverride ??
+        _parseDoubleItem(
+          raw['precio_unitario'] ??
+              raw['precio_normal'] ??
+              raw['precio'] ??
+              raw['price'],
+        );
+    final afectacionIgv = (raw['afectacion_igv'] ?? '10').toString();
+
+    final catalogoProd = await _buscarProductoCatalogoSeguro(prodId);
+    if (catalogoProd != null) {
+      return _crearItemDesdeCatalogo(
+        producto: catalogoProd,
+        presId: presId,
+        cantidad: cantidadFinal,
+        precioFinal: precioFinal,
+        precioOverride: precioOverride,
+        lockManual: raw['precio_lock_manual'] == true,
+        afectacionIgv: afectacionIgv,
+      );
+    }
+    return _crearItemGenericoNv(
+      prodId: prodId,
+      idx: idx,
+      nombre: nombre,
+      presNombre: presNombre,
+      cantidad: cantidadFinal,
+      precioFinal: precioFinal,
+      afectacionIgv: afectacionIgv,
+    );
+  }
+
+  ItemCarrito _crearItemDesdeCatalogo({
+    required Producto producto,
+    required String presId,
+    required int cantidad,
+    required double precioFinal,
+    required double? precioOverride,
+    required bool lockManual,
+    required String afectacionIgv,
+  }) {
+    final pres = producto.presentaciones.isNotEmpty
+        ? producto.presentaciones.firstWhere(
+            (p) => p.id == presId,
+            orElse: () => producto.presentaciones.first,
+          )
+        : Presentacion.unit;
+    final precioBase = pres.getPriceByType('NORMAL');
+    final usaOverride = precioOverride != null ||
+        (precioFinal > 0 && (precioFinal - precioBase).abs() > 0.009);
+    return ItemCarrito(
+      producto: producto,
+      presentacion: pres,
+      cantidad: cantidad,
+      manualPriceOverride: usaOverride ? precioFinal : null,
+      manualPriceLocked: lockManual || usaOverride,
+      afectacionIgv: afectacionIgv,
+    );
+  }
+
+  ItemCarrito _crearItemGenericoNv({
+    required String prodId,
+    required int idx,
+    required String nombre,
+    required String presNombre,
+    required int cantidad,
+    required double precioFinal,
+    required String afectacionIgv,
+  }) {
+    final sufijo = prodId.isNotEmpty
+        ? prodId
+        : '${DateTime.now().millisecondsSinceEpoch % 10000}-$idx';
+    final genId = prodId.startsWith('GEN-') ? prodId : 'GEN-$sufijo';
+    final genProd = Producto(
+      id: genId,
+      skuCode: genId,
+      nombre: nombre.isEmpty ? 'Producto NV' : nombre,
+      categoria: 'Otros',
+      presentaciones: [
+        Presentacion(
+          id: 'unid',
+          skuCode: genId,
+          name: presNombre.isEmpty ? 'Unitario' : presNombre,
+          conversionFactor: 1,
+          prices: [PuntoPrecio(type: 'NORMAL', amount: precioFinal)],
+        ),
+      ],
+    );
+    return ItemCarrito(
+      producto: genProd,
+      presentacion: genProd.presentaciones.first,
+      cantidad: cantidad,
+      manualPriceOverride: precioFinal,
+      manualPriceLocked: true,
+      afectacionIgv: afectacionIgv,
+    );
+  }
+
+  String _primerTexto(
+    Map<String, dynamic> map,
+    List<String> keys, {
+    String fallback = '',
+  }) {
+    for (final k in keys) {
+      final val = map[k]?.toString().trim() ?? '';
+      if (val.isNotEmpty) return val;
+    }
+    return fallback;
+  }
+
+  Future<Producto?> _buscarProductoCatalogoSeguro(String productoId) async {
+    if (productoId.isEmpty) return null;
+    try {
+      return await ServicioDbLocal.getProductoById(productoId);
+    } catch (e) {
+      RegistroApp.warn('No se pudo consultar catálogo para $productoId: $e',
+          tag: 'BOLETAS');
+      return null;
+    }
+  }
+
+  double _parseDoubleItem(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0.0;
+  }
+
+  double? _parseDoubleNullable(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString());
+  }
+
+  Future<bool> _anularNvParaEdicion(
+    Map<String, dynamic> row,
+    String correlativo,
+  ) async {
+    const motivo = 'Reabierta para edición en Caja';
+    final alias = await ServicioBackend.obtenerAliasVendedorActual();
+    final ventaId = row['id'] as int?;
+    if (ventaId != null) {
+      final localOk = await ServicioDbLocal.anularVentaLocal(
+        ventaId: ventaId,
+        motivo: motivo,
+        aliasUsuario: alias,
+      );
+      if (!localOk) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No se pudo anular la nota de venta localmente'),
+              backgroundColor: TokensColor.error,
+            ),
+          );
+        }
+        return false;
+      }
+      await ServicioDbLocal.logAudit(
+        accion: 'EDITAR_NV_EN_CAJA',
+        usuario: alias,
+        detalle: 'ID=$ventaId correlativo=$correlativo motivo=$motivo',
+      );
+    }
+
+    if (correlativo.isNotEmpty) {
+      try {
+        await ServicioBackend.anularVentaEnNube(
+          correlativo: correlativo,
+          motivo: motivo,
+          aliasUsuario: alias,
+        );
+      } catch (e) {
+        RegistroApp.warn(
+          'Anulación remota best-effort falló para NV $correlativo: $e',
+          tag: 'BOLETAS',
+        );
+      }
+    }
+    return true;
+  }
+
+  void _cargarItemsYIrACaja(
+    Map<String, dynamic> row,
+    List<ItemCarrito> items,
+  ) {
+    final caja = context.read<ProveedorCaja>();
+    caja.vaciarCarrito();
+    caja.items.addAll(items);
+    final doc = (row['documento_cliente'] ?? '').toString().trim();
+    final nombre = (row['nombre_cliente'] ?? '').toString().trim();
+    final docLimpio = doc == '00000000' ? '' : doc;
+    if (docLimpio.isNotEmpty || nombre.isNotEmpty) {
+      caja.setCliente(Cliente(nombre: nombre, documento: docLimpio));
+    }
+    caja.cambiarCarrito(caja.activeCartIndex);
+    context.go('/pos');
+  }
+
   Future<({String motivo, bool enviarBajaSunat})?> _mostrarDialogoAnulacion({
     required String correlativo,
     required bool puedeComunicarBaja,
@@ -935,6 +1258,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                               final corrUpper = corrStr.toUpperCase();
                               final esComprobanteSunat =
                                   corrUpper.startsWith('F') || corrUpper.startsWith('B');
+                              final esNotaVenta = corrUpper.startsWith('NV');
                               final sunatRow = _sunatEstadoPorCorr[corrStr];
                               final estadoSunat =
                                   (sunatRow?['estado_sunat'] ??
@@ -1063,6 +1387,7 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                       _AccionesBoleta(
                                         anulada: anulada,
                                         esComprobanteSunat: esComprobanteSunat,
+                                        esNotaVenta: esNotaVenta,
                                         sunatAceptado: sunatAceptado,
                                         pendienteAprobacion:
                                             pendienteAprobacion,
@@ -1071,6 +1396,8 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                         onPdf: () => _abrirOpcionesPdf(v),
                                         onSunat: () => _enviarASunat(v),
                                         onAnular: () => _anularBoleta(v),
+                                        onEditarEnCaja: () =>
+                                            _editarNotaVentaEnCaja(v),
                                       ),
                                     ],
                                   ),
@@ -1106,6 +1433,7 @@ enum _BoletaFilter { todas, vigentes, anuladas, pendientesSync, bajasSunat }
 class _AccionesBoleta extends StatelessWidget {
   final bool anulada;
   final bool esComprobanteSunat;
+  final bool esNotaVenta;
   final bool sunatAceptado;
   final bool pendienteAprobacion;
   final VoidCallback onPreview;
@@ -1113,10 +1441,12 @@ class _AccionesBoleta extends StatelessWidget {
   final VoidCallback onPdf;
   final VoidCallback onSunat;
   final VoidCallback onAnular;
+  final VoidCallback? onEditarEnCaja;
 
   const _AccionesBoleta({
     required this.anulada,
     required this.esComprobanteSunat,
+    this.esNotaVenta = false,
     required this.sunatAceptado,
     this.pendienteAprobacion = false,
     required this.onPreview,
@@ -1124,6 +1454,7 @@ class _AccionesBoleta extends StatelessWidget {
     required this.onPdf,
     required this.onSunat,
     required this.onAnular,
+    this.onEditarEnCaja,
   });
 
   @override
@@ -1199,6 +1530,8 @@ class _AccionesBoleta extends StatelessWidget {
             switch (value) {
               case 'preview':
                 onPreview();
+              case 'editar_caja':
+                onEditarEnCaja?.call();
               case 'sunat':
                 RegistroApp.info('Botón Enviar a SUNAT', tag: 'UX_ACCION');
                 onSunat();
@@ -1217,6 +1550,16 @@ class _AccionesBoleta extends StatelessWidget {
                 title: Text('Vista previa'),
               ),
             ),
+            if (!anulada && esNotaVenta)
+              const PopupMenuItem(
+                value: 'editar_caja',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.edit_note_outlined),
+                  title: Text('Editar en Caja'),
+                ),
+              ),
             if (!anulada && esComprobanteSunat)
               PopupMenuItem(
                 value: 'sunat',

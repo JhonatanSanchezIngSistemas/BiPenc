@@ -149,90 +149,146 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     return 'BiPenc';
   }
 
+  bool _esSubrutaMas(String path) =>
+      path.startsWith('/boletas') ||
+      path.startsWith('/cierre_caja') ||
+      path.startsWith('/admin') ||
+      path.startsWith('/config_dashboard') ||
+      path.startsWith('/settings');
+
+  void _volverDesdeSubruta(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/mas');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final location = GoRouterState.of(context).uri.toString();
+    final path = GoRouterState.of(context).uri.path;
     final isWide = MediaQuery.sizeOf(context).width >= 800;
 
     if (isWide) {
-      return Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        body: Row(
-          children: [
-            const MenuLateral(isPermanent: true),
-            Expanded(child: widget.child),
-          ],
-        ),
-      );
+      return _buildWideScaffold(theme, widget.child);
     }
+    return _buildMobileScaffold(context, theme, path);
+  }
 
-    final title = _resolveTitle(location);
+  Widget _buildWideScaffold(ThemeData theme, Widget child) {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: _buildMobileAppBar(context, title),
-      body: widget.child,
-      bottomNavigationBar: _BarraNavegacionInferior(location: location),
+      body: SafeArea(
+        top: true,
+        bottom: false,
+        child: Row(
+          children: [
+            const MenuLateral(isPermanent: true),
+            Expanded(child: child),
+          ],
+        ),
+      ),
     );
   }
 
-  PreferredSizeWidget _buildMobileAppBar(BuildContext context, String title) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+  Widget _buildMobileScaffold(
+    BuildContext context,
+    ThemeData theme,
+    String path,
+  ) {
+    final isPos = path.startsWith('/pos');
+    final body = isPos
+        ? SafeArea(top: true, bottom: false, child: widget.child)
+        : widget.child;
 
-    final onlineBg =
-        isDark ? TokensColor.exito.withValues(alpha: 0.18) : TokensColor.exitoContenedor;
-    final onlineFg = isDark ? const Color(0xFF4ADE80) : TokensColor.exitoTexto;
-    final offlineBg = scheme.errorContainer;
-    final offlineFg = scheme.error;
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: isPos ? null : _buildMobileAppBar(context, path),
+      body: body,
+      bottomNavigationBar: _BarraNavegacionInferior(location: path),
+    );
+  }
+
+  PreferredSizeWidget _buildMobileAppBar(BuildContext context, String path) {
+    final scheme = Theme.of(context).colorScheme;
+    final showBack = _esSubrutaMas(path);
+    final title = _resolveTitle(path);
 
     return AppBar(
-      toolbarHeight: 56,
+      toolbarHeight: 46,
       elevation: 0,
       scrolledUnderElevation: 0,
       backgroundColor: scheme.surface,
       automaticallyImplyLeading: false,
-      titleSpacing: 12,
+      leadingWidth: showBack ? 44 : null,
+      leading: showBack ? _buildBotonAtras(context) : null,
+      titleSpacing: showBack ? 0 : 12,
       shape: Border(
         bottom: BorderSide(color: scheme.outline.withValues(alpha: 0.25)),
       ),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-                letterSpacing: -0.3,
-              ),
+      title: _buildTituloConEstado(context, title),
+    );
+  }
+
+  Widget _buildBotonAtras(BuildContext context) {
+    return IconButton(
+      icon: const Icon(Icons.arrow_back_rounded, size: 20),
+      tooltip: 'Volver',
+      onPressed: () => _volverDesdeSubruta(context),
+    );
+  }
+
+  Widget _buildTituloConEstado(BuildContext context, String title) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+              letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(width: 8),
-          _ChipEstadoAppBar(
-            label: _isOnline ? 'Online' : 'Offline',
-            icon: Icons.circle,
-            iconSize: 8,
-            bgColor: _isOnline ? onlineBg : offlineBg,
-            fgColor: _isOnline ? onlineFg : offlineFg,
-          ),
-          const SizedBox(width: 6),
-          _ChipEstadoAppBar(
-            label: '80mm',
-            icon: Icons.print_outlined,
-            iconSize: 13,
-            bgColor: _isPrinterReady
-                ? scheme.primaryContainer
-                : scheme.surfaceContainerHighest,
-            fgColor: _isPrinterReady ? scheme.primary : scheme.onSurfaceVariant,
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 8),
+        ..._buildChipsEstado(context),
+      ],
     );
+  }
+
+  List<Widget> _buildChipsEstado(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final onlineBg =
+        isDark ? TokensColor.exito.withValues(alpha: 0.18) : TokensColor.exitoContenedor;
+    final onlineFg = isDark ? const Color(0xFF4ADE80) : TokensColor.exitoTexto;
+
+    return [
+      _ChipEstadoAppBar(
+        label: _isOnline ? 'Online' : 'Offline',
+        icon: Icons.circle,
+        iconSize: 8,
+        bgColor: _isOnline ? onlineBg : scheme.errorContainer,
+        fgColor: _isOnline ? onlineFg : scheme.error,
+      ),
+      const SizedBox(width: 6),
+      _ChipEstadoAppBar(
+        label: '80mm',
+        icon: Icons.print_outlined,
+        iconSize: 13,
+        bgColor: _isPrinterReady
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHighest,
+        fgColor: _isPrinterReady ? scheme.primary : scheme.onSurfaceVariant,
+      ),
+    ];
   }
 }
 
@@ -254,7 +310,7 @@ class _ChipEstadoAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: TokensRadio.pildora,
@@ -321,18 +377,18 @@ class _BarraNavegacionInferior extends StatelessWidget {
           child: Row(
             children: [
               _ItemNavInferior(
-                label: 'Caja',
-                icon: Icons.point_of_sale_outlined,
-                activeIcon: Icons.point_of_sale,
-                isActive: isPos,
-                onTap: () => _irA(context, '/pos'),
-              ),
-              _ItemNavInferior(
                 label: 'Inicio',
                 icon: Icons.home_outlined,
                 activeIcon: Icons.home,
                 isActive: isHome,
                 onTap: () => _irA(context, '/'),
+              ),
+              _ItemNavInferior(
+                label: 'Caja',
+                icon: Icons.point_of_sale_outlined,
+                activeIcon: Icons.point_of_sale,
+                isActive: isPos,
+                onTap: () => _irA(context, '/pos'),
               ),
               _ItemNavInferior(
                 label: 'Inventario',

@@ -32,6 +32,15 @@ class SeccionEscaneo extends StatelessWidget {
   /// Callback opcional para abrir el escáner desde el campo de búsqueda.
   final VoidCallback? onEscanear;
 
+  /// Callback opcional para cerrar la barra desplegable de búsqueda.
+  final VoidCallback? onCerrar;
+
+  /// Enfoca automáticamente el campo al desplegarse.
+  final bool autofocus;
+
+  /// Nodo de foco opcional para controlar el enfoque externamente.
+  final FocusNode? focusNode;
+
   /// Constructor estándar.
   const SeccionEscaneo({
     super.key,
@@ -44,6 +53,9 @@ class SeccionEscaneo extends StatelessWidget {
     required this.onTapProducto,
     required this.onDetalleProducto,
     this.onEscanear,
+    this.onCerrar,
+    this.autofocus = false,
+    this.focusNode,
   });
 
   @override
@@ -54,7 +66,7 @@ class SeccionEscaneo extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: _buildCampoBusqueda(cs),
+          child: _buildBarraBusqueda(cs),
         ),
         if (resultados.isNotEmpty)
           expandirResultados ? Expanded(child: listaResultados) : listaResultados,
@@ -62,9 +74,29 @@ class SeccionEscaneo extends StatelessWidget {
     );
   }
 
+  Widget _buildBarraBusqueda(ColorScheme cs) {
+    final campo = _buildCampoBusqueda(cs);
+    if (onCerrar == null) return campo;
+    return Row(
+      children: [
+        IconButton(
+          onPressed: onCerrar,
+          tooltip: 'Cerrar búsqueda',
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          padding: EdgeInsets.zero,
+          icon: Icon(Icons.arrow_back_rounded, color: cs.onSurface),
+        ),
+        const SizedBox(width: 4),
+        Expanded(child: campo),
+      ],
+    );
+  }
+
   Widget _buildCampoBusqueda(ColorScheme cs) {
     return TextField(
       controller: searchCtrl,
+      focusNode: focusNode,
+      autofocus: autofocus,
       style: TextStyle(color: cs.onSurface, fontSize: 13),
       onChanged: onQueryChanged,
       decoration: InputDecoration(
@@ -179,12 +211,17 @@ class SeccionEscaneo extends StatelessWidget {
               color: p.precioBase <= 0 ? TokensColor.advertencia : cs.primary,
               fontWeight: FontWeight.bold,
               fontSize: 13,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           if (p.precioMayorista < p.precioBase && p.precioMayorista > 0)
             Text(
               'May: S/.${p.precioMayorista.toStringAsFixed(2)}',
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 10),
+              style: TextStyle(
+                color: cs.onSurfaceVariant,
+                fontSize: 10,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
         ],
       ),
