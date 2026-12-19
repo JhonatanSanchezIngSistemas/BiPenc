@@ -150,7 +150,8 @@ class ImpresionFormato {
     return '$left${' ' * spaces}$right';
   }
 
-  /// Codifica una linea ESC/POS cruda respetando fuente, estilo y alineacion.
+  /// Codifica una linea ESC/POS cruda emitiendo solo los comandos necesarios
+  /// (evita inundar el buffer Bluetooth con bytes de escape redundantes).
   static List<int> rawLine(
     String text, {
     bool bold = false,
@@ -161,15 +162,15 @@ class ImpresionFormato {
     final mode = (bold ? 0x08 : 0x00) | (doubleHeight ? 0x10 : 0x00);
     final encoded = const Latin1Codec(allowInvalid: true)
         .encode('${normalizeForEscPos(text)}\n');
-    return <int>[
-      0x1B, 0x61, center ? 0x01 : 0x00,
-      0x1B, 0x4D, fontB ? 0x01 : 0x00,
-      0x1B, 0x21, mode,
-      ...encoded,
-      0x1B, 0x21, 0x00,
-      0x1B, 0x4D, 0x00,
-      0x1B, 0x61, 0x00,
-    ];
+    final out = <int>[];
+    if (center) out.addAll(const <int>[0x1B, 0x61, 0x01]);
+    if (fontB) out.addAll(const <int>[0x1B, 0x4D, 0x01]);
+    if (mode != 0) out.addAll(<int>[0x1B, 0x21, mode]);
+    out.addAll(encoded);
+    if (mode != 0) out.addAll(const <int>[0x1B, 0x21, 0x00]);
+    if (fontB) out.addAll(const <int>[0x1B, 0x4D, 0x00]);
+    if (center) out.addAll(const <int>[0x1B, 0x61, 0x00]);
+    return out;
   }
 
   /// Emite [text] dividido en lineas centradas mediante comandos ESC/POS crudos.
@@ -205,18 +206,18 @@ class ImpresionFormato {
     return out;
   }
 
-  /// Construye las lineas de 4 columnas para papel de 80 mm.
+  /// Construye las lineas de 4 columnas (46 caracteres seguros) para papel de 80 mm.
   static List<String> buildItemLines4Col(ItemCarrito item) {
     final name = normalizeForEscPos(item.producto.nombre.trim().toUpperCase());
-    final wrapped = wrapText(name.isEmpty ? 'PRODUCTO' : name, 24);
+    final wrapped = wrapText(name.isEmpty ? 'PRODUCTO' : name, 23);
     final qty = '${item.cantidad}'.padRight(4);
     final pUnit = item.precioActual.toStringAsFixed(2).padLeft(9);
     final imp = item.subtotal.toStringAsFixed(2).padLeft(9);
     final firstDesc =
-        (wrapped.isEmpty ? 'PRODUCTO' : wrapped.first).padRight(25);
+        (wrapped.isEmpty ? 'PRODUCTO' : wrapped.first).padRight(24);
     final out = <String>['$qty$firstDesc$pUnit$imp'];
     for (int i = 1; i < wrapped.length; i++) {
-      out.add('${''.padRight(4)}${wrapped[i].padRight(25)}');
+      out.add('${''.padRight(4)}${wrapped[i].padRight(24)}');
     }
     return out;
   }

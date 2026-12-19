@@ -151,9 +151,9 @@ class ImpresionTicketSecciones {
     required int rawWidth,
   }) {
     final bytes = <int>[];
-    if (is80mm && rawWidth >= 47) {
+    if (is80mm && rawWidth >= 46) {
       final header4 =
-          '${'CNT'.padRight(4)}${'DESCRIPCION'.padRight(25)}${'P.UNIT'.padLeft(9)}${'IMPORTE'.padLeft(9)}';
+          '${'CNT'.padRight(4)}${'DESCRIPCION'.padRight(24)}${'P.UNIT'.padLeft(9)}${'IMPORTE'.padLeft(9)}';
       bytes.addAll(ImpresionFormato.rawLine(header4, bold: true));
       bytes.addAll(ImpresionFormato.rawLine('-' * rawWidth));
       for (final item in items) {
@@ -279,7 +279,7 @@ class ImpresionTicketSecciones {
     bytes.addAll(ImpresionFormato.rawCentered(
       terminos,
       fontB: true,
-      width: is80mm ? 62 : 41,
+      width: is80mm ? 54 : 40,
     ));
     bytes.addAll(const <int>[0x1B, 0x4D, 0x00]);
     bytes.addAll(generator.feed(5));

@@ -15,8 +15,10 @@ import 'package:bipenc/utilidades/registro_app.dart';
 class ImpresionConexion {
   static const MethodChannel _btChannel =
       MethodChannel('com.jhonatan.bipenc/bluetooth');
-  static const int _chunkSize = 160;
-  static const Duration _chunkDelay = Duration(milliseconds: 45);
+  static const int _chunkSize = 128;
+  static const Duration _chunkDelay = Duration(milliseconds: 55);
+  static const Duration _frameDelay = Duration(milliseconds: 22);
+  static const Duration _rasterBandDelay = Duration(milliseconds: 45);
   static const Duration _chunkTimeout = Duration(seconds: 6);
 
   final StreamController<bool> _connectionController =
@@ -101,17 +103,61 @@ class ImpresionConexion {
     return conectado;
   }
 
-  /// Envia bytes en bloques de 160 B con pausa de 45 ms para proteger el buffer SPP.
+  /// Envia bloques atomicos (comandos ESC/POS o franjas `GS v 0`) sin cortar
+  /// ninguna secuencia de escape a la mitad, evitando bytes corruptos como `!TOTAL`.
+  Future<bool> writeFramesPaced(List<List<int>> frames) async {
+    for (var i = 0; i < frames.length; i++) {
+      final frame = frames[i];
+      if (frame.isEmpty) continue;
+      final isRaster = frame.length >= 4 &&
+          frame[0] == 0x1D &&
+          frame[1] == 0x76 &&
+          frame[2] == 0x30;
+      final ok = (frame.length <= 420)
+          ? await PrintBluetoothThermal.writeBytes(frame)
+              .timeout(_chunkTimeout, onTimeout: () => false)
+          : await writeBytesChunked(frame);
+      if (!ok) return false;
+      if (i + 1 < frames.length) {
+        await Future<void>.delayed(isRaster ? _rasterBandDelay : _frameDelay);
+      }
+    }
+    return true;
+  }
+
+  /// Envia bytes en bloques seguros (max 128 B) evitando cortar secuencias
+  /// `ESC`/`GS` a la mitad (prefiere cortar despues de `\n` / `0x0A`).
   Future<bool> writeBytesChunked(List<int> bytes) async {
-    for (var i = 0; i < bytes.length; i += _chunkSize) {
-      final end =
-          (i + _chunkSize < bytes.length) ? i + _chunkSize : bytes.length;
+    var i = 0;
+    while (i < bytes.length) {
+      var end = (i + _chunkSize < bytes.length) ? i + _chunkSize : bytes.length;
+      if (end < bytes.length) {
+        end = _ajustarCorteSeguro(bytes, start: i, candidate: end);
+      }
       final ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end))
           .timeout(_chunkTimeout, onTimeout: () => false);
       if (!ok) return false;
-      if (end < bytes.length) await Future<void>.delayed(_chunkDelay);
+      i = end;
+      if (i < bytes.length) await Future<void>.delayed(_chunkDelay);
     }
     return true;
+  }
+
+  /// Ajusta el indice de corte para no partir una secuencia `ESC`/`GS` en dos.
+  static int _ajustarCorteSeguro(
+    List<int> bytes, {
+    required int start,
+    required int candidate,
+  }) {
+    // 1. Preferir cortar justo despues de un salto de linea (`0x0A`).
+    for (var j = candidate; j > start + 24; j--) {
+      if (bytes[j - 1] == 0x0A) return j;
+    }
+    // 2. Nunca dejar `ESC` (0x1B) o `GS` (0x1D) en los ultimos 8 bytes del chunk.
+    for (var j = candidate - 1; j >= candidate - 8 && j > start; j--) {
+      if (bytes[j] == 0x1B || bytes[j] == 0x1D) return j;
+    }
+    return candidate;
   }
 
   /// Detiene los temporizadores de reconexión y monitoreo sin cerrar el stream.

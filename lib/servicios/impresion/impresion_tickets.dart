@@ -118,7 +118,7 @@ class ImpresionTickets {
       tag: 'PRINT',
     );
 
-    final bytes = await _ensamblarTicketVenta(
+    final frames = await _ensamblarFramesTicketVenta(
       prefs: prefs,
       config: config,
       is80mm: is80mm,
@@ -143,7 +143,7 @@ class ImpresionTickets {
     );
 
     return _enviarTicketVenta(
-      bytes: bytes,
+      frames: frames,
       conectado: conectado,
       forceError: forceError,
       incluirQr: incluirQr,
@@ -168,7 +168,7 @@ class ImpresionTickets {
     return conectado;
   }
 
-  Future<List<int>> _ensamblarTicketVenta({
+  Future<List<List<int>>> _ensamblarFramesTicketVenta({
     required SharedPreferences prefs,
     required ConfiguracionNegocio config,
     required bool is80mm,
@@ -194,8 +194,8 @@ class ImpresionTickets {
     final profile = await CapabilityProfile.load();
     final generator =
         Generator(is80mm ? PaperSize.mm80 : PaperSize.mm58, profile);
-    final rawWidth = is80mm ? 47 : 31;
-    final logoBytes = await _imagen.generarBytesLogo(generator, is80mm: is80mm);
+    final rawWidth = is80mm ? 46 : 31;
+    final logoFrames = await _imagen.generarFranjasLogo(is80mm: is80mm);
     final esNotaVenta = tipo.toUpperCase().contains('NOTA') ||
         tipo.toUpperCase().contains('TICKET');
     final esFactura = tipo.toUpperCase().contains('FACTURA');
@@ -215,16 +215,34 @@ class ImpresionTickets {
       rawWidth: rawWidth,
     );
 
-    return <int>[
-      ...ImpresionTicketSecciones.construirInicializacion(
+    final qrBytes = ImpresionQr.construirBloqueQrVenta(
+      generator: generator,
+      incluirQr: incluirQr,
+      esNotaVenta: esNotaVenta,
+      esFactura: esFactura,
+      tieneHashSunat: tieneHashSunat,
+      is80mm: is80mm,
+      rawWidth: rawWidth,
+      ruc: config.ruc,
+      correlativo: correlativo,
+      total: total,
+      igvCalc: igvCalc,
+      fecha: fecha,
+      dniRuc: dniRuc,
+      hashCpb: hashCpb,
+    );
+
+    final frames = <List<int>>[
+      ImpresionTicketSecciones.construirInicializacion(
         generator: generator,
         safeCodePage: safeCodePage,
         is80mm: is80mm,
       ),
-      ...await ImpresionTicketSecciones.construirEncabezadoVenta(
+      if (logoFrames != null) ...logoFrames,
+      await ImpresionTicketSecciones.construirEncabezadoVenta(
         generator: generator,
         config: config,
-        logoBytes: logoBytes,
+        logoBytes: null,
         fecha: fecha,
         tipo: tipo,
         correlativo: correlativo,
@@ -234,29 +252,14 @@ class ImpresionTickets {
         metodoPago: metodoPago,
         rawWidth: rawWidth,
       ),
-      ...ImpresionTicketSecciones.construirItemsVenta(
+      ImpresionTicketSecciones.construirItemsVenta(
         items: items,
         is80mm: is80mm,
         rawWidth: rawWidth,
       ),
-      ...totalesBytes,
-      ...ImpresionQr.construirBloqueQrVenta(
-        generator: generator,
-        incluirQr: incluirQr,
-        esNotaVenta: esNotaVenta,
-        esFactura: esFactura,
-        tieneHashSunat: tieneHashSunat,
-        is80mm: is80mm,
-        rawWidth: rawWidth,
-        ruc: config.ruc,
-        correlativo: correlativo,
-        total: total,
-        igvCalc: igvCalc,
-        fecha: fecha,
-        dniRuc: dniRuc,
-        hashCpb: hashCpb,
-      ),
-      ...ImpresionTicketSecciones.construirPieVenta(
+      totalesBytes,
+      if (qrBytes.isNotEmpty) qrBytes,
+      ImpresionTicketSecciones.construirPieVenta(
         generator: generator,
         config: config,
         terminosPref: (prefs.getString('thermal_terminos') ?? '').trim(),
@@ -267,36 +270,40 @@ class ImpresionTickets {
         rawWidth: rawWidth,
       ),
     ];
+    return frames;
   }
 
   Future<bool> _enviarTicketVenta({
-    required List<int> bytes,
+    required List<List<int>> frames,
     required bool conectado,
     required bool forceError,
     required bool incluirQr,
     required String tipo,
     required String docId,
   }) async {
+    final flatBytes = <int>[for (final f in frames) ...f];
     if (!conectado || forceError) {
-      await _encolarTicket(bytes: bytes, tipo: tipo, docId: docId);
+      await _encolarTicket(bytes: flatBytes, tipo: tipo, docId: docId);
       return false;
     }
 
-    var result = await _conexion.writeBytesChunked(bytes);
-    RegistroApp.info('writeBytes ticket result=$result incluirQr=$incluirQr',
-        tag: 'PRINT');
+    var result = await _conexion.writeFramesPaced(frames);
+    RegistroApp.info(
+      'writeFrames ticket result=$result frames=${frames.length} bytes=${flatBytes.length} incluirQr=$incluirQr',
+      tag: 'PRINT',
+    );
     if (!result) {
       await _conexion.intentarReconectar();
       if (await PrintBluetoothThermal.connectionStatus) {
-        result = await _conexion.writeBytesChunked(bytes);
-        RegistroApp.info('writeBytes ticket retry result=$result', tag: 'PRINT');
+        result = await _conexion.writeFramesPaced(frames);
+        RegistroApp.info('writeFrames ticket retry result=$result', tag: 'PRINT');
       }
     }
 
     if (result) {
       _programarDesconexionBluetooth();
     } else {
-      await _encolarTicket(bytes: bytes, tipo: tipo, docId: docId);
+      await _encolarTicket(bytes: flatBytes, tipo: tipo, docId: docId);
     }
     return result;
   }

@@ -16,15 +16,28 @@ class ImpresionImagen {
   ImpresionImagen(this._conexion);
 
   final ImpresionConexion _conexion;
-  static List<int>? _cachedLogo80;
-  static List<int>? _cachedLogo58;
+  static List<List<int>>? _cachedLogoFrames80;
+  static List<List<int>>? _cachedLogoFrames58;
 
-  /// Pre-genera y cachea los bytes ESC/POS del isotipo centrado en 576/384 dots.
+  /// Pre-genera y cachea los bytes ESC/POS del isotipo centrado con `ESC a 1`
+  /// en ancho ajustado (sin padding blanco de 576 dots) para no saturar SPP.
   Future<List<int>?> generarBytesLogo(
     Generator generator, {
     required bool is80mm,
   }) async {
-    final cached = is80mm ? _cachedLogo80 : _cachedLogo58;
+    final frames = await generarFranjasLogo(is80mm: is80mm);
+    if (frames == null || frames.isEmpty) return null;
+    final out = <int>[];
+    for (final f in frames) {
+      out.addAll(f);
+    }
+    return out;
+  }
+
+  /// Pre-genera franjas atomicas `GS v 0` (16 filas c/u) del isotipo centrado
+  /// mediante comando de hardware `ESC a 1` (reduce ~4x el trafico Bluetooth).
+  Future<List<List<int>>?> generarFranjasLogo({required bool is80mm}) async {
+    final cached = is80mm ? _cachedLogoFrames80 : _cachedLogoFrames58;
     if (cached != null) return cached;
 
     try {
@@ -33,26 +46,30 @@ class ImpresionImagen {
       if (src == null) return null;
 
       final cropped = _recortarMargenesVacios(src);
-      final canvasW = is80mm ? 576 : 384;
-      final logoW = is80mm ? 200 : 160;
+      // Ancho multiplo de 8 (sin bordes blancos): 168px (80mm) / 136px (58mm).
+      final logoW = is80mm ? 168 : 136;
       final scaled = img.copyResize(
         cropped,
         width: logoW,
         interpolation: img.Interpolation.average,
       );
-      final canvas = img.Image(width: canvasW, height: scaled.height);
+      final canvas = img.Image(width: logoW, height: scaled.height);
       img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
-      final offsetX = ((canvasW - scaled.width) / 2).round();
-      _componerSobreBlanco(canvas, scaled, offsetX: offsetX);
+      _componerSobreBlanco(canvas, scaled, offsetX: 0);
 
       final gray = img.grayscale(canvas);
-      final bytes = <int>[0x1B, 0x61, 0x00, ...empaquetarGsV0(gray)];
+      final bands = empaquetarGsV0Franjas(gray, bandHeight: 16);
+      final frames = <List<int>>[
+        <int>[0x1B, 0x61, 0x01],
+        ...bands,
+        <int>[0x1B, 0x61, 0x00],
+      ];
       if (is80mm) {
-        _cachedLogo80 = bytes;
+        _cachedLogoFrames80 = frames;
       } else {
-        _cachedLogo58 = bytes;
+        _cachedLogoFrames58 = frames;
       }
-      return bytes;
+      return frames;
     } catch (e, st) {
       RegistroApp.warn(
         'No se pudo renderizar logo térmico',
@@ -120,14 +137,27 @@ class ImpresionImagen {
   /// Empaqueta una imagen monocroma en comandos ESC/POS `GS v 0` (`1D 76 30 00`).
   /// Divide en franjas de [bandHeight] filas para proteger el buffer SPP 80 mm.
   static List<int> empaquetarGsV0(img.Image mono, {int bandHeight = 24}) {
+    final out = <int>[];
+    for (final band in empaquetarGsV0Franjas(mono, bandHeight: bandHeight)) {
+      out.addAll(band);
+    }
+    return out;
+  }
+
+  /// Empaqueta una imagen monocroma en una lista de franjas atomicas `GS v 0`.
+  /// Cada elemento es un comando completo `GS v 0` listo para enviarse sin cortar.
+  static List<List<int>> empaquetarGsV0Franjas(
+    img.Image mono, {
+    int bandHeight = 16,
+  }) {
     final widthBytes = (mono.width + 7) ~/ 8;
     final height = mono.height;
     final safeBand = bandHeight.clamp(8, 64);
-    final out = <int>[];
+    final bands = <List<int>>[];
 
     for (int yStart = 0; yStart < height; yStart += safeBand) {
       final bh = (yStart + safeBand <= height) ? safeBand : (height - yStart);
-      out.addAll(<int>[
+      final band = <int>[
         0x1D,
         0x76,
         0x30,
@@ -136,10 +166,17 @@ class ImpresionImagen {
         (widthBytes >> 8) & 0xFF,
         bh & 0xFF,
         (bh >> 8) & 0xFF,
-      ]);
-      _empaquetarFranja(out, mono, yStart: yStart, bh: bh, widthBytes: widthBytes);
+      ];
+      _empaquetarFranja(
+        band,
+        mono,
+        yStart: yStart,
+        bh: bh,
+        widthBytes: widthBytes,
+      );
+      bands.add(band);
     }
-    return out;
+    return bands;
   }
 
   static void _empaquetarFranja(
