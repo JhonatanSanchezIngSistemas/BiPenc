@@ -48,7 +48,7 @@ abstract final class TokensDiseno {
   static const double botonAccionMovil = 56.0;
 
   /// Color primario institucional (Azul Cobalto).
-  static const Color azulCobalto = Color(0xFF1E3A8A);
+  static const Color azulCobalto = TokensColor.azulCobalto;
 
   /// Color de acción exitosa / cobro (Verde Esmeralda).
   static const Color verdeEsmeralda = TokensColor.exito;

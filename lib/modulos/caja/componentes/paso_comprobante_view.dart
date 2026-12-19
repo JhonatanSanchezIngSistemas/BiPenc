@@ -267,8 +267,8 @@ class PasoComprobanteView extends StatelessWidget {
     final ok = dniApiStatus == 'OK';
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = ok
-        ? (isDark ? const Color(0xFF4ADE80) : TokensColor.exito)
-        : (isDark ? const Color(0xFFFBBF24) : TokensColor.advertencia);
+        ? TokensColor.exitoPara(isDark)
+        : TokensColor.advertenciaPara(isDark);
     return Icon(
       ok ? Icons.verified_user_outlined : Icons.cloud_off_outlined,
       size: 18,

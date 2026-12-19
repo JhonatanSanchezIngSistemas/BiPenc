@@ -32,7 +32,6 @@ class GestorSesion extends ChangeNotifier {
     try {
       await ServicioCifrado().init();
     } catch (e, st) {
-      debugPrint('[GestorSesion] ⚠️ Encryption init fallback: $e');
       RegistroApp.warn(
         'Encryption init fallback en GestorSesion',
         tag: 'SESSION',
@@ -47,7 +46,6 @@ class GestorSesion extends ChangeNotifier {
       } catch (e, st) {
         // En plataformas no soportadas por el plugin (como Desktop Linux sin setup)
         // se atrapa MissingPluginException silenciosamente.
-        debugPrint('[GestorSesion] Biometría no disponible (catch): $e');
         RegistroApp.warn(
           'Biometría no disponible al inicializar GestorSesion',
           tag: 'SESSION',
@@ -118,7 +116,6 @@ class GestorSesion extends ChangeNotifier {
         notifyListeners();
       }
     } catch (e, st) {
-      debugPrint('[GestorSesion] Error decrypting timestamp: $e');
       RegistroApp.error(
         'Error desencriptando timestamp de actividad',
         tag: 'SESSION',
@@ -133,7 +130,10 @@ class GestorSesion extends ChangeNotifier {
   void _bloquearPorInactividad() {
     _bloqueado = true;
     notifyListeners();
-    debugPrint('[GestorSesion] Bloqueado por inactividad de ${_inactivityMinutes}min');
+    RegistroApp.info(
+      'Bloqueado por inactividad de ${_inactivityMinutes}min',
+      tag: 'SESSION',
+    );
   }
 
   /// Intenta desbloquear con huella digital (Solo si usuario presiona botón).
@@ -141,7 +141,10 @@ class GestorSesion extends ChangeNotifier {
   /// Esta es una operación A DEMANDA, no automática.
   Future<bool> desbloquear() async {
     if (!_biometriaSoportada() || !_biometricoDisponible) {
-      debugPrint('[GestorSesion] Biometría no disponible, se requiere PIN/Clave');
+      RegistroApp.info(
+        'Biometría no disponible, se requiere PIN/Clave',
+        tag: 'SESSION',
+      );
       return false;
     }
     try {
@@ -153,12 +156,11 @@ class GestorSesion extends ChangeNotifier {
         _bloqueado = false;
         registrarActividad();
         notifyListeners();
-        debugPrint('[GestorSesion] Desbloqueado correctamente');
+        RegistroApp.info('Desbloqueado correctamente', tag: 'SESSION');
       }
       return ok;
     } catch (e, st) {
       // Error técnico biométrico: mantener bloqueado por seguridad.
-      debugPrint('[GestorSesion] Error biométrico: $e');
       RegistroApp.warn(
         'Error técnico biométrico al desbloquear sesión',
         tag: 'SESSION',

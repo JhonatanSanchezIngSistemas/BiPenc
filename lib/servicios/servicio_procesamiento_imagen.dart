@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:math';
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
@@ -31,7 +31,7 @@ class ServicioProcesamientoImagen {
         format: CompressFormat.webp,
       );
     } catch (e) {
-      debugPrint('[ImgService] Error compresión: $e');
+      RegistroApp.warn('Error compresión', tag: 'IMG', error: e);
       return null;
     }
   }
@@ -53,7 +53,8 @@ class ServicioProcesamientoImagen {
   /// Mantiene los colores originales de la foto.
   Future<File?> procesarDocumentoCompleto(File input) async {
     try {
-      debugPrint('[ImgService] Iniciando pipeline ligero (color kept)...');
+      RegistroApp.debug('Iniciando pipeline ligero (color kept)...',
+          tag: 'IMG');
       final bytes = await input.readAsBytes();
       img.Image? image = img.decodeImage(bytes);
       if (image == null) return null;
@@ -66,31 +67,34 @@ class ServicioProcesamientoImagen {
           height: image.height >= image.width ? 1600 : -1,
           interpolation: img.Interpolation.cubic,
         );
-        debugPrint(
-            '[ImgService] Redimensionado a ${image.width}x${image.height}');
+        RegistroApp.debug(
+          'Redimensionado a ${image.width}x${image.height}',
+          tag: 'IMG',
+        );
       }
 
       // █ Paso 1: Eliminar destellos / glare (preserva color)
       image = _aplicarGlareRemoval(image, threshold: 235, radius: 3);
-      debugPrint('[ImgService] ✓ Glare removal');
+      RegistroApp.debug('[OK] Glare removal', tag: 'IMG');
 
       // █ Paso 2: Contraste y brillo ligeros — no agresivos
       // Solo realza levemente para mejorar legibilidad.
       image = img.adjustColor(image, contrast: 1.2, brightness: 6);
-      debugPrint('[ImgService] ✓ Contraste suave');
+      RegistroApp.debug('[OK] Contraste suave', tag: 'IMG');
 
       // █ Paso 3: Sharpening ligero para texto y bordes más nítidos
       image = _aplicarSharpening(image, amount: 0.3);
-      debugPrint('[ImgService] ✓ Sharpening');
+      RegistroApp.debug('[OK] Sharpening', tag: 'IMG');
 
       final outPath =
           '${(await getTemporaryDirectory()).path}/doc_${DateTime.now().millisecondsSinceEpoch}.png';
       final outFile = File(outPath);
       await outFile.writeAsBytes(img.encodePng(image, level: 3));
-      debugPrint('[ImgService] ✓ Pipeline ligero → $outPath');
+      RegistroApp.debug('[OK] Pipeline ligero → $outPath', tag: 'IMG');
       return outFile;
     } catch (e, st) {
-      debugPrint('[ImgService] Error pipeline ligero: $e\n$st');
+      RegistroApp.error('Error pipeline ligero',
+          tag: 'IMG', error: e, stackTrace: st);
       return null;
     }
   }
@@ -118,7 +122,7 @@ class ServicioProcesamientoImagen {
       await outFile.writeAsBytes(img.encodePng(result, level: 3));
       return outFile;
     } catch (e) {
-      debugPrint('[ImgService] Error glare removal: $e');
+      RegistroApp.warn('Error glare removal', tag: 'IMG', error: e);
       return null;
     }
   }
@@ -205,7 +209,7 @@ class ServicioProcesamientoImagen {
       await outFile.writeAsBytes(img.encodePng(result, level: 3));
       return outFile;
     } catch (e) {
-      debugPrint('[ImgService] Error binarización adaptativa: $e');
+      RegistroApp.warn('Error binarización adaptativa', tag: 'IMG', error: e);
       return null;
     }
   }
@@ -331,7 +335,7 @@ class ServicioProcesamientoImagen {
       await outFile.writeAsBytes(img.encodePng(adjusted, level: 3));
       return outFile;
     } catch (e) {
-      debugPrint('[ImgService] Error mejorarContraste: $e');
+      RegistroApp.warn('Error mejorarContraste', tag: 'IMG', error: e);
       return null;
     }
   }
@@ -352,15 +356,15 @@ class ServicioProcesamientoImagen {
     if (useMLKit) {
       final res = await _mlKit.segmentarProducto(inputPath);
       if (res != null) return res;
-      debugPrint(
-          '[ImgService] ML Kit no disponible, usando algoritmo manual...');
+      RegistroApp.warn('ML Kit no disponible, usando algoritmo manual...',
+          tag: 'IMG');
     }
 
     try {
       final bytes = await File(inputPath).readAsBytes();
       img.Image? original = img.decodeImage(bytes);
       if (original == null) {
-        debugPrint('[ImgService] No se pudo decodificar la imagen');
+        RegistroApp.warn('No se pudo decodificar la imagen', tag: 'IMG');
         return null;
       }
 
@@ -415,8 +419,10 @@ class ServicioProcesamientoImagen {
         }
 
         final calidad = _evaluarCalidadRecorte(processed);
-        debugPrint(
-            '[ImgService] Tolerancia $tol: calidad=${calidad.toStringAsFixed(2)}');
+        RegistroApp.debug(
+          'Tolerancia $tol: calidad=${calidad.toStringAsFixed(2)}',
+          tag: 'IMG',
+        );
 
         if (calidad > mejorCalidad) {
           bestResult = processed;
@@ -427,8 +433,8 @@ class ServicioProcesamientoImagen {
 
       final finalImg =
           (bestResult != null && mejorCalidad > 0) ? bestResult : img.Image.from(original);
-      debugPrint(
-          '[ImgService] Mejor tolerancia seleccionada: $mejorTolerancia');
+      RegistroApp.debug('Mejor tolerancia seleccionada: $mejorTolerancia',
+          tag: 'IMG');
 
       _suavizarContornos(finalImg);
 
@@ -442,10 +448,10 @@ class ServicioProcesamientoImagen {
       final outFile = File(outPath);
       await outFile.writeAsBytes(img.encodePng(finalImg, level: 6));
 
-      debugPrint('[ImgService] Imagen guardada en: $outPath');
+      RegistroApp.debug('Imagen guardada en: $outPath', tag: 'IMG');
       return outFile;
     } catch (e) {
-      debugPrint('[ImgService] Error recorte: $e');
+      RegistroApp.warn('Error recorte', tag: 'IMG', error: e);
       return null;
     }
   }
@@ -509,7 +515,7 @@ class ServicioProcesamientoImagen {
       await outFile.writeAsBytes(img.encodePng(cropped, level: 6));
       return outFile;
     } catch (e) {
-      debugPrint('[ImgService] Error auto-crop: $e');
+      RegistroApp.warn('Error auto-crop', tag: 'IMG', error: e);
       return null;
     }
   }
@@ -535,7 +541,7 @@ class ServicioProcesamientoImagen {
       await outFile.writeAsBytes(img.encodePng(cleaned, level: 6));
       return outFile;
     } catch (e) {
-      debugPrint('[ImgService] Error limpiarDocumento: $e');
+      RegistroApp.warn('Error limpiarDocumento', tag: 'IMG', error: e);
       return null;
     }
   }
@@ -810,7 +816,7 @@ class ServicioProcesamientoImagen {
         }
       }
     } catch (e) {
-      debugPrint('[ImgService] Fallback de compresión WebP: $e');
+      RegistroApp.warn('Fallback de compresión WebP', tag: 'IMG', error: e);
     }
     return null;
   }

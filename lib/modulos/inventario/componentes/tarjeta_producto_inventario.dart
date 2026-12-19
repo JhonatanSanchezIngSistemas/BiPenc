@@ -159,12 +159,8 @@ class TarjetaProductoInventario extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: incompleto
-                  ? (isDark
-                      ? const Color(0xFFFCD34D)
-                      : TokensColor.advertenciaTexto)
-                  : (isDark
-                      ? const Color(0xFFFDE68A)
-                      : TokensColor.doradoTexto),
+                  ? TokensColor.advertenciaAcentoPara(isDark)
+                  : TokensColor.doradoTextoPara(isDark),
               fontSize: 9.5,
               fontWeight: FontWeight.bold,
             ),
@@ -215,10 +211,9 @@ class TarjetaProductoInventario extends StatelessWidget {
                 Text(
                   'May S/.${producto.precioMayorista.toStringAsFixed(2)}',
                   style: TextStyle(
-                      color: isDark
-                          ? const Color(0xFFFDE68A)
-                          : TokensColor.doradoTexto,
-                      fontSize: 10),
+                    color: TokensColor.doradoTextoPara(isDark),
+                    fontSize: 10,
+                  ),
                 ),
             ],
           ),

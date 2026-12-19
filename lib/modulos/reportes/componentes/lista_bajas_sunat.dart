@@ -90,8 +90,7 @@ class _TarjetaBajaSunat extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final warningTextColor =
-        isDark ? const Color(0xFFFDE68A) : TokensColor.advertenciaTexto;
+    final warningTextColor = TokensColor.advertenciaTextoPara(isDark);
 
     return Card(
       color: cs.surface,
@@ -213,21 +212,21 @@ class _BadgeEstadoBaja extends StatelessWidget {
     final (label, bgColor, textColor, borderColor) = switch (estado) {
       'aceptado' => (
         'ACEPTADO',
-        isDark ? const Color(0xFF14532D) : TokensColor.exitoContenedor,
-        isDark ? const Color(0xFF86EFAC) : TokensColor.exitoTexto,
-        isDark ? const Color(0xFF4ADE80) : TokensColor.exito,
+        TokensColor.exitoContenedorPara(isDark),
+        TokensColor.exitoTextoPara(isDark),
+        TokensColor.exitoPara(isDark),
       ),
       'rechazado' => (
         'RECHAZADO',
-        isDark ? const Color(0xFF7F1D1D) : TokensColor.errorContenedor,
-        isDark ? const Color(0xFFFCA5A5) : TokensColor.errorTexto,
-        isDark ? const Color(0xFFF87171) : TokensColor.error,
+        TokensColor.errorContenedorPara(isDark),
+        TokensColor.errorTextoPara(isDark),
+        TokensColor.errorPara(isDark),
       ),
       'pendiente' => (
         'PENDIENTE',
-        isDark ? const Color(0xFF78350F) : TokensColor.advertenciaContenedor,
-        isDark ? const Color(0xFFFDE68A) : TokensColor.advertenciaTexto,
-        isDark ? const Color(0xFFFBBF24) : TokensColor.advertencia,
+        TokensColor.advertenciaContenedorPara(isDark),
+        TokensColor.advertenciaTextoPara(isDark),
+        TokensColor.advertenciaPara(isDark),
       ),
       _ => (
         estado.toUpperCase(),

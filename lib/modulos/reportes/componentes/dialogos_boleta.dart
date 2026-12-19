@@ -114,8 +114,8 @@ abstract final class DialogosBoleta {
     final estadoUpper = resultado.estadoSunat.toUpperCase();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = resultado.estadoSunat == 'aceptado'
-        ? (isDark ? const Color(0xFF86EFAC) : TokensColor.exitoTexto)
-        : (isDark ? const Color(0xFFFDE68A) : TokensColor.advertenciaTexto);
+        ? TokensColor.exitoTextoPara(isDark)
+        : TokensColor.advertenciaTextoPara(isDark);
     final descripcion = resultado.descripcion?.trim() ?? '';
 
     return showDialog<void>(

@@ -36,12 +36,9 @@ abstract final class CoordinadorAccionesBoleta {
     if (!context.mounted) return;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final Color? fondo = switch (tipo) {
-      TipoAvisoBoleta.exito =>
-        isDark ? const Color(0xFF15803D) : TokensColor.exito,
-      TipoAvisoBoleta.advertencia =>
-        isDark ? const Color(0xFFB45309) : TokensColor.advertencia,
-      TipoAvisoBoleta.error =>
-        isDark ? const Color(0xFFB91C1C) : TokensColor.error,
+      TipoAvisoBoleta.exito => TokensColor.exitoSolidoPara(isDark),
+      TipoAvisoBoleta.advertencia => TokensColor.advertenciaSolidoPara(isDark),
+      TipoAvisoBoleta.error => TokensColor.errorSolidoPara(isDark),
       TipoAvisoBoleta.neutro => null,
     };
     ScaffoldMessenger.of(context).showSnackBar(

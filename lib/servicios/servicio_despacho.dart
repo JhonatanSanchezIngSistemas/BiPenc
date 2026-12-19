@@ -4,6 +4,7 @@ import '../ui/modales/modal_checklist.dart';
 import '../servicios/servicio_db_local.dart';
 import '../servicios/servicio_impresion.dart';
 import '../base/llaves.dart';
+import '../ui/diseno/tokens.dart';
 
 class ServicioDespacho {
   static final ServicioDespacho _instance = ServicioDespacho._();
@@ -69,7 +70,7 @@ class ServicioDespacho {
     final bool? abrir = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0F0F1A),
+        backgroundColor: TokensColor.fondoCriticoOscuro,
         title: const Row(
           children: [
             Icon(Icons.inventory_2_outlined, color: Colors.tealAccent),

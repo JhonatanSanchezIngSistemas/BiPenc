@@ -77,8 +77,10 @@ class CajaBusquedaService {
     if (normalized.isEmpty) return [];
     final localResults = await ServicioDbLocal.buscarPorCodigoBarras(normalized);
     if (localResults.isNotEmpty) {
-      debugPrint(
-          '[POS] Código $normalized → ${localResults.length} producto(s) (local)');
+      RegistroApp.debug(
+        'Código $normalized → ${localResults.length} producto(s) (local)',
+        tag: 'POS',
+      );
       return localResults;
     }
     if (isOnline) {
@@ -88,15 +90,18 @@ class CajaBusquedaService {
                 .timeout(const Duration(seconds: 8));
         if (remoteResults.isNotEmpty) {
           await ServicioDbLocal.upsertProductos(remoteResults);
-          debugPrint(
-              '[POS] Código $normalized → ${remoteResults.length} producto(s) (remoto)');
+          RegistroApp.debug(
+            'Código $normalized → ${remoteResults.length} producto(s) (remoto)',
+            tag: 'POS',
+          );
           return remoteResults;
         }
       } catch (e) {
-        debugPrint('[POS] Error fetch remoto por código: $e');
+        RegistroApp.warn('Error fetch remoto por código: $normalized',
+            tag: 'POS', error: e);
       }
     }
-    debugPrint('[POS] Producto no encontrado: $normalized');
+    RegistroApp.debug('Producto no encontrado: $normalized', tag: 'POS');
     return [];
   }
 
@@ -146,7 +151,7 @@ class CajaBusquedaService {
         direccion: result.direccion,
       );
     } catch (e) {
-      debugPrint('Error buscando documento: $e');
+      RegistroApp.warn('Error buscando documento', tag: 'POS', error: e);
       return null;
     }
   }
@@ -165,17 +170,19 @@ class CajaBusquedaService {
       }
       return supabaseResults;
     } on TimeoutException catch (e) {
-      debugPrint('Timeout al buscar productos en Supabase: $e');
+      RegistroApp.warn('Timeout al buscar productos en Supabase',
+          tag: 'POS', error: e);
       _mostrarErrorBusqueda(
           'Servidor lento. Intente de nuevo.', TokensColor.advertencia);
       return [];
     } on SocketException catch (e) {
-      debugPrint('Error de red (SocketException): $e');
+      RegistroApp.warn('Error de red (SocketException)', tag: 'POS', error: e);
       _mostrarErrorBusqueda('Sin conexión. Buscando en caché local...',
           TokensColor.advertencia);
       return [];
     } catch (e, st) {
-      debugPrint('Error inesperado buscando productos: $e\n$st');
+      RegistroApp.error('Error inesperado buscando productos',
+          tag: 'POS', error: e, stackTrace: st);
       _mostrarErrorBusqueda(
           'Error al buscar productos. Reintente.', TokensColor.error);
       return [];

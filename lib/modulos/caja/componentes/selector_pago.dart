@@ -230,8 +230,8 @@ class SelectorPago extends StatelessWidget {
   }
 
   Widget _buildVueltoRow(ColorScheme cs, bool isDark) {
-    final exitoColor = isDark ? const Color(0xFF4ADE80) : TokensColor.exito;
-    final errorColor = isDark ? const Color(0xFFF87171) : TokensColor.error;
+    final exitoColor = TokensColor.exitoPara(isDark);
+    final errorColor = TokensColor.errorPara(isDark);
     final vuelto = pos.vuelto;
     final falta = montoEditado && vuelto < -0.009;
     final tieneVuelto = montoEditado && vuelto > 0.009;

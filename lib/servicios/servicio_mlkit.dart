@@ -1,11 +1,12 @@
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
 class ServicioMlkit {
   ServicioMlkit() {
-    debugPrint('[MLKit] Servicio de segmentación local inicializado');
+    RegistroApp.debug('Servicio de segmentación local inicializado',
+        tag: 'MLKIT');
   }
 
   Future<File?> segmentarProducto(String imagePath) async {
@@ -38,16 +39,17 @@ class ServicioMlkit {
       final out = File(outPath);
       await out.writeAsBytes(img.encodePng(working));
 
-      debugPrint('[MLKit] Segmentación local completada: $outPath');
+      RegistroApp.debug('Segmentación local completada: $outPath',
+          tag: 'MLKIT');
       return out;
     } catch (e) {
-      debugPrint('[MLKit] Error segmentación: $e');
+      RegistroApp.warn('Error segmentación', tag: 'MLKIT', error: e);
       return null;
     }
   }
 
   void dispose() {
-    debugPrint('[MLKit] Service disposed');
+    RegistroApp.debug('Service disposed', tag: 'MLKIT');
   }
 
   img.Color _averageBorderColor(img.Image image) {

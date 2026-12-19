@@ -1,3 +1,4 @@
+import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,7 +23,8 @@ class TemaController extends ChangeNotifier {
       _themeMode = valor == 'dark' ? ThemeMode.dark : ThemeMode.light;
       notifyListeners();
     } on Exception catch (e) {
-      debugPrint('Error cargando preferencia de tema: $e');
+      RegistroApp.warn('Error cargando preferencia de tema',
+          tag: 'TEMA', error: e);
       _themeMode = ThemeMode.light;
     }
   }
@@ -37,7 +39,8 @@ class TemaController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(clavePreferencia, isDark ? 'dark' : 'light');
     } on Exception catch (e) {
-      debugPrint('Error guardando preferencia de tema: $e');
+      RegistroApp.warn('Error guardando preferencia de tema',
+          tag: 'TEMA', error: e);
     }
   }
 }

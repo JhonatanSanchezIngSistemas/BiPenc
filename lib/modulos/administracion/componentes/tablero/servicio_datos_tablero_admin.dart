@@ -1,7 +1,6 @@
 import 'package:bipenc/servicios/servicio_configuracion.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Resumen agregado de ventas diarias provenientes de la nube.
@@ -44,7 +43,8 @@ class ServicioDatosTableroAdmin {
           .limit(50);
       return (res as List).length;
     } catch (e) {
-      debugPrint('Error cargando conteo pendientes SUNAT: $e');
+      RegistroApp.warn('Error cargando conteo pendientes SUNAT',
+          tag: 'ADMIN', error: e);
       return null;
     }
   }
@@ -75,7 +75,8 @@ class ServicioDatosTableroAdmin {
           .gte('created_at', inicioDia);
       return _agregarVentas(res as List);
     } catch (e) {
-      debugPrint('Error cargando metricas nube: $e');
+      RegistroApp.warn('Error cargando metricas nube',
+          tag: 'ADMIN', error: e);
       return null;
     }
   }

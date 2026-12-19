@@ -52,7 +52,11 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
         setState(() => _isOnline = !results.contains(ConnectivityResult.none));
       }
     }).catchError((Object e) {
-      debugPrint('Error leyendo conectividad inicial: $e');
+      RegistroApp.warn(
+        'Error leyendo conectividad inicial',
+        tag: 'CONECTIVIDAD',
+        error: e,
+      );
     });
 
     _connSub = Connectivity().onConnectivityChanged.listen((results) {
@@ -92,7 +96,7 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
         _showUpdateBanner();
       }
     } catch (e) {
-      debugPrint('Error en update checker: $e');
+      RegistroApp.warn('Error en update checker', tag: 'UPDATE', error: e);
     }
   }
 
@@ -273,7 +277,8 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     final isDark = theme.brightness == Brightness.dark;
     final onlineBg =
         isDark ? TokensColor.exito.withValues(alpha: 0.18) : TokensColor.exitoContenedor;
-    final onlineFg = isDark ? const Color(0xFF4ADE80) : TokensColor.exitoTexto;
+    final onlineFg =
+        isDark ? TokensColor.exitoOscuro : TokensColor.exitoTexto;
 
     return [
       _ChipEstadoAppBar(

@@ -19,9 +19,6 @@ class TarjetaVentasDia extends StatelessWidget {
     required this.onRefresh,
   });
 
-  static const Color _textoClaro = Color(0xFFCEDBF1);
-  static const Color _barraInactiva = Color(0xFF345080);
-
   String _formatearMonto(double valor) {
     final fixed = valor.toStringAsFixed(2);
     final parts = fixed.split('.');
@@ -48,7 +45,7 @@ class TarjetaVentasDia extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF001F5B),
+        color: TokensColor.primario,
         borderRadius: TokensRadio.lg,
         border: isDark
             ? Border.all(color: scheme.outline.withValues(alpha: 0.25))
@@ -65,7 +62,7 @@ class TarjetaVentasDia extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: _textoClaro,
+                  color: TokensColor.textoSobreNavy,
                   letterSpacing: 0.6,
                 ),
               ),
@@ -78,7 +75,7 @@ class TarjetaVentasDia extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: const BoxDecoration(
-                    color: _barraInactiva,
+                    color: TokensColor.barraInactivaNavy,
                     borderRadius: TokensRadio.pildora,
                   ),
                   child: Row(
@@ -87,7 +84,9 @@ class TarjetaVentasDia extends StatelessWidget {
                       Icon(
                         Icons.refresh_rounded,
                         size: 13,
-                        color: cargando ? TokensColor.dorado : _textoClaro,
+                        color: cargando
+                            ? TokensColor.dorado
+                            : TokensColor.textoSobreNavy,
                       ),
                       const SizedBox(width: 4),
                       const Text(
@@ -95,7 +94,7 @@ class TarjetaVentasDia extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: _textoClaro,
+                          color: TokensColor.textoSobreNavy,
                         ),
                       ),
                     ],
@@ -132,7 +131,7 @@ class TarjetaVentasDia extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: _textoClaro,
+              color: TokensColor.textoSobreNavy,
             ),
           ),
         ],
@@ -181,7 +180,7 @@ class _BarraDia extends StatelessWidget {
       width: 6,
       height: 36 * ratio,
       decoration: BoxDecoration(
-        color: isLast ? TokensColor.dorado : const Color(0xFF345080),
+        color: isLast ? TokensColor.dorado : TokensColor.barraInactivaNavy,
         borderRadius: BorderRadius.circular(3),
       ),
     );

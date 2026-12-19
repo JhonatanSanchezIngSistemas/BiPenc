@@ -77,6 +77,102 @@ abstract final class TokensColor {
 
   /// Texto atenuado para placeholders y elementos deshabilitados (`#64748B`).
   static const Color textoMuted = Color(0xFF64748B);
+
+  /// Fondo oscuro neutro para pantallas de error fatal / despacho (`#0F0F1A`).
+  static const Color fondoCriticoOscuro = Color(0xFF0F0F1A);
+
+  /// Azul marino profundo para tarjetas hero e insignias destacadas (`#0F2B46`).
+  static const Color navyProfundo = Color(0xFF0F2B46);
+
+  /// Texto claro sobre fondo corporativo Navy (`#CEDBF1`).
+  static const Color textoSobreNavy = Color(0xFFCEDBF1);
+
+  /// Barra inactiva sobre fondo corporativo Navy (`#345080`).
+  static const Color barraInactivaNavy = Color(0xFF345080);
+
+  /// Azul cobalto de apoyo corporativo (`#1E3A8A`).
+  static const Color azulCobalto = Color(0xFF1E3A8A);
+
+  /// Variantes semánticas de alto contraste para Dark Mode.
+  static const Color exitoOscuro = Color(0xFF4ADE80);
+  static const Color exitoSolidoOscuro = Color(0xFF15803D);
+  static const Color exitoTextoOscuro = Color(0xFF86EFAC);
+  static const Color exitoContenedorOscuro = Color(0xFF14532D);
+
+  static const Color advertenciaOscuro = Color(0xFFFBBF24);
+  static const Color advertenciaSolidoOscuro = Color(0xFFB45309);
+  static const Color advertenciaTextoOscuro = Color(0xFFFDE68A);
+  static const Color advertenciaAcentoOscuro = Color(0xFFFCD34D);
+  static const Color advertenciaContenedorOscuro = Color(0xFF78350F);
+
+  static const Color errorOscuro = Color(0xFFF87171);
+  static const Color errorSolidoOscuro = Color(0xFFB91C1C);
+  static const Color errorTextoOscuro = Color(0xFFFCA5A5);
+  static const Color errorContenedorOscuro = Color(0xFF7F1D1D);
+
+  static const Color infoOscuro = Color(0xFF60A5FA);
+  static const Color infoTextoOscuro = Color(0xFF93C5FD);
+
+  /// Retorna color de éxito adaptado a tema claro u oscuro.
+  static Color exitoPara(bool isDark) => isDark ? exitoOscuro : exito;
+
+  /// Retorna fondo sólido de éxito (snackbars/botones) adaptado al tema.
+  static Color exitoSolidoPara(bool isDark) =>
+      isDark ? exitoSolidoOscuro : exito;
+
+  /// Retorna texto legible de éxito sobre contenedor según el tema.
+  static Color exitoTextoPara(bool isDark) =>
+      isDark ? exitoTextoOscuro : exitoTexto;
+
+  /// Retorna fondo contenedor de éxito según el tema.
+  static Color exitoContenedorPara(bool isDark) =>
+      isDark ? exitoContenedorOscuro : exitoContenedor;
+
+  /// Retorna color de advertencia adaptado a tema claro u oscuro.
+  static Color advertenciaPara(bool isDark) =>
+      isDark ? advertenciaOscuro : advertencia;
+
+  /// Retorna fondo sólido de advertencia (snackbars/botones) según el tema.
+  static Color advertenciaSolidoPara(bool isDark) =>
+      isDark ? advertenciaSolidoOscuro : advertencia;
+
+  /// Retorna texto legible de advertencia sobre contenedor según el tema.
+  static Color advertenciaTextoPara(bool isDark) =>
+      isDark ? advertenciaTextoOscuro : advertenciaTexto;
+
+  /// Retorna acento brillante de advertencia para iconos/etiquetas en oscuro.
+  static Color advertenciaAcentoPara(bool isDark) =>
+      isDark ? advertenciaAcentoOscuro : advertenciaTexto;
+
+  /// Retorna fondo contenedor de advertencia según el tema.
+  static Color advertenciaContenedorPara(bool isDark) =>
+      isDark ? advertenciaContenedorOscuro : advertenciaContenedor;
+
+  /// Retorna color de error adaptado a tema claro u oscuro.
+  static Color errorPara(bool isDark) => isDark ? errorOscuro : error;
+
+  /// Retorna fondo sólido de error (snackbars/botones) según el tema.
+  static Color errorSolidoPara(bool isDark) =>
+      isDark ? errorSolidoOscuro : error;
+
+  /// Retorna texto legible de error sobre contenedor según el tema.
+  static Color errorTextoPara(bool isDark) =>
+      isDark ? errorTextoOscuro : errorTexto;
+
+  /// Retorna fondo contenedor de error según el tema.
+  static Color errorContenedorPara(bool isDark) =>
+      isDark ? errorContenedorOscuro : errorContenedor;
+
+  /// Retorna color informativo adaptado al tema.
+  static Color infoPara(bool isDark) => isDark ? infoOscuro : info;
+
+  /// Retorna texto/icono informativo suave adaptado al tema.
+  static Color infoTextoPara(bool isDark) =>
+      isDark ? infoTextoOscuro : info;
+
+  /// Retorna texto dorado legible adaptado al tema.
+  static Color doradoTextoPara(bool isDark) =>
+      isDark ? advertenciaTextoOscuro : doradoTexto;
 }
 
 /// Escala uniforme de espaciados para layouts, paddings y márgenes.

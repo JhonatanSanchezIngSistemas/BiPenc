@@ -11,7 +11,8 @@ class ServicioCamara {
   Future<void> initialize() async {
     if (_initializing) return;
     if (!_isCameraSupported()) {
-      debugPrint('Cámara no soportada en esta plataforma.');
+      RegistroApp.warn('Cámara no soportada en esta plataforma.',
+          tag: 'CAMARA');
       return;
     }
     try {
@@ -46,7 +47,8 @@ class ServicioCamara {
         await initWithPreset(ResolutionPreset.medium);
       }
     } catch (e) {
-      debugPrint('Error inicializando la cámara: $e');
+      RegistroApp.error('Error inicializando la cámara',
+          tag: 'CAMARA', error: e);
       rethrow;
     } finally {
       _initializing = false;
@@ -73,7 +75,7 @@ class ServicioCamara {
     }
 
     if (_controller == null || !_controller!.value.isInitialized) {
-      debugPrint('Controlador de cámara no preparado.');
+      RegistroApp.warn('Controlador de cámara no preparado.', tag: 'CAMARA');
       return null;
     }
 
@@ -85,7 +87,8 @@ class ServicioCamara {
       final XFile picture = await _controller!.takePicture();
       return picture;
     } on CameraException catch (e) {
-      debugPrint('Error nativo al capturar fotografía: $e');
+      RegistroApp.error('Error nativo al capturar fotografía',
+          tag: 'CAMARA', error: e);
       return null;
     }
   }

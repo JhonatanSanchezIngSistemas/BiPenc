@@ -46,10 +46,10 @@ class ServicioCifrado {
           key: _keyName,
           value: base64Url.encode(_masterKey.bytes),
         );
-        RegistroApp.info('[ServicioCifrado] ✅ Nueva master key generada');
+        RegistroApp.info('[OK] Nueva master key generada', tag: 'ENCRYPTION');
       } else {
         _masterKey = encrypt.Key(base64Url.decode(keyString));
-        RegistroApp.info('[ServicioCifrado] ✅ Master key restaurada');
+        RegistroApp.info('[OK] Master key restaurada', tag: 'ENCRYPTION');
       }
 
       if (blindKeyString == null) {
@@ -59,16 +59,16 @@ class ServicioCifrado {
           key: _blindIndexKeyName,
           value: base64Url.encode(_blindIndexKey),
         );
-        RegistroApp.info('[ServicioCifrado] ✅ Blind index key generada');
+        RegistroApp.info('[OK] Blind index key generada', tag: 'ENCRYPTION');
       } else {
         _blindIndexKey = base64Url.decode(blindKeyString);
-        RegistroApp.info('[ServicioCifrado] ✅ Blind index key restaurada');
+        RegistroApp.info('[OK] Blind index key restaurada', tag: 'ENCRYPTION');
       }
 
       _initialized = true;
     } catch (e, stack) {
       RegistroApp.critical(
-        '[ServicioCifrado] 🔴 Error inicializando: $e',
+        'Error inicializando cifrado: $e',
         tag: 'ENCRYPTION',
         error: e,
         stackTrace: stack,

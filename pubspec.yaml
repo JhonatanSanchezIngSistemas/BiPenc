@@ -1,7 +1,7 @@
 name: bipenc
 description: "BiPenc - Sistema Experto de Inventario y POS. Desarrollado por Jhonatan (Ing. de Sistemas)."
 publish_to: 'none'
-version: 1.1.8+20
+version: 1.1.9+21
 
 environment:
   sdk: ^3.5.0
@@ -82,7 +82,7 @@ flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/logo/logo-icon-fullbleed.png"
-  adaptive_icon_background: "#EEF1F5"
+  adaptive_icon_background: "#E6EBF1"
   adaptive_icon_foreground: "assets/logo/logo-icon-fullbleed.png"
   min_sdk_android: 21
 

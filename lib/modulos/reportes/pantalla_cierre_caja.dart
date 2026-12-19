@@ -181,8 +181,8 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
       SnackBar(
         content: Text(closed ? 'Turno cerrado correctamente' : 'No se pudo cerrar el turno'),
         backgroundColor: closed
-            ? (isDark ? const Color(0xFF15803D) : TokensColor.exito)
-            : (isDark ? const Color(0xFFB91C1C) : TokensColor.error),
+            ? TokensColor.exitoSolidoPara(isDark)
+            : TokensColor.errorSolidoPara(isDark),
       ),
     );
   }
@@ -411,8 +411,8 @@ Teórico en Caja: S/.${_teoricoEfectivoCaja.toStringAsFixed(2)}
                   _yapeAutorizado ? Icons.verified : Icons.notifications_active_outlined,
                   size: 16,
                   color: _yapeAutorizado
-                      ? (isDark ? const Color(0xFF4ADE80) : TokensColor.exito)
-                      : (isDark ? const Color(0xFFFBBF24) : TokensColor.advertencia),
+                      ? TokensColor.exitoPara(isDark)
+                      : TokensColor.advertenciaPara(isDark),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -454,9 +454,7 @@ Teórico en Caja: S/.${_teoricoEfectivoCaja.toStringAsFixed(2)}
                         'S/. ${monto.toStringAsFixed(2)}',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? const Color(0xFF86EFAC)
-                              : TokensColor.exitoTexto,
+                          color: TokensColor.exitoTextoPara(isDark),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -465,10 +463,8 @@ Teórico en Caja: S/.${_teoricoEfectivoCaja.toStringAsFixed(2)}
                         style: TextStyle(
                           fontSize: 10.5,
                           color: estado == 'CONCILIADO'
-                              ? (isDark ? const Color(0xFF60A5FA) : TokensColor.info)
-                              : (isDark
-                                  ? const Color(0xFFFDE68A)
-                                  : TokensColor.advertenciaTexto),
+                              ? TokensColor.infoPara(isDark)
+                              : TokensColor.advertenciaTextoPara(isDark),
                         ),
                       ),
                     ],

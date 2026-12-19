@@ -82,7 +82,7 @@ class BarraFiltrosBoletas extends StatelessWidget {
                 child: _MetricaBoleta(
                   label: 'Anuladas',
                   value: '$anuladasCount',
-                  color: isDark ? const Color(0xFFF87171) : TokensColor.error,
+                  color: TokensColor.errorPara(isDark),
                 ),
               ),
               const SizedBox(width: 8),
@@ -90,9 +90,7 @@ class BarraFiltrosBoletas extends StatelessWidget {
                 child: _MetricaBoleta(
                   label: 'Pend. Sync',
                   value: '$pendientesSyncCount',
-                  color: isDark
-                      ? const Color(0xFFFBBF24)
-                      : TokensColor.advertencia,
+                  color: TokensColor.advertenciaPara(isDark),
                 ),
               ),
             ],

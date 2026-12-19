@@ -167,7 +167,7 @@ class ImpresionConexion {
     try {
       scaffoldMessengerKey.currentState?.showSnackBar(
         const SnackBar(
-          content: Text('⚠️ Permisos Bluetooth necesarios para imprimir.'),
+          content: Text('Permisos Bluetooth necesarios para imprimir.'),
           backgroundColor: Colors.redAccent,
           duration: Duration(seconds: 6),
         ),

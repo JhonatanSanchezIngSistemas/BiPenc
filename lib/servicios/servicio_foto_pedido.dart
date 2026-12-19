@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
@@ -53,10 +52,11 @@ class ServicioFotoPedido {
         }
       }
     } on PlatformException catch (e) {
-      debugPrint('[FotoService] ML Kit PlatformException: $e');
+      RegistroApp.warn('ML Kit PlatformException',
+          tag: 'FOTO_PEDIDO', error: e);
       // Ignoramos para no romper UX; caller decide fallback.
     } catch (e) {
-      debugPrint('[FotoService] ML Kit error: $e');
+      RegistroApp.warn('ML Kit error', tag: 'FOTO_PEDIDO', error: e);
     } finally {
       try {
         await scanner?.close();
@@ -109,7 +109,8 @@ class ServicioFotoPedido {
       imagenFile = mejorada ?? base;
     } else {
       // ── Camino B: Cámara estándar → Pipeline completo ────────────────────
-      debugPrint('[FotoService] Iniciando pipeline completo (modo cámara)...');
+      RegistroApp.debug('Iniciando pipeline completo (modo cámara)...',
+          tag: 'FOTO_PEDIDO');
 
       // Paso 0: Comprimir primero para reducir tiempo de procesamiento
       onProgreso?.call('Preparando imagen...');
@@ -126,12 +127,13 @@ class ServicioFotoPedido {
       if (procesada != null) {
         temporales.add(procesada);
         imagenFile = procesada;
-        debugPrint('[FotoService] ✓ Pipeline completo exitoso');
+        RegistroApp.debug('[OK] Pipeline completo exitoso', tag: 'FOTO_PEDIDO');
       } else {
         // Fallback: si el pipeline falla, usar el camino antiguo
         etapaFallida = 'pipeline_documento';
-        debugPrint(
-            '[FotoService] ⚠ Pipeline falló, usando fallback contraste...');
+        RegistroApp.warn(
+            '[WARN] Pipeline falló, usando fallback contraste...',
+            tag: 'FOTO_PEDIDO');
         onProgreso?.call('Ajustando imagen...');
         final mejorada = await _proc.mejorarContraste(
           baseComprimida,

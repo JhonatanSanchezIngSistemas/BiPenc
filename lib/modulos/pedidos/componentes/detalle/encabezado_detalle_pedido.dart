@@ -96,7 +96,7 @@ class EncabezadoDetallePedido extends StatelessWidget {
         orden.codigoDisplay,
         style: TextStyle(
           color: orden.esWeb
-              ? (isDark ? const Color(0xFF93C5FD) : TokensColor.info)
+              ? TokensColor.infoTextoPara(isDark)
               : scheme.onSurfaceVariant,
           fontSize: 12,
           fontWeight: FontWeight.bold,

@@ -63,7 +63,7 @@ class PasoCobroView extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final avisoColor =
-        isDark ? const Color(0xFFFBBF24) : TokensColor.advertenciaTexto;
+        isDark ? TokensColor.advertenciaOscuro : TokensColor.advertenciaTexto;
 
     return Column(
       mainAxisSize: MainAxisSize.min,

@@ -59,10 +59,10 @@ class AccionesBoleta extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final errorColor = isDark ? const Color(0xFFF87171) : TokensColor.error;
+    final errorColor = TokensColor.errorPara(isDark);
     final sunatColor = sunatAceptado
-        ? (isDark ? const Color(0xFF4ADE80) : TokensColor.exito)
-        : (isDark ? const Color(0xFFFBBF24) : TokensColor.advertencia);
+        ? TokensColor.exitoPara(isDark)
+        : TokensColor.advertenciaPara(isDark);
     final bloquearImpresion = anulada || pendienteAprobacion;
 
     return Column(

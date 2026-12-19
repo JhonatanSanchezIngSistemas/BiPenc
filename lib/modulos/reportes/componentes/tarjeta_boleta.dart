@@ -146,13 +146,10 @@ class TarjetaBoleta extends StatelessWidget {
   }) {
     if (anulada) {
       return _EstiloEstadoBoleta(
-        borderCol: (isDark ? const Color(0xFFF87171) : TokensColor.error)
-            .withValues(alpha: 0.45),
+        borderCol: TokensColor.errorPara(isDark).withValues(alpha: 0.45),
         badgeText: 'ANULADO',
-        badgeBg:
-            isDark ? const Color(0xFF7F1D1D) : TokensColor.errorContenedor,
-        badgeColor:
-            isDark ? const Color(0xFFFCA5A5) : TokensColor.errorTexto,
+        badgeBg: TokensColor.errorContenedorPara(isDark),
+        badgeColor: TokensColor.errorTextoPara(isDark),
       );
     }
     if (!esComprobanteSunat) {
@@ -165,13 +162,10 @@ class TarjetaBoleta extends StatelessWidget {
     }
     if (sunatAceptado) {
       return _EstiloEstadoBoleta(
-        borderCol: (isDark ? const Color(0xFF4ADE80) : TokensColor.exito)
-            .withValues(alpha: 0.45),
+        borderCol: TokensColor.exitoPara(isDark).withValues(alpha: 0.45),
         badgeText: 'SUNAT ACEPTADO',
-        badgeBg:
-            isDark ? const Color(0xFF14532D) : TokensColor.exitoContenedor,
-        badgeColor:
-            isDark ? const Color(0xFF86EFAC) : TokensColor.exitoTexto,
+        badgeBg: TokensColor.exitoContenedorPara(isDark),
+        badgeColor: TokensColor.exitoTextoPara(isDark),
       );
     }
     if (pendienteAprobacion) {
@@ -183,14 +177,10 @@ class TarjetaBoleta extends StatelessWidget {
       );
     }
     return _EstiloEstadoBoleta(
-      borderCol: (isDark ? const Color(0xFFFBBF24) : TokensColor.advertencia)
-          .withValues(alpha: 0.5),
+      borderCol: TokensColor.advertenciaPara(isDark).withValues(alpha: 0.5),
       badgeText: 'PENDIENTE SUNAT',
-      badgeBg: isDark
-          ? const Color(0xFF78350F)
-          : TokensColor.advertenciaContenedor,
-      badgeColor:
-          isDark ? const Color(0xFFFDE68A) : TokensColor.advertenciaTexto,
+      badgeBg: TokensColor.advertenciaContenedorPara(isDark),
+      badgeColor: TokensColor.advertenciaTextoPara(isDark),
     );
   }
 }

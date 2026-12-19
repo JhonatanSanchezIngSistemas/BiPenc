@@ -38,7 +38,7 @@ class TarjetaPedido extends StatelessWidget {
             orden.codigoDisplay,
             style: TextStyle(
               color: orden.esWeb
-                  ? (isDark ? const Color(0xFF93C5FD) : TokensColor.info)
+                  ? TokensColor.infoTextoPara(isDark)
                   : scheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -85,7 +85,7 @@ class TarjetaPedido extends StatelessWidget {
             : 'Reserva: ${mins}m restantes');
     final fg = expiro
         ? scheme.onErrorContainer
-        : (isDark ? const Color(0xFFFCD34D) : TokensColor.advertenciaTexto);
+        : TokensColor.advertenciaAcentoPara(isDark);
 
     return Container(
       margin: const EdgeInsets.only(top: 8),

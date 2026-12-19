@@ -215,7 +215,8 @@ class ServicioPedidos {
 
       await client.storage.from('pedidos').upload(path, imagenFile);
       uploaded = true;
-      RegistroApp.debug('[2/4] ✅ Archivo subido a Storage', tag: 'ORDER_LIST');
+      RegistroApp.debug('[2/4] [OK] Archivo subido a Storage',
+          tag: 'ORDER_LIST');
 
       final fotoUrl = client.storage.from('pedidos').getPublicUrl(path);
       RegistroApp.debug('  URL obtenida: $fotoUrl', tag: 'ORDER_LIST');
@@ -239,13 +240,13 @@ class ServicioPedidos {
       }).eq('id', orderListId);
 
       RegistroApp.info(
-        '✅ Foto subida completamente: $fotoUrl para lista $orderListId',
+        '[OK] Foto subida completamente: $fotoUrl para lista $orderListId',
         tag: 'ORDER_LIST',
       );
       return (true, fotoUrl);
     } on Exception catch (e) {
       RegistroApp.error(
-        '❌ Error en uploadFotoAndUpdate: $e',
+        '[ERROR] Error en uploadFotoAndUpdate: $e',
         tag: 'ORDER_LIST',
         error: e,
       );

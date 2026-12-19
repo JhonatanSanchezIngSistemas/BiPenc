@@ -10,6 +10,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 
 import 'base/llaves.dart';
+import 'ui/diseno/tokens.dart';
 import 'utilidades/registro_app.dart';
 import 'base/tema.dart';
 import 'base/tema_controller.dart';
@@ -99,14 +100,7 @@ Future<String?> _routerRedirect(BuildContext context, GoRouterState state) async
 void _setupErrorHandlers() {
   /// Captura TODOS los errores Flutter no manejados
   FlutterError.onError = (FlutterErrorDetails details) {
-    final String msg = '🔴 [CRITICAL FLUTTER ERROR] ${details.exceptionAsString()}';
-    debugPrint('═' * 80);
-    debugPrint(msg);
-    debugPrint('Stack Trace:');
-    debugPrint(details.stack.toString());
-    debugPrint('═' * 80);
-    
-    // Log también a RegistroApp para persistencia
+    final String msg = '[CRITICAL FLUTTER ERROR] ${details.exceptionAsString()}';
     RegistroApp.critical(
       msg,
       tag: 'FLUTTER_ERROR',
@@ -117,21 +111,14 @@ void _setupErrorHandlers() {
 
   /// Captura errores asincronos no manejados (zonas)
   PlatformDispatcher.instance.onError = (error, stack) {
-    final String msg = '🔴 [CRITICAL ASYNC ERROR] $error';
-    debugPrint('═' * 80);
-    debugPrint(msg);
-    debugPrint('Stack Trace:');
-    debugPrint(stack.toString());
-    debugPrint('═' * 80);
-    
-    // Log a RegistroApp
+    final String msg = '[CRITICAL ASYNC ERROR] $error';
     RegistroApp.critical(
       msg,
       tag: 'ASYNC_ERROR',
       error: error,
       stackTrace: stack,
     );
-    
+
     return true; // Se ha manejado el error
   };
 
@@ -161,11 +148,7 @@ Future<void> main() async {
     }
     runApp(const AplicacionBiPenc());
   }, (error, stackTrace) {
-    final String msg = '🔴 [CRITICAL MAIN ERROR] $error';
-    debugPrint('═' * 80);
-    debugPrint(msg);
-    debugPrint(stackTrace.toString());
-    debugPrint('═' * 80);
+    final String msg = '[CRITICAL MAIN ERROR] $error';
     RegistroApp.critical(
       msg,
       tag: 'MAIN_ERROR',
@@ -200,54 +183,51 @@ Future<void> _safeLoadDotenv() async {
       await dotenv.load(fileName: 'assets/.env');
       return;
     } catch (e2) {
-      if (kDebugMode) {
-        debugPrint('⚠️ [BOOT] dotenv no cargado: $e2');
-      }
+      RegistroApp.warn('dotenv no cargado (assets/.env)',
+          tag: 'BOOT', error: e2);
     }
-    if (kDebugMode) {
-      debugPrint('⚠️ [BOOT] dotenv no cargado: $e');
-    }
+    RegistroApp.warn('dotenv no cargado (.env)', tag: 'BOOT', error: e);
   }
 }
 
 Future<_ResultadoInicio> _bootstrapApp() async {
   try {
-    debugPrint('🚀 [BOOT] Iniciando bootstrap...');
+    RegistroApp.info('Iniciando bootstrap...', tag: 'BOOT');
 
     // 0. Soporte SQLite FFI para plataformas de escritorio (Linux, Windows, macOS)
     if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
-      debugPrint('🚀 [BOOT] Inicializando sqflite_common_ffi para escritorio...');
+      RegistroApp.info('Inicializando sqflite_common_ffi para escritorio...',
+          tag: 'BOOT');
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
 
     // 1. Variables de entorno
-    debugPrint('🚀 [BOOT] Cargando dotenv...');
+    RegistroApp.info('Cargando dotenv...', tag: 'BOOT');
     await _safeLoadDotenv();
     final url = _readEnv('SUPABASE_URL');
     final anon = _readEnv('SUPABASE_ANON_KEY');
     if (url.isEmpty || anon.isEmpty) {
-      debugPrint('❌ [BOOT] Error: Faltan variables de entorno');
+      RegistroApp.error('Error: Faltan variables de entorno', tag: 'BOOT');
       return const _ResultadoInicio(false,
           'Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY en .env o dart-define.');
     }
 
     // 2. Supabase
-    debugPrint('🚀 [BOOT] Inicializando Supabase...');
+    RegistroApp.info('Inicializando Supabase...', tag: 'BOOT');
     await Supabase.initialize(url: url, anonKey: anon);
 
     // 3. Seguridad y cifrado
-    debugPrint('🚀 [BOOT] Inicializando ServicioSeguridad...');
+    RegistroApp.info('Inicializando ServicioSeguridad...', tag: 'BOOT');
     await ServicioSeguridad().init();
-    debugPrint('🚀 [BOOT] Inicializando ServicioCifrado...');
+    RegistroApp.info('Inicializando ServicioCifrado...', tag: 'BOOT');
     await ServicioCifrado().init();
 
     // 4. Catálogo real viene de Supabase (no sembrar datos mock de librería)
-    debugPrint('✅ [BOOT] Bootstrap completado con éxito');
+    RegistroApp.info('[OK] Bootstrap completado con éxito', tag: 'BOOT');
     return const _ResultadoInicio(true, 'OK');
   } catch (e, st) {
-    final msg = '❌ Error de arranque: $e';
-    debugPrint(msg);
+    final msg = 'Error de arranque: $e';
     RegistroApp.critical(msg, tag: 'BOOT', error: e, stackTrace: st);
     return _ResultadoInicio(false, msg);
   }
@@ -482,7 +462,7 @@ class AplicacionErrorFatal extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
-        backgroundColor: const Color(0xFF0F0F1A),
+        backgroundColor: TokensColor.fondoCriticoOscuro,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),

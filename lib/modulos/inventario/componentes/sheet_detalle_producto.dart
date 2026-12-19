@@ -249,7 +249,7 @@ class SheetDetalleProducto extends StatelessWidget {
 
   Widget _buildAlertaIncompleto(BuildContext context, List<String> faltantes) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fg = isDark ? const Color(0xFFFCD34D) : TokensColor.advertenciaTexto;
+    final fg = TokensColor.advertenciaAcentoPara(isDark);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -306,7 +306,7 @@ class SheetDetalleProducto extends StatelessWidget {
               context,
               'Mayorista',
               'S/.${producto.precioMayorista.toStringAsFixed(2)}',
-              isDark ? const Color(0xFFFDE68A) : TokensColor.doradoTexto,
+              TokensColor.doradoTextoPara(isDark),
             ),
           _datoCol(
             context,

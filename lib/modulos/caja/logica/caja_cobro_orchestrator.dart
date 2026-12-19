@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/datos/logica/calculador_fiscal.dart';
 import 'package:bipenc/datos/modelos/metodo_pago.dart';
@@ -193,7 +192,8 @@ class CajaCobroOrchestrator {
       final iva = await ServicioConfiguracion.obtenerIGVActual();
       return mapRowsToVentas(rows, ivaRate: iva);
     } catch (e, st) {
-      debugPrint('Error obteniendo tickets recientes: $e\n$st');
+      RegistroApp.error('Error obteniendo tickets recientes',
+          tag: 'POS', error: e, stackTrace: st);
       return [];
     }
   }

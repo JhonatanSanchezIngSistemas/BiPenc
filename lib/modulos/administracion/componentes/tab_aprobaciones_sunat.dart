@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../datos/modelos/venta.dart';
 import '../../../servicios/sunat/servicio_sunat.dart';
+import '../../../ui/diseno/tokens.dart';
 import '../../../utilidades/registro_app.dart';
 
 /// Pestaña exclusiva de Administrador para aprobar o rechazar
@@ -237,7 +238,7 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
 
   Widget _buildCard(Map<String, dynamic> row, ColorScheme cs) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dividerColor = isDark ? cs.outline : const Color(0xFFE2E8F0);
+    final dividerColor = isDark ? cs.outline : TokensColor.borde;
     final id = row['id']?.toString() ?? '';
     final corr = (row['correlativo'] ?? id).toString();
     final total = (row['total'] as num?)?.toDouble() ?? 0.0;
@@ -295,7 +296,7 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
     double total,
     ColorScheme cs,
   ) {
-    final badgeColor = esFactura ? const Color(0xFF0F2B46) : cs.primary;
+    final badgeColor = esFactura ? TokensColor.navyProfundo : cs.primary;
     final badgeBg = esFactura
         ? badgeColor.withValues(alpha: 0.10)
         : cs.primary.withValues(alpha: 0.10);
@@ -440,7 +441,8 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
     ColorScheme cs,
     bool isDark,
   ) {
-    final primaryBg = isDark ? const Color(0xFF15803D) : const Color(0xFF0F2B46);
+    final primaryBg =
+        isDark ? TokensColor.exitoSolidoOscuro : TokensColor.navyProfundo;
     return Row(
       children: [
         TextButton(
