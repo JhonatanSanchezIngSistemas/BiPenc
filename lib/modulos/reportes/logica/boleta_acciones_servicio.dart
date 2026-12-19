@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:pdf/pdf.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../datos/modelos/venta.dart';
+import '../../../servicios/impresion/impresion_ticket_secciones.dart';
 import '../../../servicios/servicio_backend.dart';
+import '../../../servicios/servicio_configuracion.dart';
 import '../../../servicios/servicio_db_local.dart';
 import '../../../servicios/servicio_impresion.dart';
 import '../../../servicios/servicio_pdf.dart';
@@ -22,7 +25,11 @@ abstract final class BoletaAccionesServicio {
       row,
       sunatMap: sunatMap,
     );
-    final ok = await ServicioImpresion().imprimirComprobante(venta);
+    final vendedor = await _resolverVendedor(row);
+    final ok = await ServicioImpresion().imprimirComprobante(
+      venta,
+      vendedorOverride: vendedor,
+    );
     final alias = await ServicioImpresion.obtenerAliasVendedor();
     unawaited(
       ServicioDbLocal.logAudit(
@@ -68,7 +75,7 @@ abstract final class BoletaAccionesServicio {
     await ServicioPdf.shareVentaPdf(pdf);
   }
 
-  /// Construye el texto en formato ticket para la vista previa de [row].
+  /// Construye el texto en formato ticket identico a la impresion termica para [row].
   static Future<String> renderizarPreviewTicket({
     required Map<String, dynamic> row,
     required Map<String, Map<String, dynamic>> sunatMap,
@@ -77,24 +84,34 @@ abstract final class BoletaAccionesServicio {
       row,
       sunatMap: sunatMap,
     );
-    final vendedor = await ServicioImpresion.obtenerAliasVendedor();
-    return ServicioImpresion.renderTicketPreview(
+    final vendedor = await _resolverVendedor(row);
+    final prefs = await SharedPreferences.getInstance();
+    final config = await ImpresionTicketSecciones.leerConfigNegocio(prefs);
+    final is80mm = (prefs.getString('thermal_paper_size') ?? '80').trim() == '80';
+    final terminosPref = (prefs.getString('thermal_terminos') ?? '').trim();
+    final tasaIgv = await ServicioConfiguracion.obtenerIGVActual();
+    final tieneHash = (venta.hashCpb ?? '').trim().isNotEmpty;
+
+    return ServicioImpresion.renderTicketDetallado(
+      config: config,
       items: venta.items,
       total: venta.total,
-      serie: venta.correlativo?.split('-').first ?? 'B001',
+      serie: venta.correlativo?.split('-').first ?? config.serie,
       correlativo: venta.correlativo,
       cliente: venta.nombreCliente,
       dniRuc: venta.documentoCliente,
-      tipo: venta.tipoComprobante == TipoComprobante.factura
-          ? 'FACTURA ELECTRÓNICA'
-          : 'BOLETA ELECTRÓNICA',
+      tipo: _etiquetaTipoPdf(venta.tipoComprobante),
       vendedor: vendedor,
       metodoPago: venta.metodoPago.name,
       montoRecibido: venta.montoRecibido,
       vuelto: venta.vuelto,
       subtotalSinIgv: venta.operacionGravada,
       igvValue: venta.igv,
+      tasaIgv: tasaIgv,
       fechaVenta: venta.fecha,
+      is80mm: is80mm,
+      tieneHashSunat: tieneHash,
+      terminosPref: terminosPref,
     );
   }
 

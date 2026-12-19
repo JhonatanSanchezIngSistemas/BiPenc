@@ -5,7 +5,7 @@ import '../../../servicios/sunat/servicio_sunat.dart';
 
 /// Diálogos y hojas modales reutilizables del módulo de boletas.
 abstract final class DialogosBoleta {
-  /// Muestra el texto monoespaciado de vista previa de un ticket.
+  /// Muestra el texto monoespaciado de vista previa de un ticket con formato papel.
   static Future<void> mostrarPreviewTicket(
     BuildContext context,
     String text,
@@ -16,20 +16,41 @@ abstract final class DialogosBoleta {
         final cs = Theme.of(ctx).colorScheme;
         return AlertDialog(
           backgroundColor: cs.surface,
-          title: Text('Preview Ticket', style: TextStyle(color: cs.onSurface)),
-          content: SingleChildScrollView(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontFamily: 'monospace',
-                color: cs.onSurfaceVariant,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+          title: Row(
+            children: [
+              Icon(Icons.receipt_long_outlined, size: 20, color: cs.primary),
+              const SizedBox(width: 8),
+              Text('Vista previa de ticket',
+                  style: TextStyle(color: cs.onSurface, fontSize: 17)),
+            ],
+          ),
+          content: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: cs.outline.withValues(alpha: 0.3)),
+            ),
+            child: SingleChildScrollView(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SelectableText(
+                  text,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11.5,
+                    height: 1.35,
+                    color: cs.onSurface,
+                  ),
+                ),
               ),
             ),
           ),
           actions: [
-            TextButton(
+            FilledButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('Cerrar', style: TextStyle(color: cs.primary)),
+              child: const Text('Cerrar'),
             ),
           ],
         );

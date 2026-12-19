@@ -41,15 +41,20 @@ class ImpresionTickets {
   }
 
   /// Imprime un comprobante formal (boleta, factura o nota de venta) con QR.
+  /// Si [vendedorOverride] viene poblado, respeta el vendedor original de la venta.
   Future<bool> imprimirComprobante(
     Venta venta, {
     String turnoEstado = 'Abierto',
+    String? vendedorOverride,
     required Future<String> Function() obtenerAliasVendedor,
     bool forceError = false,
   }) async {
     RegistroApp.info('Iniciando impresión de comprobante: ${venta.id}',
         tag: 'PRINT');
-    final vendedor = await obtenerAliasVendedor();
+    final overrideClean = vendedorOverride?.trim() ?? '';
+    final vendedor = overrideClean.isNotEmpty
+        ? overrideClean
+        : await obtenerAliasVendedor();
     final correlativo = ImpresionFormato.formatCorrelativo(venta);
     final tipo = venta.tipoComprobante == TipoComprobante.factura
         ? 'FACTURA ELECTRÓNICA'

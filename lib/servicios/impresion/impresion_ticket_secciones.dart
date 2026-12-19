@@ -297,9 +297,6 @@ class ImpresionTicketSecciones {
       return <int>[
         ...ImpresionFormato.rawCentered('NOTA DE VENTA - CONTROL INTERNO',
             bold: true, width: rawWidth),
-        ...ImpresionFormato.rawCentered(
-            'ESTE DOCUMENTO NO TIENE VALIDEZ TRIBUTARIA',
-            width: rawWidth),
       ];
     }
     final tituloLegal = esFactura

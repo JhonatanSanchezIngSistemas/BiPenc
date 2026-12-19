@@ -91,8 +91,7 @@ void main() {
         tipo: 'NOTA DE VENTA',
       );
 
-      expect(preview, contains('NOTA DE VENTA'));
-      expect(preview, contains('ESTE DOCUMENTO NO TIENE VALIDEZ TRIBUTARIA'));
+      expect(preview, contains('NOTA DE VENTA - CONTROL INTERNO'));
       expect(preview, isNot(contains('QR: SI')));
     });
   });

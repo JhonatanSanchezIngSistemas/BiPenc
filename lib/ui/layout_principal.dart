@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../servicios/servicio_actualizacion.dart';
@@ -32,6 +33,7 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
   StreamSubscription<bool>? _btSub;
   bool _isOnline = true;
   bool _isPrinterReady = false;
+  DateTime? _ultimoAtras;
 
   @override
   void initState() {
@@ -174,6 +176,36 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     }
   }
 
+  void _manejarBotonAtras(BuildContext context, String path) {
+    if (_esSubrutaMas(path)) {
+      _volverDesdeSubruta(context);
+      return;
+    }
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    if (path != '/pos') {
+      context.go('/pos');
+      return;
+    }
+    final ahora = DateTime.now();
+    if (_ultimoAtras != null &&
+        ahora.difference(_ultimoAtras!) <= const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _ultimoAtras = ahora;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Presiona atrás nuevamente para salir'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -181,10 +213,17 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     final isWide =
         MediaQuery.sizeOf(context).width >= Adaptabilidad.splitPosMin;
 
-    if (isWide) {
-      return _buildWideScaffold(theme, widget.child);
-    }
-    return _buildMobileScaffold(context, theme, path);
+    final content = isWide
+        ? _buildWideScaffold(theme, widget.child)
+        : _buildMobileScaffold(context, theme, path);
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _manejarBotonAtras(context, path);
+      },
+      child: content,
+    );
   }
 
   Widget _buildWideScaffold(ThemeData theme, Widget child) {

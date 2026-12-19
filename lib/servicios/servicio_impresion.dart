@@ -4,6 +4,7 @@ import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:bipenc/datos/modelos/configuracion_negocio.dart';
 import 'package:bipenc/datos/modelos/pedido.dart';
 import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
@@ -97,13 +98,17 @@ class ServicioImpresion {
       );
 
   /// Imprime un comprobante formal (boleta, factura o nota de venta) con QR.
+  /// Si se indica [vendedorOverride], se usa en lugar del usuario autenticado
+  /// actual (esencial al reimprimir ventas hechas por otro cajero/vendedor).
   Future<bool> imprimirComprobante(
     Venta venta, {
     String turnoEstado = 'Abierto',
+    String? vendedorOverride,
   }) =>
       _tickets.imprimirComprobante(
         venta,
         turnoEstado: turnoEstado,
+        vendedorOverride: vendedorOverride,
         obtenerAliasVendedor: obtenerAliasVendedor,
         forceError: debugForceError,
       );
@@ -240,6 +245,50 @@ class ServicioImpresion {
         igvValue: igvValue,
         tasaIgv: tasaIgv,
         fechaVenta: fechaVenta,
+      );
+
+  /// Wrapper publico para renderizar vista previa detallada identica al ticket termico.
+  static String renderTicketDetallado({
+    required ConfiguracionNegocio config,
+    required List<ItemCarrito> items,
+    required double total,
+    required String serie,
+    String? correlativo,
+    String? cliente,
+    String? dniRuc,
+    String tipo = 'TICKET',
+    String? vendedor,
+    String? metodoPago,
+    double? montoRecibido,
+    double? vuelto,
+    double? subtotalSinIgv,
+    double? igvValue,
+    double tasaIgv = 0.18,
+    DateTime? fechaVenta,
+    bool is80mm = true,
+    bool tieneHashSunat = false,
+    String terminosPref = '',
+  }) =>
+      ImpresionPreview.renderTicketDetallado(
+        config: config,
+        items: items,
+        total: total,
+        serie: serie,
+        correlativo: correlativo,
+        cliente: cliente,
+        dniRuc: dniRuc,
+        tipo: tipo,
+        vendedor: vendedor,
+        metodoPago: metodoPago,
+        montoRecibido: montoRecibido,
+        vuelto: vuelto,
+        subtotalSinIgv: subtotalSinIgv,
+        igvValue: igvValue,
+        tasaIgv: tasaIgv,
+        fechaVenta: fechaVenta,
+        is80mm: is80mm,
+        tieneHashSunat: tieneHashSunat,
+        terminosPref: terminosPref,
       );
 
   /// Wrapper publico para renderizar vista previa de ticket fuera de tests.

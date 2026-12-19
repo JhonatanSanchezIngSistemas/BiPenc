@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../servicios/supabase/servicio_auditoria.dart';
-import '../../ui/diseno/tokens.dart';
 import '../../utilidades/registro_app.dart';
 
 /// Visor centralizado de Logs y Auditoría para Administradores.
@@ -150,7 +149,7 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
       ),
       body: Column(
         children: [
-          _buildCabeceraFiltros(),
+          _buildCabeceraFiltros(context),
           Expanded(
             child: _cargando
                 ? const Center(child: CircularProgressIndicator())
@@ -181,12 +180,13 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
     );
   }
 
-  Widget _buildCabeceraFiltros() {
+  Widget _buildCabeceraFiltros(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      decoration: const BoxDecoration(
-        color: TokensColor.superficie,
-        border: Border(bottom: BorderSide(color: TokensColor.borde)),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(bottom: BorderSide(color: cs.outline.withValues(alpha: 0.35))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,9 +224,9 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Retención automática: 90 días (purga semanal domingos 03:00 UTC)',
-            style: TextStyle(fontSize: 11, color: TokensColor.textoSecundario),
+            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -248,12 +248,14 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
       row['detalle'] ?? const {},
     );
 
+    final cs = Theme.of(context).colorScheme;
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
+      color: cs.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: TokensColor.borde),
+        side: BorderSide(color: cs.outline.withValues(alpha: 0.35)),
       ),
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -262,15 +264,15 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: TokensColor.primario.withValues(alpha: 0.12),
+                color: cs.primary.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 '$modulo · $operacion',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: TokensColor.primario,
+                  color: cs.primary,
                 ),
               ),
             ),
@@ -291,17 +293,21 @@ class _PantallaLogsAdminState extends State<PantallaLogsAdmin> {
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             '$fechaStr · $usuario${rol.isNotEmpty ? ' ($rol)' : ''} · Desde: $origen',
-            style: const TextStyle(fontSize: 11.5, color: TokensColor.textoSecundario),
+            style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
           ),
         ),
         children: [
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(10),
-            color: TokensColor.superficieElevada,
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
             child: SelectableText(
               detalleJson,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                color: cs.onSurface,
+              ),
             ),
           ),
         ],

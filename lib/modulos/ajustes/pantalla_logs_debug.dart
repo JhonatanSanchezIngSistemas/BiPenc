@@ -37,11 +37,14 @@ class _PantallaLogsDebugState extends State<PantallaLogsDebug> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final logs = _logsFiltrados;
     return Scaffold(
-      backgroundColor: TokensColor.fondo,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: TokensColor.superficie,
+        backgroundColor: cs.surface,
         title: Text('Logs (${logs.length})'),
         actions: [
           FilterChip(
@@ -65,10 +68,10 @@ class _PantallaLogsDebugState extends State<PantallaLogsDebug> {
         ],
       ),
       body: logs.isEmpty
-          ? const Center(
+          ? Center(
               child: Text(
                 'Sin registros aún',
-                style: TextStyle(color: TokensColor.textoSecundario),
+                style: TextStyle(color: cs.onSurfaceVariant),
               ),
             )
           : ListView.builder(
@@ -88,8 +91,10 @@ class _PantallaLogsDebugState extends State<PantallaLogsDebug> {
                       fontFamily: 'monospace',
                       fontSize: 11,
                       color: isErr
-                          ? TokensColor.error
-                          : (isWarn ? TokensColor.advertencia : TokensColor.textoPrimario),
+                          ? TokensColor.errorPara(isDark)
+                          : (isWarn
+                              ? TokensColor.advertenciaPara(isDark)
+                              : cs.onSurface),
                     ),
                   ),
                 );
@@ -97,8 +102,8 @@ class _PantallaLogsDebugState extends State<PantallaLogsDebug> {
             ),
       floatingActionButton: FloatingActionButton.small(
         onPressed: () => setState(() {}),
-        backgroundColor: TokensColor.primario,
-        foregroundColor: Colors.white,
+        backgroundColor: cs.primary,
+        foregroundColor: cs.onPrimary,
         child: const Icon(Icons.refresh),
       ),
     );
