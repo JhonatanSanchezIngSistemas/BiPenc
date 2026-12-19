@@ -37,20 +37,17 @@ class ServicioUsuariosSupabase {
         .limit(limit);
   }
 
-  /// Actualiza rol o campo del perfil de un usuario.
-  static Future<void> actualizarCampoPerfil(String id, String campo, String valor) async {
-    try {
-      await _client.from('perfiles').update({campo: valor}).eq('id', id);
-    } catch (e) {
-      RegistroApp.error('Error actualizando perfil ($campo)', tag: 'USUARIOS', error: e);
-      rethrow;
-    }
-  }
+  /// Actualiza un campo del perfil sincronizando `auth.users` y `audit_logs`.
+  static Future<void> actualizarCampoPerfil(
+    String id,
+    String campo,
+    dynamic valor,
+  ) =>
+      actualizarUsuarioCompleto(id, {campo: valor});
 
-  /// Activa o desactiva un usuario (estado ACTIVO/INACTIVO).
-  static Future<void> actualizarEstado(String id, String estado) async {
-    await actualizarCampoPerfil(id, 'estado', estado.toUpperCase());
-  }
+  /// Activa o desactiva un usuario (`ACTIVO` / `INACTIVO`) de forma segura.
+  static Future<void> actualizarEstado(String id, String estado) =>
+      actualizarUsuarioCompleto(id, {'estado': estado.toUpperCase()});
 
   /// Consulta datos de persona por DNI usando la Edge Function `consultar-documento`.
   static Future<Map<String, dynamic>?> consultarDni(String dni) async {
@@ -76,7 +73,9 @@ class ServicioUsuariosSupabase {
     required String apellido,
     required String rol,
     String? dni,
+    String? alias,
     String? password,
+    bool puedeAnular = false,
   }) async {
     try {
       final emailLimpio = _limpiarTexto(email).toLowerCase();
@@ -84,6 +83,7 @@ class ServicioUsuariosSupabase {
       final apellidoLimpio = _limpiarTexto(apellido);
       final rolLimpio = _limpiarTexto(rol).toUpperCase();
       final dniLimpio = _limpiarTexto(dni ?? '');
+      final aliasLimpio = _limpiarTexto(alias ?? '').toUpperCase();
       final passLimpio = _limpiarTexto(password ?? '');
 
       _validarInvitacion(
@@ -93,13 +93,16 @@ class ServicioUsuariosSupabase {
         rol: rolLimpio,
       );
 
-      final response = await _client.functions.invoke('admin_invitar_usuario', body: {
+      final response =
+          await _client.functions.invoke('admin_invitar_usuario', body: {
         'accion': 'CREATE',
         'email': emailLimpio,
         'nombre': nombreLimpio,
         'apellido': apellidoLimpio,
         'rol': rolLimpio,
+        'puede_anular': puedeAnular,
         if (dniLimpio.isNotEmpty) 'dni': dniLimpio,
+        if (aliasLimpio.isNotEmpty) 'alias': aliasLimpio,
         if (passLimpio.isNotEmpty) 'password': passLimpio,
       });
 
@@ -116,7 +119,8 @@ class ServicioUsuariosSupabase {
 
   /// Elimina un usuario de Supabase Auth y perfiles (solo Admin).
   static Future<void> eliminarUsuario(String userId) async {
-    final response = await _client.functions.invoke('admin_invitar_usuario', body: {
+    final response =
+        await _client.functions.invoke('admin_invitar_usuario', body: {
       'accion': 'DELETE',
       'user_id': userId,
     });
@@ -126,24 +130,52 @@ class ServicioUsuariosSupabase {
   }
 
   /// Restablece la contraseña de un usuario desde Admin.
-  static Future<void> restablecerPassword(String userId, String nuevaPassword) async {
-    final response = await _client.functions.invoke('admin_invitar_usuario', body: {
+  static Future<void> restablecerPassword(
+    String userId,
+    String nuevaPassword, {
+    bool forzarCambio = true,
+  }) async {
+    final response =
+        await _client.functions.invoke('admin_invitar_usuario', body: {
       'accion': 'RESET_PASSWORD',
       'user_id': userId,
       'password': nuevaPassword.trim(),
+      'requiere_cambio_password': forzarCambio,
     });
     if (response.status < 200 || response.status >= 300) {
       throw Exception('Error actualizando contraseña: ${response.data}');
     }
   }
 
-  /// Actualización masiva de campos.
-  static Future<void> actualizarDatosPerfil(String id, Map<String, dynamic> data) async {
+  /// Actualiza datos completos de un usuario en `auth.users` y `perfiles`.
+  static Future<void> actualizarUsuarioCompleto(
+    String userId,
+    Map<String, dynamic> data,
+  ) async {
     try {
-      await _client.from('perfiles').update(data).eq('id', id);
+      final response =
+          await _client.functions.invoke('admin_invitar_usuario', body: {
+        'accion': 'UPDATE',
+        'user_id': userId,
+        ...data,
+      });
+      if (response.status < 200 || response.status >= 300) {
+        throw Exception('Error actualizando usuario: ${response.data}');
+      }
     } catch (e) {
-      RegistroApp.error('Error actualizando datos perfil', tag: 'USUARIOS', error: e);
+      RegistroApp.error(
+        'Error actualizando usuario completo',
+        tag: 'USUARIOS',
+        error: e,
+      );
       rethrow;
     }
   }
+
+  /// Compatibilidad con llamadas previas de edición de perfil.
+  static Future<void> actualizarDatosPerfil(
+    String id,
+    Map<String, dynamic> data,
+  ) =>
+      actualizarUsuarioCompleto(id, data);
 }

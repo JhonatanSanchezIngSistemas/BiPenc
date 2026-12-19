@@ -17,9 +17,29 @@ class ContenedorTabUsuariosAdmin extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return TabUsuarios(
       usuarios: usuarios,
-      onUpdate: (id, field, value) => _actualizarCampo(context, id, field, value),
-      onEdit: (id, data) => _editarPerfil(context, id, data),
-      onInvite: (email, nombre, apellido, rol, {dni, password}) =>
+      onUpdate: (id, field, value) => _ejecutarConFeedback(
+        context,
+        cs,
+        accion: () =>
+            ServicioUsuariosSupabase.actualizarCampoPerfil(id, field, value),
+        mensajeExito: 'Actualizado: $field a $value',
+      ),
+      onEdit: (id, data) => _ejecutarConFeedback(
+        context,
+        cs,
+        accion: () => ServicioUsuariosSupabase.actualizarUsuarioCompleto(id, data),
+        mensajeExito: 'Usuario actualizado',
+      ),
+      onInvite: (
+        email,
+        nombre,
+        apellido,
+        rol, {
+        dni,
+        alias,
+        password,
+        puedeAnular = false,
+      }) =>
           _ejecutarConFeedback(
         context,
         cs,
@@ -29,7 +49,9 @@ class ContenedorTabUsuariosAdmin extends StatelessWidget {
           apellido: apellido,
           rol: rol,
           dni: dni,
+          alias: alias,
           password: password,
+          puedeAnular: puedeAnular,
         ),
         mensajeExito: 'Usuario creado correctamente',
       ),
@@ -45,40 +67,17 @@ class ContenedorTabUsuariosAdmin extends StatelessWidget {
         accion: () => ServicioUsuariosSupabase.eliminarUsuario(id),
         mensajeExito: 'Usuario eliminado',
       ),
-      onResetPassword: (id, nuevaClave) => _ejecutarConFeedback(
+      onResetPassword: (id, nuevaClave, {forzarCambio = true}) =>
+          _ejecutarConFeedback(
         context,
         cs,
-        accion: () =>
-            ServicioUsuariosSupabase.restablecerPassword(id, nuevaClave),
+        accion: () => ServicioUsuariosSupabase.restablecerPassword(
+          id,
+          nuevaClave,
+          forzarCambio: forzarCambio,
+        ),
         mensajeExito: 'Contraseña actualizada',
       ),
-    );
-  }
-
-  Future<void> _actualizarCampo(
-    BuildContext context,
-    String id,
-    String field,
-    dynamic value,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    await ServicioUsuariosSupabase.actualizarCampoPerfil(id, field, value);
-    if (!context.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text('Actualizado: $field a $value')),
-    );
-  }
-
-  Future<void> _editarPerfil(
-    BuildContext context,
-    String id,
-    Map<String, dynamic> data,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    await ServicioUsuariosSupabase.actualizarDatosPerfil(id, data);
-    if (!context.mounted) return;
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Usuario actualizado')),
     );
   }
 
