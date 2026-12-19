@@ -25,6 +25,7 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
       'alias_vendedor, items, created_at, estado_sunat, anulado';
 
   List<Map<String, dynamic>> _pendientes = [];
+  Map<String, List<Map<String, dynamic>>> _itemsPorVenta = {};
   bool _cargando = true;
   String? _procesandoId;
 
@@ -45,9 +46,15 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
           .order('created_at', ascending: false)
           .limit(50);
       final lista = (res as List).cast<Map<String, dynamic>>();
+      final ids = lista
+          .map((r) => r['id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
+      final itemsPorVenta = await _cargarItemsEnLote(ids);
       if (!mounted) return;
       setState(() {
         _pendientes = lista;
+        _itemsPorVenta = itemsPorVenta;
         _cargando = false;
       });
       widget.onCountChanged?.call(lista.length);
@@ -55,6 +62,37 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
       if (!mounted) return;
       setState(() => _cargando = false);
       _mostrarSnack('Error al cargar pendientes: $e', esError: true);
+    }
+  }
+
+  /// Carga los ítems reales desde `public.venta_items` en una sola consulta en lote.
+  Future<Map<String, List<Map<String, dynamic>>>> _cargarItemsEnLote(
+    List<String> ids,
+  ) async {
+    if (ids.isEmpty) return {};
+    try {
+      final res = await Supabase.instance.client
+          .from('venta_items')
+          .select(
+            'venta_id, producto_nombre_snapshot, cantidad, precio_unitario, subtotal',
+          )
+          .inFilter('venta_id', ids)
+          .limit(300);
+      final mapa = <String, List<Map<String, dynamic>>>{};
+      for (final raw in (res as List)) {
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        final ventaId = item['venta_id']?.toString() ?? '';
+        if (ventaId.isEmpty) continue;
+        mapa.putIfAbsent(ventaId, () => []).add(item);
+      }
+      return mapa;
+    } catch (e) {
+      RegistroApp.warn(
+        'No se pudieron cargar venta_items en lote: $e',
+        tag: 'ADMIN_SUNAT',
+      );
+      return {};
     }
   }
 
@@ -178,96 +216,260 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
       );
 
   Widget _buildCard(Map<String, dynamic> row, ColorScheme cs) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = isDark ? cs.outline : const Color(0xFFE2E8F0);
     final id = row['id']?.toString() ?? '';
     final corr = (row['correlativo'] ?? id).toString();
     final total = (row['total'] as num?)?.toDouble() ?? 0.0;
     final cliente = (row['nombre_cliente'] ?? 'Cliente varios').toString();
-    final doc = (row['documento_cliente'] ?? '—').toString();
+    final doc = (row['documento_cliente'] ?? '-').toString();
     final vendedor = (row['alias_vendedor'] ?? 'Vendedor').toString();
     final fecha = DateTime.tryParse('${row['created_at'] ?? ''}')?.toLocal();
-    final fechaTxt = fecha != null ? ' • ${DateFormat('dd/MM HH:mm').format(fecha)}' : '';
+    final fechaTxt =
+        fecha != null ? ' • ${DateFormat('dd/MM HH:mm').format(fecha)}' : '';
+    final itemsRow = row['items'];
+    final itemsReales = (itemsRow is List && itemsRow.isNotEmpty)
+        ? itemsRow
+        : (_itemsPorVenta[id] ?? const []);
     return Card(
-      color: cs.surfaceContainerLow,
+      elevation: 0,
+      color: cs.surface,
       margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: cs.outlineVariant)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: dividerColor),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(corr, _esFactura(row), total, cs),
-            const SizedBox(height: 8),
-            Text('$cliente • Doc: $doc', style: TextStyle(color: cs.onSurface, fontSize: 13)),
-            Text('Vendedor: $vendedor$fechaTxt', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-            const SizedBox(height: 8),
-            _buildItemsResumen(row['items'], cs),
+            const SizedBox(height: 10),
+            Divider(height: 1, thickness: 1, color: dividerColor),
+            const SizedBox(height: 10),
+            Text(
+              '$cliente • Doc: $doc',
+              style: TextStyle(color: cs.onSurface, fontSize: 13),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Vendedor: $vendedor$fechaTxt',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            _buildItemsResumen(itemsReales, cs, dividerColor),
             const SizedBox(height: 12),
-            _buildActions(row, _procesandoId == id, cs),
+            Divider(height: 1, thickness: 1, color: dividerColor),
+            const SizedBox(height: 8),
+            _buildActions(row, _procesandoId == id, cs, isDark),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader(String corr, bool esFactura, double total, ColorScheme cs) {
-    final badgeColor = esFactura ? cs.tertiary : cs.primary;
+  Widget _buildHeader(
+    String corr,
+    bool esFactura,
+    double total,
+    ColorScheme cs,
+  ) {
+    final badgeColor = esFactura ? const Color(0xFF0F2B46) : cs.primary;
+    final badgeBg = esFactura
+        ? badgeColor.withValues(alpha: 0.10)
+        : cs.primary.withValues(alpha: 0.10);
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(color: badgeColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)),
-          child: Text(esFactura ? 'FACTURA' : 'BOLETA', style: TextStyle(color: badgeColor, fontWeight: FontWeight.bold, fontSize: 11)),
+          decoration: BoxDecoration(
+            color: badgeBg,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: badgeColor.withValues(alpha: 0.28)),
+          ),
+          child: Text(
+            esFactura ? 'FACTURA' : 'BOLETA',
+            style: TextStyle(
+              color: badgeColor,
+              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              letterSpacing: 0.3,
+            ),
+          ),
         ),
         const SizedBox(width: 8),
-        Expanded(child: Text(corr, style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.bold, fontSize: 15))),
-        Text('S/ ${total.toStringAsFixed(2)}', style: TextStyle(color: cs.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+        Expanded(
+          child: Text(
+            corr,
+            style: TextStyle(
+              color: cs.onSurface,
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        Text(
+          'S/ ${total.toStringAsFixed(2)}',
+          style: TextStyle(
+            color: cs.onSurface,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildItemsResumen(dynamic rawItems, ColorScheme cs) {
-    final items = rawItems is List ? rawItems.whereType<Map>().toList() : <Map>[];
-    if (items.isEmpty) return Text('Sin detalle de ítems', style: TextStyle(color: cs.outline, fontSize: 12));
-    final muestra = items.take(3).map((it) {
-      final cant = (it['cantidad'] as num?)?.toInt() ?? 1;
-      final nom = (it['nombre'] ?? it['producto_nombre'] ?? 'Producto').toString();
-      return '${cant}x $nom';
-    }).join(' • ');
-    final extra = items.length > 3 ? ' (+${items.length - 3} más)' : '';
-    return Text('$muestra$extra', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12));
+  Widget _buildItemsResumen(
+    dynamic rawItems,
+    ColorScheme cs,
+    Color dividerColor,
+  ) {
+    final items =
+        rawItems is List ? rawItems.whereType<Map>().toList() : <Map>[];
+    if (items.isEmpty) {
+      return Text(
+        'Sin detalle de ítems',
+        style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+      );
+    }
+    final visibles = items.take(4).toList();
+    final extra = items.length - visibles.length;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final it in visibles) _buildItemLine(it, cs),
+          if (extra > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Y $extra ítem(s) adicional(es)',
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
-  Widget _buildActions(Map<String, dynamic> row, bool ocupado, ColorScheme cs) => Row(
+  Widget _buildItemLine(Map it, ColorScheme cs) {
+    final cantRaw = it['cantidad'] as num?;
+    final cantTxt = cantRaw == null
+        ? '1'
+        : (cantRaw % 1 == 0 ? '${cantRaw.toInt()}' : cantRaw.toString());
+    final nom = (it['producto_nombre_snapshot'] ??
+            it['nombre'] ??
+            it['producto_nombre'] ??
+            'Producto')
+        .toString();
+    final subNum = (it['subtotal'] as num?)?.toDouble();
+    final precioNum = (it['precio_unitario'] as num?)?.toDouble();
+    final monto = subNum ??
+        (precioNum != null && cantRaw != null ? precioNum * cantRaw : null);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
         children: [
-          OutlinedButton.icon(
+          Text(
+            '${cantTxt}x ',
+            style: TextStyle(
+              color: cs.onSurfaceVariant,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Expanded(
+            child: Text(
+              nom,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: cs.onSurface, fontSize: 12),
+            ),
+          ),
+          if (monto != null) ...[
+            const SizedBox(width: 8),
+            Text(
+              'S/ ${monto.toStringAsFixed(2)}',
+              style: TextStyle(
+                color: cs.onSurfaceVariant,
+                fontSize: 12,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActions(
+    Map<String, dynamic> row,
+    bool ocupado,
+    ColorScheme cs,
+    bool isDark,
+  ) {
+    final primaryBg = isDark ? const Color(0xFF15803D) : const Color(0xFF0F2B46);
+    return Row(
+      children: [
+        TextButton(
+          onPressed: ocupado
+              ? null
+              : () {
+                  RegistroApp.info('Botón Rechazar SUNAT', tag: 'UX_ACCION');
+                  _rechazarSolicitud(row);
+                },
+          style: TextButton.styleFrom(
+            foregroundColor: cs.error,
+            minimumSize: const Size(0, 42),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+          child: const Text('Rechazar'),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton(
             onPressed: ocupado
                 ? null
                 : () {
-                    RegistroApp.info('Botón Rechazar SUNAT', tag: 'UX_ACCION');
-                    _rechazarSolicitud(row);
+                    RegistroApp.info(
+                      'Botón Aprobar y Emitir SUNAT',
+                      tag: 'UX_ACCION',
+                    );
+                    _aprobarYEmitir(row);
                   },
-            style: OutlinedButton.styleFrom(foregroundColor: cs.error, side: BorderSide(color: cs.error.withValues(alpha: 0.6))),
-            icon: const Icon(Icons.close, size: 18),
-            label: const Text('Rechazar'),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: ocupado
-                  ? null
-                  : () {
-                      RegistroApp.info(
-                        'Botón Aprobar y Emitir SUNAT',
-                        tag: 'UX_ACCION',
-                      );
-                      _aprobarYEmitir(row);
-                    },
-              icon: ocupado
-                  ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
-                  : const Icon(Icons.check_circle_outline, size: 18),
-              label: Text(ocupado ? 'Emitiendo...' : 'Aprobar y Emitir SUNAT'),
+            style: FilledButton.styleFrom(
+              backgroundColor: primaryBg,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 42),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
+            child: ocupado
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Aprobar y Emitir'),
           ),
-        ],
-      );
+        ),
+      ],
+    );
+  }
 }

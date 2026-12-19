@@ -100,6 +100,7 @@ class BarraInferiorCaja extends StatelessWidget {
                 'S/. ${pos.totalCobrar.toStringAsFixed(2)}',
                 style: TokensTipografia.display.copyWith(
                   color: cs.onSurface,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],

@@ -39,9 +39,9 @@ class SelectorPago extends StatelessWidget {
           child: Row(
             children: MetodoPago.values.map((m) {
               final labels = {
-                MetodoPago.efectivo: '💵 Efectivo',
-                MetodoPago.yapePlin: '📱 Yape/Plin',
-                MetodoPago.tarjeta: '💳 Tarjeta'
+                MetodoPago.efectivo: 'Efectivo',
+                MetodoPago.yapePlin: 'Yape/Plin',
+                MetodoPago.tarjeta: 'Tarjeta'
               };
               final isActive = pos.metodoPago == m;
               return Expanded(

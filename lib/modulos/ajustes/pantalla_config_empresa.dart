@@ -16,7 +16,10 @@ import 'package:bipenc/utilidades/registro_app.dart';
 /// Consolida la identidad corporativa (`BusinessProfile` / `empresa_config`),
 /// búsqueda SUNAT por RUC, moneda, tasa de IGV, logo y textos de ticket/PDF.
 class PantallaConfigEmpresa extends StatefulWidget {
-  const PantallaConfigEmpresa({super.key});
+  const PantallaConfigEmpresa({super.key, this.embebida = false});
+
+  /// Indica si la vista está embebida dentro de un `TabBarView` / `Scaffold` padre.
+  final bool embebida;
 
   @override
   State<PantallaConfigEmpresa> createState() => _PantallaConfigEmpresaState();
@@ -249,71 +252,81 @@ class _PantallaConfigEmpresaState extends State<PantallaConfigEmpresa> {
     }
     if (_loading) return _buildCargando();
     final tema = Theme.of(context);
-    final enTab = context.findAncestorWidgetOfExactType<TabBarView>() != null;
+    final contenido = SafeArea(
+      top: !widget.embebida,
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          children: [
+            _buildSeccionLogo(),
+            const SizedBox(height: 24),
+            _buildTituloSeccion('IDENTIDAD CORPORATIVA'),
+            const SizedBox(height: 16),
+            ..._buildCamposIdentidad(),
+            const SizedBox(height: 8),
+            _buildTituloSeccion('FISCAL Y MONEDA'),
+            const SizedBox(height: 16),
+            _buildCamposFiscalMoneda(),
+            const SizedBox(height: 8),
+            _buildTituloSeccion('COMPROBANTES Y TICKET'),
+            const SizedBox(height: 16),
+            ..._buildCamposComprobantes(),
+            const SizedBox(height: 16),
+            _buildBotonGuardar(),
+            const SizedBox(height: 24),
+            _buildTituloSeccion('PREVISUALIZACIÓN DE TICKET'),
+            const SizedBox(height: 12),
+            _buildPreviewTicket(),
+          ],
+        ),
+      ),
+    );
+
+    if (widget.embebida) return contenido;
 
     return Scaffold(
       backgroundColor: tema.scaffoldBackgroundColor,
-      appBar: enTab ? null : _buildAppBar(),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            children: [
-              _buildSeccionLogo(),
-              const SizedBox(height: 24),
-              _buildTituloSeccion('IDENTIDAD CORPORATIVA'),
-              const SizedBox(height: 16),
-              ..._buildCamposIdentidad(),
-              const SizedBox(height: 8),
-              _buildTituloSeccion('FISCAL Y MONEDA'),
-              const SizedBox(height: 16),
-              _buildCamposFiscalMoneda(),
-              const SizedBox(height: 8),
-              _buildTituloSeccion('COMPROBANTES Y TICKET'),
-              const SizedBox(height: 16),
-              ..._buildCamposComprobantes(),
-              const SizedBox(height: 16),
-              _buildBotonGuardar(),
-              const SizedBox(height: 24),
-              _buildTituloSeccion('PREVISUALIZACIÓN DE TICKET'),
-              const SizedBox(height: 12),
-              _buildPreviewTicket(),
-            ],
-          ),
-        ),
-      ),
+      appBar: _buildAppBar(),
+      body: contenido,
     );
   }
 
   Widget _buildAccesoRestringido() {
     final tema = Theme.of(context);
     final cs = tema.colorScheme;
-    final enTab = context.findAncestorWidgetOfExactType<TabBarView>() != null;
+    final contenido = Center(
+      child: Text(
+        'Solo administradores pueden configurar el negocio.',
+        style: TextStyle(color: cs.onSurfaceVariant),
+        textAlign: TextAlign.center,
+      ),
+    );
+
+    if (widget.embebida) {
+      return SafeArea(top: false, child: contenido);
+    }
+
     return Scaffold(
       backgroundColor: tema.scaffoldBackgroundColor,
-      appBar: enTab
-          ? null
-          : AppBar(
-              title: Text('Acceso restringido',
-                  style: TextStyle(color: cs.onSurface)),
-              backgroundColor: cs.surface,
-              iconTheme: IconThemeData(color: cs.onSurface),
-            ),
-      body: Center(
-        child: Text(
-          'Solo administradores pueden configurar el negocio.',
-          style: TextStyle(color: cs.onSurfaceVariant),
-          textAlign: TextAlign.center,
-        ),
+      appBar: AppBar(
+        title: Text('Acceso restringido',
+            style: TextStyle(color: cs.onSurface)),
+        backgroundColor: cs.surface,
+        iconTheme: IconThemeData(color: cs.onSurface),
       ),
+      body: contenido,
     );
   }
 
   Widget _buildCargando() {
+    const indicador = Center(child: CircularProgressIndicator());
+    if (widget.embebida) {
+      return const SafeArea(top: false, child: indicador);
+    }
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: const Center(child: CircularProgressIndicator()),
+      body: indicador,
     );
   }
 

@@ -128,8 +128,8 @@ class _HojaVincularCodigoState extends State<HojaVincularCodigo> {
             Expanded(
               child: Text(
                 _esModoCorreccion
-                    ? '✅ Vínculo corregido: "${target.nombre}"'
-                    : '✅ "${widget.codigoBarras}" vinculado a "${target.nombre}"',
+                    ? 'Vínculo corregido: "${target.nombre}"'
+                    : '"${widget.codigoBarras}" vinculado a "${target.nombre}"',
               ),
             ),
           ]),

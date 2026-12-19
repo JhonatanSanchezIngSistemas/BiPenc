@@ -657,16 +657,24 @@ class _PantallaCajaState extends State<PantallaCaja> {
 
   Future<void> _manejarPostVenta(Venta venta, ProveedorCaja pos) async {
     try {
+      if (venta.estadoSunat == 'pendiente_aprobacion') {
+        await _mostrarDialogoPendienteAprobacion(venta);
+        if (!mounted) return;
+        await ServicioDespacho().preguntarYAbrirPicking(context, venta);
+        pos.finalizarVentaYLimpiar();
+        if (mounted && _modoEscaneoContinuo) {
+          setState(() => _modoEscaneoContinuo = false);
+        }
+        return;
+      }
+
       final turnoEstado = pos.cajaOmitida ? 'Inventario' : 'Abierto';
       String mensajeLargo = 'Total: S/.${venta.total.toStringAsFixed(2)}\n\n';
-      if (venta.estadoSunat == 'pendiente_aprobacion') {
-        mensajeLargo +=
-            'Enviada para aprobación del Administrador antes de emitir a SUNAT.\n';
-      } else if (venta.synced) {
-        mensajeLargo += '✅ Sincronizado con servidor\n';
+      if (venta.synced) {
+        mensajeLargo += 'Sincronizado con servidor\n';
       } else {
         mensajeLargo +=
-            '⚠️ Guardado localmente (sin internet)\nSincronizará automáticamente cuando haya conexión\n';
+            'Guardado localmente (sin internet)\nSincronizará automáticamente cuando haya conexión\n';
       }
       mensajeLargo += '¿Imprimir comprobante ahora?';
 
@@ -683,7 +691,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
             Icon(venta.synced ? Icons.check_circle_rounded : Icons.cloud_off_rounded,
                 color: venta.synced ? TokensColor.exito : TokensColor.advertencia),
             const SizedBox(width: TokensEspacio.sm),
-            Text(venta.synced ? '¡Venta Guardada!' : '⚠️ Guardado Offline',
+            Text(venta.synced ? 'Venta Guardada' : 'Guardado Offline',
                 style: TokensTipografia.titulo.copyWith(color: cs.onSurface)),
           ]),
           content: Text(
@@ -693,7 +701,10 @@ class _PantallaCajaState extends State<PantallaCaja> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx, 'skip'),
+              onPressed: () {
+                RegistroApp.info('Botón Omitir post-venta', tag: 'UX_ACCION');
+                Navigator.pop(ctx, 'skip');
+              },
               child: Text('OMITIR',
                   style: TextStyle(color: cs.onSurfaceVariant)),
             ),
@@ -790,6 +801,59 @@ class _PantallaCajaState extends State<PantallaCaja> {
     } catch (e) {
       RegistroApp.error('Error post-venta en UI', tag: 'POS', error: e);
     }
+  }
+
+  /// Muestra aviso sobrio cuando el comprobante quedó pendiente de aprobación Admin.
+  Future<void> _mostrarDialogoPendienteAprobacion(Venta venta) async {
+    if (!mounted) return;
+    RegistroApp.info(
+      'Aviso venta pendiente aprobación: ${venta.correlativo ?? venta.id}',
+      tag: 'UX_ACCION',
+    );
+    final cs = Theme.of(context).colorScheme;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cs.surface,
+        shape: const RoundedRectangleBorder(borderRadius: TokensRadio.lg),
+        title: Row(
+          children: [
+            Icon(Icons.hourglass_top_rounded, color: cs.primary, size: 22),
+            const SizedBox(width: TokensEspacio.sm),
+            Expanded(
+              child: Text(
+                'Pendiente de aprobación',
+                style: TokensTipografia.titulo.copyWith(color: cs.onSurface),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Total: S/ ${venta.total.toStringAsFixed(2)}\n\n'
+          'Venta registrada y enviada para aprobación del Administrador. '
+          'El comprobante fiscal se habilitará cuando sea aprobado en Tablero Admin.',
+          style: TokensTipografia.cuerpoSecundario.copyWith(
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: cs.primary,
+              foregroundColor: cs.onPrimary,
+            ),
+            onPressed: () {
+              RegistroApp.info(
+                'Botón Entendido pendiente aprobación',
+                tag: 'UX_ACCION',
+              );
+              Navigator.pop(ctx);
+            },
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildRafagaLayout(ProveedorCaja pos) {

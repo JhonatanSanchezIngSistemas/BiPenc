@@ -157,7 +157,7 @@ class _ModalCrearPedidoState extends State<ModalCrearPedido> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('✅ Pedido creado'),
+            content: Text('Pedido creado'),
             backgroundColor: TokensColor.exito,
           ),
         );

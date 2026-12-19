@@ -255,6 +255,35 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
     );
   }
 
+  bool _esPendienteAprobacion(Map<String, dynamic> row) {
+    final corrStr = (row['correlativo'] ?? '').toString().trim();
+    final estadoLocal = (row['estado_sunat'] ?? '').toString().toLowerCase();
+    final estadoRemoto =
+        (_sunatEstadoPorCorr[corrStr]?['estado_sunat'] ?? '')
+            .toString()
+            .toLowerCase();
+    return estadoLocal == 'pendiente_aprobacion' ||
+        estadoRemoto == 'pendiente_aprobacion';
+  }
+
+  void _mostrarAvisoPendienteAprobacion() {
+    RegistroApp.info(
+      'Bloqueo impresión/PDF: pendiente de aprobación Admin',
+      tag: 'UX_ACCION',
+    );
+    if (!mounted) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          'Esperando aprobación del Administrador antes de emitir e imprimir.',
+        ),
+        backgroundColor:
+            isDark ? const Color(0xFFB45309) : TokensColor.advertencia,
+      ),
+    );
+  }
+
   Future<void> _reimprimir(Map<String, dynamic> row) async {
     if ((row['anulado'] ?? 0) == 1) {
       if (!mounted) return;
@@ -267,6 +296,10 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
               isDark ? const Color(0xFFB45309) : TokensColor.advertencia,
         ),
       );
+      return;
+    }
+    if (_esPendienteAprobacion(row)) {
+      _mostrarAvisoPendienteAprobacion();
       return;
     }
     final venta = await _mapVenta(row);
@@ -397,6 +430,10 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
               isDark ? const Color(0xFFB45309) : TokensColor.advertencia,
         ),
       );
+      return;
+    }
+    if (_esPendienteAprobacion(row)) {
+      _mostrarAvisoPendienteAprobacion();
       return;
     }
     final opcion = await showModalBottomSheet<String>(
@@ -900,8 +937,15 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                   corrUpper.startsWith('F') || corrUpper.startsWith('B');
                               final sunatRow = _sunatEstadoPorCorr[corrStr];
                               final estadoSunat =
-                                  (sunatRow?['estado_sunat'] ?? '').toString().toLowerCase();
-                              final sunatAceptado = esComprobanteSunat && estadoSunat == 'aceptado';
+                                  (sunatRow?['estado_sunat'] ??
+                                          v['estado_sunat'] ??
+                                          '')
+                                      .toString()
+                                      .toLowerCase();
+                              final sunatAceptado =
+                                  esComprobanteSunat && estadoSunat == 'aceptado';
+                              final pendienteAprobacion =
+                                  estadoSunat == 'pendiente_aprobacion';
 
                               final Color cardBg = cs.surface;
                               final Color borderCol;
@@ -937,6 +981,11 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                 badgeColor = isDark
                                     ? const Color(0xFF86EFAC)
                                     : TokensColor.exitoTexto;
+                              } else if (pendienteAprobacion) {
+                                borderCol = cs.outlineVariant;
+                                badgeText = 'PEND. APROBACIÓN';
+                                badgeBg = cs.surfaceContainerHighest;
+                                badgeColor = cs.onSurfaceVariant;
                               } else {
                                 borderCol = (isDark
                                         ? const Color(0xFFFBBF24)
@@ -1015,6 +1064,8 @@ class _PantallaBoletasState extends State<PantallaBoletas> {
                                         anulada: anulada,
                                         esComprobanteSunat: esComprobanteSunat,
                                         sunatAceptado: sunatAceptado,
+                                        pendienteAprobacion:
+                                            pendienteAprobacion,
                                         onPreview: () => _previewTicket(v),
                                         onReimprimir: () => _reimprimir(v),
                                         onPdf: () => _abrirOpcionesPdf(v),
@@ -1056,6 +1107,7 @@ class _AccionesBoleta extends StatelessWidget {
   final bool anulada;
   final bool esComprobanteSunat;
   final bool sunatAceptado;
+  final bool pendienteAprobacion;
   final VoidCallback onPreview;
   final VoidCallback onReimprimir;
   final VoidCallback onPdf;
@@ -1066,6 +1118,7 @@ class _AccionesBoleta extends StatelessWidget {
     required this.anulada,
     required this.esComprobanteSunat,
     required this.sunatAceptado,
+    this.pendienteAprobacion = false,
     required this.onPreview,
     required this.onReimprimir,
     required this.onPdf,
@@ -1082,44 +1135,65 @@ class _AccionesBoleta extends StatelessWidget {
     final sunatColor = sunatAceptado
         ? (isDark ? const Color(0xFF4ADE80) : TokensColor.exito)
         : (isDark ? const Color(0xFFFBBF24) : TokensColor.advertencia);
+    final bloquearImpresion = anulada || pendienteAprobacion;
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: anulada
-                ? null
-                : () {
-                    RegistroApp.info('Botón Imprimir boleta', tag: 'UX_ACCION');
-                    onReimprimir();
-                  },
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+        if (pendienteAprobacion && !anulada)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Esperando aprobación del Administrador antes de emitir e imprimir.',
+              style: TextStyle(
+                fontSize: 12,
+                color: cs.onSurfaceVariant,
+              ),
             ),
-            icon: const Icon(Icons.print_outlined, size: 18),
-            label: const Text('Imprimir'),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: anulada
-                ? null
-                : () {
-                    RegistroApp.info('Botón PDF boleta', tag: 'UX_ACCION');
-                    onPdf();
-                  },
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: bloquearImpresion
+                    ? null
+                    : () {
+                        RegistroApp.info(
+                          'Botón Imprimir boleta',
+                          tag: 'UX_ACCION',
+                        );
+                        onReimprimir();
+                      },
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                icon: const Icon(Icons.print_outlined, size: 18),
+                label: const Text('Imprimir'),
+              ),
             ),
-            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-            label: const Text('PDF'),
-          ),
-        ),
-        const SizedBox(width: 8),
-        PopupMenuButton<String>(
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: bloquearImpresion
+                    ? null
+                    : () {
+                        RegistroApp.info(
+                          'Botón PDF boleta',
+                          tag: 'UX_ACCION',
+                        );
+                        onPdf();
+                      },
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: const Text('PDF'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            PopupMenuButton<String>(
           tooltip: 'Más acciones',
           onSelected: (value) {
             switch (value) {
@@ -1182,6 +1256,8 @@ class _AccionesBoleta extends StatelessWidget {
             ),
             child: Icon(Icons.more_horiz, color: cs.onSurfaceVariant),
           ),
+        ),
+          ],
         ),
       ],
     );

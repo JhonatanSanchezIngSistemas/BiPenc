@@ -7,7 +7,10 @@ import 'package:bipenc/ui/diseno/tokens.dart';
 /// Gestión de series y correlativos por tipo de comprobante (boleta/factura).
 /// Sincroniza con Supabase y persiste en SQLite.
 class PantallaCorrelativos extends StatefulWidget {
-  const PantallaCorrelativos({super.key});
+  const PantallaCorrelativos({super.key, this.embebida = false});
+
+  /// Indica si la vista está embebida dentro de un `TabBarView` / `Scaffold` padre.
+  final bool embebida;
 
   @override
   State<PantallaCorrelativos> createState() => _PantallaCorrelativosState();
@@ -94,59 +97,65 @@ class _PantallaCorrelativosState extends State<PantallaCorrelativos> {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final enTab = context.findAncestorWidgetOfExactType<TabBarView>() != null;
-    return Scaffold(
-      backgroundColor: tema.scaffoldBackgroundColor,
-      appBar: enTab ? null : AppBar(title: const Text('Series y Correlativos')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Padding(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  children: [
-                    _card(
-                      title: 'Boletas (03)',
-                      serieCtrl: _serieBoletaCtrl,
-                      numeroCtrl: _numeroBoletaCtrl,
-                    ),
-                    const SizedBox(height: 12),
-                    _card(
-                      title: 'Facturas (01)',
-                      serieCtrl: _serieFacturaCtrl,
-                      numeroCtrl: _numeroFacturaCtrl,
-                    ),
-                    const SizedBox(height: 12),
-                    SwitchListTile.adaptive(
-                      title: const Text('Modo Prueba'),
-                      subtitle: const Text(
-                          'Muestra "DOCUMENTO NO VÁLIDO / PRUEBA" en tickets'),
-                      value: _modoPrueba,
-                      onChanged: (v) => setState(() => _modoPrueba = v),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+    final contenido = _loading
+        ? const Center(child: CircularProgressIndicator())
+        : Padding(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                children: [
+                  _card(
+                    title: 'Boletas (03)',
+                    serieCtrl: _serieBoletaCtrl,
+                    numeroCtrl: _numeroBoletaCtrl,
+                  ),
+                  const SizedBox(height: 12),
+                  _card(
+                    title: 'Facturas (01)',
+                    serieCtrl: _serieFacturaCtrl,
+                    numeroCtrl: _numeroFacturaCtrl,
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile.adaptive(
+                    title: const Text('Modo Prueba'),
+                    subtitle: const Text(
+                        'Muestra "DOCUMENTO NO VÁLIDO / PRUEBA" en tickets'),
+                    value: _modoPrueba,
+                    onChanged: (v) => setState(() => _modoPrueba = v),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      icon: const Icon(Icons.save),
-                      label: const Text('Guardar'),
-                      onPressed: _guardar,
                     ),
-                    if (_msg != null) ...[
-                      const SizedBox(height: 8),
-                      Text(_msg!,
-                          style: const TextStyle(
-                              color: TokensColor.exito, fontWeight: FontWeight.bold)),
-                    ],
+                    icon: const Icon(Icons.save),
+                    label: const Text('Guardar'),
+                    onPressed: _guardar,
+                  ),
+                  if (_msg != null) ...[
+                    const SizedBox(height: 8),
+                    Text(_msg!,
+                        style: const TextStyle(
+                            color: TokensColor.exito,
+                            fontWeight: FontWeight.bold)),
                   ],
-                ),
+                ],
               ),
             ),
+          );
+
+    if (widget.embebida) {
+      return SafeArea(top: false, child: contenido);
+    }
+
+    return Scaffold(
+      backgroundColor: tema.scaffoldBackgroundColor,
+      appBar: AppBar(title: const Text('Series y Correlativos')),
+      body: contenido,
     );
   }
 

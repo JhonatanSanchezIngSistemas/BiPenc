@@ -10,7 +10,10 @@ import 'package:bipenc/datos/modelos/presentacion.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
 
 class PantallaConfigImpresora extends StatefulWidget {
-  const PantallaConfigImpresora({super.key});
+  const PantallaConfigImpresora({super.key, this.embebida = false});
+
+  /// Indica si la vista está embebida dentro de un `TabBarView` / `Scaffold` padre.
+  final bool embebida;
 
   @override
   State<PantallaConfigImpresora> createState() => _PantallaConfigImpresoraState();
@@ -195,74 +198,77 @@ class _PantallaConfigImpresoraState extends State<PantallaConfigImpresora> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final cs = tema.colorScheme;
-    final enTab = context.findAncestorWidgetOfExactType<TabBarView>() != null;
+    final contenido = _devices.isEmpty
+        ? _buildEmptyState()
+        : ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildHeaderSection(),
+              const SizedBox(height: 16),
+              _buildQueueSection(),
+              const SizedBox(height: 24),
+              Text('DISPOSITIVOS VINCULADOS',
+                  style: TextStyle(
+                      color: cs.onSurfaceVariant,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.2)),
+              const SizedBox(height: 8),
+              ..._devices.map((d) {
+                final isSelected = d.macAdress == _savedMac;
+                return Card(
+                  color: isSelected ? cs.primaryContainer : cs.surface,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                        color: isSelected ? cs.primary : cs.outline),
+                  ),
+                  child: ListTile(
+                    leading: Icon(Icons.print,
+                        color: isSelected ? cs.primary : cs.onSurfaceVariant),
+                    title: Text(d.name,
+                        style: TextStyle(
+                            color: cs.onSurface,
+                            fontWeight: FontWeight.bold)),
+                    subtitle: Text(d.macAdress,
+                        style: TextStyle(
+                            color: cs.onSurfaceVariant, fontSize: 12)),
+                    trailing: isSelected
+                        ? Icon(Icons.check_circle, color: cs.primary)
+                        : Icon(Icons.circle_outlined,
+                            color: cs.onSurfaceVariant),
+                    onTap: () => _selectPrinter(d),
+                  ),
+                );
+              }),
+            ],
+          );
+
+    if (widget.embebida) {
+      return SafeArea(top: false, child: contenido);
+    }
+
     return Scaffold(
       backgroundColor: tema.scaffoldBackgroundColor,
-      appBar: enTab
-          ? null
-          : AppBar(
-              title: const Text('Configurar Impresora'),
-              backgroundColor: cs.surface,
-              actions: [
-                if (_scanning)
-                  const Padding(
-                    padding: EdgeInsets.all(16.0),
-                    child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
-                  )
-                else
-                  IconButton(
-                      icon: const Icon(Icons.refresh), onPressed: _scanDevices),
-              ],
-            ),
-      body: _devices.isEmpty
-          ? _buildEmptyState()
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _buildHeaderSection(),
-                const SizedBox(height: 16),
-                _buildQueueSection(),
-                const SizedBox(height: 24),
-                Text('DISPOSITIVOS VINCULADOS',
-                    style: TextStyle(
-                        color: cs.onSurfaceVariant,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2)),
-                const SizedBox(height: 8),
-                ..._devices.map((d) {
-                  final isSelected = d.macAdress == _savedMac;
-                  return Card(
-                    color: isSelected ? cs.primaryContainer : cs.surface,
-                    margin: const EdgeInsets.only(bottom: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                          color: isSelected ? cs.primary : cs.outline),
-                    ),
-                    child: ListTile(
-                      leading: Icon(Icons.print,
-                          color: isSelected ? cs.primary : cs.onSurfaceVariant),
-                      title: Text(d.name,
-                          style: TextStyle(
-                              color: cs.onSurface,
-                              fontWeight: FontWeight.bold)),
-                      subtitle: Text(d.macAdress,
-                          style: TextStyle(
-                              color: cs.onSurfaceVariant, fontSize: 12)),
-                      trailing: isSelected
-                          ? Icon(Icons.check_circle, color: cs.primary)
-                          : Icon(Icons.circle_outlined,
-                              color: cs.onSurfaceVariant),
-                      onTap: () => _selectPrinter(d),
-                    ),
-                  );
-                }),
-              ],
-            ),
+      appBar: AppBar(
+        title: const Text('Configurar Impresora'),
+        backgroundColor: cs.surface,
+        actions: [
+          if (_scanning)
+            const Padding(
+              padding: EdgeInsets.all(16.0),
+              child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else
+            IconButton(
+                icon: const Icon(Icons.refresh), onPressed: _scanDevices),
+        ],
+      ),
+      body: contenido,
     );
   }
 

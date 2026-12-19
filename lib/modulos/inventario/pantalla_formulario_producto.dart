@@ -110,8 +110,8 @@ class _PantallaFormularioProductoState
       });
       _mostrarSnack(
         res.exitoRecorte
-            ? '✅ Fondo eliminado y optimizado a WebP (< 100 KB)'
-            : '⚠️ Optimizado a WebP (< 100 KB) sin recorte.',
+            ? 'Fondo eliminado y optimizado a WebP (< 100 KB)'
+            : 'Optimizado a WebP (< 100 KB) sin recorte.',
         res.exitoRecorte ? TokensColor.exito : TokensColor.advertencia,
       );
     } catch (e) {
@@ -157,7 +157,7 @@ class _PantallaFormularioProductoState
       _mostrarSnack(res.error ?? 'Error al guardar', TokensColor.error);
       return;
     }
-    _mostrarSnack('✅ Producto guardado', TokensColor.exito);
+    _mostrarSnack('Producto guardado', TokensColor.exito);
     context.pop(true);
   }
 

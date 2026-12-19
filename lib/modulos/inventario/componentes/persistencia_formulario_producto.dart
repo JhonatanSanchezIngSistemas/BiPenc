@@ -138,11 +138,11 @@ class PersistenciaFormularioProducto {
       _registrarAuditoriaGuardado(datos, normalizedSku, stock);
       try {
         await ServicioInventario().saveFullProduct(product);
-        RegistroApp.info('✅ Producto sincronizado a Supabase: ${product.skuCode}',
+        RegistroApp.info('Producto sincronizado a Supabase: ${product.skuCode}',
             tag: 'INVENTORY');
       } catch (supError) {
         RegistroApp.warning(
-            '⚠️ Guardado local OK, pero falló Supabase: $supError',
+            'Guardado local OK, pero falló Supabase: $supError',
             tag: 'INVENTORY');
       }
       return const ResultadoGuardadoProducto.exito();

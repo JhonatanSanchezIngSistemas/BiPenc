@@ -194,8 +194,8 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
           SnackBar(
             content: Text(
               isPermanentlyDenied
-                  ? '🚫 Permiso de cámara bloqueado. Ve a Ajustes > Aplicaciones > BiPenc > Permisos para habilitarlo.'
-                  : '📷 Necesitamos acceso a la cámara para tomar la foto del pedido.',
+                  ? 'Permiso de cámara bloqueado. Ve a Ajustes > Aplicaciones > BiPenc > Permisos para habilitarlo.'
+                  : 'Necesitamos acceso a la cámara para tomar la foto del pedido.',
             ),
             backgroundColor: TokensColor.advertencia,
             duration: Duration(seconds: isPermanentlyDenied ? 5 : 3),
@@ -281,7 +281,7 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
 
       if (mounted) {
         if (success) {
-          RegistroApp.info('✅ Foto subida correctamente: $fotoUrl',
+          RegistroApp.info('Foto subida correctamente: $fotoUrl',
               tag: 'CAMERA');
 
           setState(() {
@@ -292,13 +292,13 @@ class _ModalDetallesPedidoState extends State<ModalDetallesPedido> {
 
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('✅ Foto subida exitosamente'),
+              content: Text('Foto subida exitosamente'),
               backgroundColor: TokensColor.exito,
             ),
           );
           widget.onActualizar();
         } else {
-          RegistroApp.error('❌ Upload falló - Service retornó false',
+          RegistroApp.error('Upload falló - Service retornó false',
               tag: 'CAMERA');
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(

@@ -38,10 +38,10 @@ class PantallaPanelConfiguracion extends StatelessWidget {
         ),
         body: const TabBarView(
           children: [
-            PantallaConfigEmpresa(),
-            PantallaConfigImpresora(),
-            PantallaCorrelativos(),
-            PantallaAjustes(),
+            PantallaConfigEmpresa(embebida: true),
+            PantallaConfigImpresora(embebida: true),
+            PantallaCorrelativos(embebida: true),
+            PantallaAjustes(embebida: true),
           ],
         ),
       ),

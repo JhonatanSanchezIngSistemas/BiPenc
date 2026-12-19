@@ -130,8 +130,8 @@ class CajaLiveSync {
                 color: Colors.white),
             const SizedBox(width: 8),
             Text(_isOnline
-                ? 'En línea ✅'
-                : '🔴 Modo Offline — datos en SQLite'),
+                ? 'En línea'
+                : 'Modo Offline — datos en SQLite'),
           ]),
           backgroundColor: _isOnline ? TokensColor.exito : TokensColor.error,
           duration: Duration(seconds: _isOnline ? 2 : 4),

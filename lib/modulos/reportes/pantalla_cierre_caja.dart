@@ -190,16 +190,16 @@ class _PantallaCierreCajaState extends State<PantallaCierreCaja> {
   Future<void> _enviarReporteWhatsApp() async {
     if (_turnoId == null) return;
     final msg = '''*REPORTE TURNO CAJA - BiPenc*
-🕒 Apertura: ${_turnoAbiertoAt ?? '-'}
+Apertura: ${_turnoAbiertoAt ?? '-'}
 -----------------------------------
-💵 Apertura: S/.${_montoApertura.toStringAsFixed(2)}
-💵 Efectivo Ventas: S/.${_totalEfectivo.toStringAsFixed(2)}
-📱 Yape/Plin: S/.${_totalYapePlin.toStringAsFixed(2)}
-💳 Tarjetas: S/.${_totalTarjeta.toStringAsFixed(2)}
+Apertura: S/.${_montoApertura.toStringAsFixed(2)}
+Efectivo Ventas: S/.${_totalEfectivo.toStringAsFixed(2)}
+Yape/Plin: S/.${_totalYapePlin.toStringAsFixed(2)}
+Tarjetas: S/.${_totalTarjeta.toStringAsFixed(2)}
 -----------------------------------
-🎟️ Tickets: $_conteoVentas
-💰 Total Ventas: S/.${_granTotal.toStringAsFixed(2)}
-🧾 Teórico en Caja: S/.${_teoricoEfectivoCaja.toStringAsFixed(2)}
+Tickets: $_conteoVentas
+Total Ventas: S/.${_granTotal.toStringAsFixed(2)}
+Teórico en Caja: S/.${_teoricoEfectivoCaja.toStringAsFixed(2)}
 ''';
 
     final textUrl = Uri.encodeComponent(msg);

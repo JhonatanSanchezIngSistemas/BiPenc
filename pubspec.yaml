@@ -1,7 +1,7 @@
 name: bipenc
 description: "BiPenc - Sistema Experto de Inventario y POS. Desarrollado por Jhonatan (Ing. de Sistemas)."
 publish_to: 'none'
-version: 1.1.5+17
+version: 1.1.6+18
 
 environment:
   sdk: ^3.5.0

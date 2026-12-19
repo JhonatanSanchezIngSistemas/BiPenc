@@ -140,7 +140,7 @@ class _PantallaInventarioState extends State<PantallaInventario> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       err == null
-          ? SnackBar(content: Text('✅ "${producto.nombre}" eliminado'))
+          ? SnackBar(content: Text('"${producto.nombre}" eliminado'))
           : SnackBar(content: Text(err), backgroundColor: errorColor),
     );
   }

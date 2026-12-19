@@ -18,7 +18,10 @@ import 'package:pdf/pdf.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
 
 class PantallaAjustes extends StatefulWidget {
-  const PantallaAjustes({super.key});
+  const PantallaAjustes({super.key, this.embebida = false});
+
+  /// Indica si la vista está embebida dentro de un `TabBarView` / `Scaffold` padre.
+  final bool embebida;
 
   @override
   State<PantallaAjustes> createState() => _PantallaAjustesState();
@@ -390,104 +393,93 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final cs = tema.colorScheme;
-    final enTab = context.findAncestorWidgetOfExactType<TabBarView>() != null;
 
     if (_isLoading) {
+      const indicador = Center(child: CircularProgressIndicator());
+      if (widget.embebida) {
+        return const SafeArea(top: false, child: indicador);
+      }
       return Scaffold(
         backgroundColor: tema.scaffoldBackgroundColor,
-        body: const Center(child: CircularProgressIndicator()),
+        body: indicador,
       );
     }
 
     if (!_isAuthenticated) {
+      final vistaPin = Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.security, size: 72, color: cs.primary),
+              const SizedBox(height: 20),
+              Text('PIN de Administrador',
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: cs.onSurface)),
+              const SizedBox(height: 6),
+              Text('Ingresa tu PIN de seguridad (6 dígitos)',
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _pinCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'PIN de Administrador',
+                  prefixIcon: Icon(Icons.lock),
+                ),
+                onSubmitted: (_) => _autenticarAdmin(),
+              ),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: _isValidatingPin ? null : _autenticarAdmin,
+                icon: _isValidatingPin
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.login),
+                label: Text(_isValidatingPin ? 'Validando...' : 'Ingresar'),
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: () => context.push('/debug/logs'),
+                icon: const Icon(Icons.bug_report_outlined, size: 16),
+                label: const Text('Ver logs de diagnóstico'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (widget.embebida) {
+        return SafeArea(top: false, child: vistaPin);
+      }
+
       return Scaffold(
         backgroundColor: tema.scaffoldBackgroundColor,
-        appBar: enTab
-            ? null
-            : AppBar(
-                title: const Text('Acceso Restringido'),
-                backgroundColor: cs.surface,
-              ),
-        body: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(32.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.security, size: 72, color: cs.primary),
-                  const SizedBox(height: 20),
-                  Text('PIN de Administrador',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: cs.onSurface)),
-                  const SizedBox(height: 6),
-                  Text('Ingresa tu PIN de seguridad (6 dígitos)',
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _pinCtrl,
-                    obscureText: true,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'PIN de Administrador',
-                      prefixIcon: Icon(Icons.lock),
-                    ),
-                    onSubmitted: (_) => _autenticarAdmin(),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: _isValidatingPin ? null : _autenticarAdmin,
-                    icon: _isValidatingPin
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.login),
-                    label: Text(_isValidatingPin ? 'Validando...' : 'Ingresar'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton.icon(
-                    onPressed: () => context.push('/debug/logs'),
-                    icon: const Icon(Icons.bug_report_outlined, size: 16),
-                    label: const Text('Ver logs de diagnóstico'),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        appBar: AppBar(
+          title: const Text('Acceso Restringido'),
+          backgroundColor: cs.surface,
+        ),
+        body: vistaPin,
       );
     }
 
-    return Scaffold(
-      backgroundColor: tema.scaffoldBackgroundColor,
-      appBar: enTab
-          ? null
-          : AppBar(
-              title: const Text('Configuración de Negocio'),
-              backgroundColor: cs.surface,
-              actions: [
-                IconButton(
-                  tooltip: 'Ver logs de diagnóstico',
-                  icon: const Icon(Icons.bug_report_outlined),
-                  onPressed: () => context.push('/debug/logs'),
-                ),
-                IconButton(
-                  tooltip: 'Series y correlativos',
-                  icon: const Icon(Icons.confirmation_number_outlined),
-                  onPressed: () => context.push('/settings/correlativos'),
-                ),
-              ],
-            ),
-      body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Form(
-            key: _formKey,
+    final contenido = SingleChildScrollView(
+      padding: const EdgeInsets.all(16.0),
+      child: Form(
+        key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -789,7 +781,31 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ],
             ),
           ),
-        ),
+        );
+
+    if (widget.embebida) {
+      return SafeArea(top: false, child: contenido);
+    }
+
+    return Scaffold(
+      backgroundColor: tema.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text('Configuración de Negocio'),
+        backgroundColor: cs.surface,
+        actions: [
+          IconButton(
+            tooltip: 'Ver logs de diagnóstico',
+            icon: const Icon(Icons.bug_report_outlined),
+            onPressed: () => context.push('/debug/logs'),
+          ),
+          IconButton(
+            tooltip: 'Series y correlativos',
+            icon: const Icon(Icons.confirmation_number_outlined),
+            onPressed: () => context.push('/settings/correlativos'),
+          ),
+        ],
+      ),
+      body: contenido,
     );
   }
 }
