@@ -114,10 +114,17 @@ class ImpresionConexion {
     return true;
   }
 
+  /// Detiene los temporizadores de reconexión y monitoreo sin cerrar el stream.
+  void detenerWatchdog() {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+  }
+
   /// Libera temporizadores y cierra el stream de estado Bluetooth.
   void dispose() {
-    _watchdogTimer?.cancel();
-    _reconnectTimer?.cancel();
+    detenerWatchdog();
     _connectionController.close();
     RegistroApp.info('ServicioImpresion disposed', tag: 'BT');
   }

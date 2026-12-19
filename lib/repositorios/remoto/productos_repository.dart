@@ -132,7 +132,8 @@ class SupabaseProductosRepository implements ProductosRemotoRepository {
       final rows = await _client
           .from('producto_codigos')
           .select('producto_sku')
-          .eq('codigo_barras', codigo.trim());
+          .eq('codigo_barras', codigo.trim())
+          .limit(500);
       final skus = (rows as List)
           .map((r) => r['producto_sku']?.toString() ?? '')
           .where((s) => s.isNotEmpty)
@@ -141,7 +142,8 @@ class SupabaseProductosRepository implements ProductosRemotoRepository {
       final productoRows = await _client
           .from('productos')
           .select(kProductosSelectCols)
-          .inFilter('sku', skus);
+          .inFilter('sku', skus)
+          .limit(500);
       return (productoRows as List)
           .map<Producto>((d) => mapToProducto(d as Map<String, dynamic>))
           .toList();

@@ -830,4 +830,10 @@ class ServicioBackend {
 
   static Future<String?> obtenerCorreoActual() =>
       _proveedor.obtenerCorreoActual();
+
+  /// Correo electrónico del usuario autenticado actualmente, o cadena vacía.
+  static String get emailUsuarioActual => ServicioSupabase.emailUsuarioActual;
+
+  /// Identificador del usuario autenticado actualmente, o `null` sin sesión.
+  static String? get usuarioActualId => ServicioSupabase.usuarioActualId;
 }

@@ -2,12 +2,12 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../servicios/cola_impresion.dart';
 import '../../servicios/servicio_db_local.dart';
 import '../../servicios/servicio_impresion.dart';
 import '../../servicios/servicio_sesion.dart';
 import '../../servicios/servicio_yape.dart';
+import '../../servicios/supabase/servicio_ventas.dart';
 import '../../utilidades/registro_app.dart';
 import 'componentes/grid_acciones_inicio.dart';
 import 'componentes/inicio_estadisticas_helper.dart';
@@ -125,13 +125,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
   Future<int> _cargarPendientesSunat() async {
     if (ServicioSesion().rol != RolesApp.admin) return 0;
     try {
-      final res = await Supabase.instance.client
-          .from('ventas')
-          .select('id')
-          .eq('estado_sunat', 'pendiente_aprobacion')
-          .eq('anulado', false)
-          .limit(50);
-      return (res as List).length;
+      return await ServicioVentasSupabase.contarPendientesSunat(limit: 50);
     } catch (e, st) {
       RegistroApp.warn(
         'Error consultando pendientes SUNAT en inicio',

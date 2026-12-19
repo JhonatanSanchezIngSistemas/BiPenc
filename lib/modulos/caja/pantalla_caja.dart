@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:bipenc/datos/modelos/venta.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
+import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
+import 'package:bipenc/ui/comun/adaptabilidad.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
 import 'package:bipenc/ui/modales/modal_detalle_producto.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
@@ -78,9 +79,11 @@ class _PantallaCajaState extends State<PantallaCaja> {
   }
 
   Future<void> _mostrarBienvenidaPrimeraVez() async {
-    User? user;
+    String? userId;
+    String userEmail;
     try {
-      user = Supabase.instance.client.auth.currentUser;
+      userId = ServicioBackend.usuarioActualId;
+      userEmail = ServicioBackend.emailUsuarioActual;
     } catch (e, st) {
       RegistroApp.warn(
         'No se pudo obtener usuario para bienvenida',
@@ -90,16 +93,17 @@ class _PantallaCajaState extends State<PantallaCaja> {
       );
       return;
     }
-    if (user == null) return;
+    if (userId == null) return;
 
     final prefs = await SharedPreferences.getInstance();
-    final key = 'welcome_pending_${user.id}';
+    final key = 'welcome_pending_$userId';
     if (!(prefs.getBool(key) ?? false) || !mounted) return;
 
     final perfil = await ServicioSesion().obtenerPerfil(forceRefresh: true);
+    final emailPrefijo = userEmail.split('@').first;
     final nombre = (perfil?.nombre.trim().isNotEmpty == true)
         ? perfil!.nombre.trim()
-        : (user.email?.split('@').first ?? 'Usuario');
+        : (emailPrefijo.isNotEmpty ? emailPrefijo : 'Usuario');
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -226,9 +230,10 @@ class _PantallaCajaState extends State<PantallaCaja> {
         }
 
         return LayoutBuilder(
-          builder: (_, constraints) => constraints.maxWidth >= 800
-              ? _buildSplitLayout(pos, isAdmin)
-              : _buildMovilLayout(pos, isAdmin),
+          builder: (_, constraints) =>
+              Adaptabilidad.esSplitPos(constraints.maxWidth)
+                  ? _buildSplitLayout(pos, isAdmin)
+                  : _buildMovilLayout(pos, isAdmin),
         );
       },
     );

@@ -77,7 +77,7 @@ class ServicioAuditoriaSupabase {
 
       final rows = await query
           .order('created_at', ascending: false)
-          .limit(limit);
+          .limit(limit.clamp(1, 500));
 
       return List<Map<String, dynamic>>.from(rows);
     } catch (e) {

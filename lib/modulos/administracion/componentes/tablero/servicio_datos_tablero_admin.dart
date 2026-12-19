@@ -1,5 +1,6 @@
 import 'package:bipenc/servicios/servicio_configuracion.dart';
 import 'package:bipenc/servicios/servicio_db_local.dart';
+import 'package:bipenc/servicios/supabase/servicio_ventas.dart';
 import 'package:bipenc/utilidades/registro_app.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -30,18 +31,13 @@ class ServicioDatosTableroAdmin {
 
   final SupabaseClient? _clientOverride;
 
-  SupabaseClient get _client => _clientOverride ?? Supabase.instance.client;
-
   /// Obtiene la cantidad de comprobantes pendientes de aprobación SUNAT.
   Future<int?> cargarConteoPendientesSunat() async {
     try {
-      final res = await _client
-          .from('ventas')
-          .select('id')
-          .eq('estado_sunat', 'pendiente_aprobacion')
-          .eq('anulado', false)
-          .limit(50);
-      return (res as List).length;
+      return await ServicioVentasSupabase.contarPendientesSunat(
+        client: _clientOverride,
+        limit: 50,
+      );
     } catch (e) {
       RegistroApp.warn('Error cargando conteo pendientes SUNAT',
           tag: 'ADMIN', error: e);
@@ -66,14 +62,15 @@ class ServicioDatosTableroAdmin {
 
   /// Consulta y agrega las ventas válidas registradas desde el inicio del día.
   Future<ResumenVentasHoy?> cargarResumenVentasHoy() async {
-    final now = DateTime.now();
-    final inicioDia = DateTime(now.year, now.month, now.day).toIso8601String();
     try {
-      final res = await _client
-          .from('ventas')
-          .select('total, metodo_pago, anulado, alias_vendedor, created_at')
-          .gte('created_at', inicioDia);
-      return _agregarVentas(res as List);
+      final resumen = await ServicioVentasSupabase.resumenVentasHoy(
+        client: _clientOverride,
+      );
+      return ResumenVentasHoy(
+        total: resumen['total'] ?? 0,
+        efectivo: resumen['efectivo'] ?? 0,
+        yape: resumen['yape'] ?? 0,
+      );
     } catch (e) {
       RegistroApp.warn('Error cargando metricas nube',
           tag: 'ADMIN', error: e);
@@ -84,23 +81,5 @@ class ServicioDatosTableroAdmin {
   /// Obtiene los registros recientes de auditoría local.
   Future<List<Map<String, dynamic>>> cargarAuditoriaLocal({int limit = 50}) {
     return ServicioDbLocal.obtenerAuditLogs(limit: limit);
-  }
-
-  ResumenVentasHoy _agregarVentas(List ventas) {
-    double total = 0;
-    double efectivo = 0;
-    double yape = 0;
-    for (final r in ventas) {
-      if (r['anulado'] == true) continue;
-      final monto = (r['total'] as num?)?.toDouble() ?? 0;
-      final metodo = (r['metodo_pago'] ?? '').toString().toLowerCase();
-      total += monto;
-      if (metodo.contains('efect')) {
-        efectivo += monto;
-      } else if (metodo.contains('yape') || metodo.contains('plin')) {
-        yape += monto;
-      }
-    }
-    return ResumenVentasHoy(total: total, efectivo: efectivo, yape: yape);
   }
 }

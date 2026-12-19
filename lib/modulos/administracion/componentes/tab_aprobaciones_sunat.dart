@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../datos/modelos/venta.dart';
 import '../../../servicios/sunat/servicio_sunat.dart';
+import '../../../servicios/supabase/servicio_ventas.dart';
 import '../../../ui/diseno/tokens.dart';
 import '../../../utilidades/registro_app.dart';
 
@@ -21,10 +21,6 @@ class TabAprobacionesSunat extends StatefulWidget {
 }
 
 class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
-  static const _cols = 'id, correlativo, tipo_comprobante_cod, sunat_tipo_cod, '
-      'documento_cliente, nombre_cliente, total, subtotal, igv, metodo_pago, '
-      'alias_vendedor, items, created_at, estado_sunat, anulado';
-
   List<Map<String, dynamic>> _pendientes = [];
   Map<String, List<Map<String, dynamic>>> _itemsPorVenta = {};
   bool _cargando = true;
@@ -39,14 +35,9 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
   Future<void> _cargarPendientes() async {
     if (mounted) setState(() => _cargando = true);
     try {
-      final res = await Supabase.instance.client
-          .from('ventas')
-          .select(_cols)
-          .eq('estado_sunat', 'pendiente_aprobacion')
-          .eq('anulado', false)
-          .order('created_at', ascending: false)
-          .limit(50);
-      final lista = (res as List).cast<Map<String, dynamic>>();
+      final lista = await ServicioVentasSupabase.obtenerPendientesSunat(
+        limit: 50,
+      );
       final ids = lista
           .map((r) => r['id']?.toString() ?? '')
           .where((id) => id.isNotEmpty)
@@ -78,22 +69,10 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
   ) async {
     if (ids.isEmpty) return {};
     try {
-      final res = await Supabase.instance.client
-          .from('venta_items')
-          .select(
-            'venta_id, producto_nombre_snapshot, cantidad, precio_unitario, subtotal',
-          )
-          .inFilter('venta_id', ids)
-          .limit(300);
-      final mapa = <String, List<Map<String, dynamic>>>{};
-      for (final raw in (res as List)) {
-        if (raw is! Map) continue;
-        final item = Map<String, dynamic>.from(raw);
-        final ventaId = item['venta_id']?.toString() ?? '';
-        if (ventaId.isEmpty) continue;
-        mapa.putIfAbsent(ventaId, () => []).add(item);
-      }
-      return mapa;
+      return await ServicioVentasSupabase.obtenerItemsPorVentaIds(
+        ids,
+        limit: 300,
+      );
     } catch (e, st) {
       RegistroApp.warn(
         'No se pudieron cargar venta_items en lote',
@@ -138,12 +117,7 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
     if (!await _confirmarRechazo(corr)) return;
     setState(() => _procesandoId = id);
     try {
-      await Supabase.instance.client.from('ventas').update({
-        'anulado': true,
-        'estado': 'ANULADO',
-        'estado_sunat': 'ANULADO',
-        'anulado_motivo': 'Rechazado por Admin antes de emitir a SUNAT',
-      }).eq('id', row['id']);
+      await ServicioVentasSupabase.rechazarVentaPendiente(row['id']);
       if (!mounted) return;
       _mostrarSnack('Solicitud $corr rechazada y anulada.');
       await _cargarPendientes();

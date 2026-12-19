@@ -58,6 +58,9 @@ class ServicioImpresion {
   /// Intenta reconectar con la impresora Bluetooth configurada.
   Future<void> intentarReconectar() => _conexion.intentarReconectar();
 
+  /// Detiene los temporizadores de reconexión sin cerrar el stream de estado.
+  void detenerWatchdog() => _conexion.detenerWatchdog();
+
   /// Libera los recursos activos del gestor de conexion Bluetooth.
   void dispose() => _conexion.dispose();
 

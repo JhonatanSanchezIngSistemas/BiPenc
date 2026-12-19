@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bipenc/base/tema_controller.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
@@ -35,7 +34,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   bool _savingPass = false;
   bool _savingEmail = false;
 
-  String get _email => Supabase.instance.client.auth.currentUser?.email ?? '';
+  String get _email => ServicioBackend.emailUsuarioActual;
 
   @override
   void initState() {

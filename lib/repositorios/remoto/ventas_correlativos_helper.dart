@@ -66,7 +66,8 @@ class VentasCorrelativosHelper {
     try {
       final res = await _client
           .from('config_correlativos')
-          .select('id, tipo_documento, serie, ultimo_numero');
+          .select('id, tipo_documento, serie, ultimo_numero')
+          .limit(50);
       return (res as List).cast<Map<String, dynamic>>();
     } catch (e) {
       RegistroApp.error('Error obteniendo config_correlativos', tag: 'CORR', error: e);

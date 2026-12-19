@@ -7,13 +7,14 @@ import '../servicios/servicio_actualizacion.dart';
 import '../servicios/servicio_backend.dart';
 import '../servicios/servicio_impresion.dart';
 import '../utilidades/registro_app.dart';
+import 'comun/adaptabilidad.dart';
 import 'componentes/menu_lateral.dart';
 import 'diseno/tokens.dart';
 import 'modales/dialogo_actualizacion.dart';
 
 /// Contenedor principal de la aplicación con navegación adaptativa:
-/// sidebar permanente en Tablet/Laptop (`width >= 800`) y AppBar compacto +
-/// barra inferior de 5 pestañas en Celular (`width < 800`).
+/// sidebar permanente en Tablet/Laptop (`width >= Adaptabilidad.splitPosMin`)
+/// y AppBar compacto + barra inferior de 5 pestañas en Celular.
 class LayoutPrincipal extends StatefulWidget {
   final Widget child;
 
@@ -177,7 +178,8 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final path = GoRouterState.of(context).uri.path;
-    final isWide = MediaQuery.sizeOf(context).width >= 800;
+    final isWide =
+        MediaQuery.sizeOf(context).width >= Adaptabilidad.splitPosMin;
 
     if (isWide) {
       return _buildWideScaffold(theme, widget.child);

@@ -54,6 +54,12 @@ class ServicioSupabase {
   static SupabaseClient get client =>
       clientOverride ?? Supabase.instance.client;
 
+  /// Correo electrónico del usuario autenticado actualmente, o cadena vacía.
+  static String get emailUsuarioActual => client.auth.currentUser?.email ?? '';
+
+  /// Identificador del usuario autenticado actualmente, o `null` sin sesión.
+  static String? get usuarioActualId => client.auth.currentUser?.id;
+
   static SupabaseClient? get _maybeClient {
     try {
       return clientOverride ?? Supabase.instance.client;

@@ -57,15 +57,20 @@ class TarjetaVentasDia extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'VENTAS DEL DÍA',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: TokensColor.textoSobreNavy,
-                  letterSpacing: 0.6,
+              const Expanded(
+                child: Text(
+                  'VENTAS DEL DÍA',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: TokensColor.textoSobreNavy,
+                    letterSpacing: 0.6,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: cargando ? null : onRefresh,
                 borderRadius: TokensRadio.pildora,

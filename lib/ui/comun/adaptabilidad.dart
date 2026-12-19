@@ -1,6 +1,33 @@
 import 'package:flutter/material.dart';
 import '../diseno/tokens.dart';
 
+/// Breakpoints numéricos centralizados para BiPenc en dp lógicos.
+abstract final class Adaptabilidad {
+  /// Ancho máximo inclusivo para dispositivos móviles (`<= 599dp`).
+  static const double movilMax = 599.0;
+
+  /// Ancho mínimo para activar navegación lateral o split POS (`>= 800dp`).
+  static const double splitPosMin = 800.0;
+
+  /// Ancho máximo inclusivo para tablets (`600dp - 1023dp`).
+  static const double tabletMax = 1023.0;
+
+  /// Ancho mínimo inclusivo para laptops y escritorio (`>= 1024dp`).
+  static const double laptopMin = 1024.0;
+
+  /// Retorna `true` cuando [ancho] corresponde a móvil (`<= 599dp`).
+  static bool esMovil(double ancho) => ancho <= movilMax;
+
+  /// Retorna `true` cuando [ancho] corresponde a tablet (`600dp - 1023dp`).
+  static bool esTablet(double ancho) => ancho > movilMax && ancho <= tabletMax;
+
+  /// Retorna `true` cuando [ancho] corresponde a laptop o escritorio (`>= 1024dp`).
+  static bool esLaptop(double ancho) => ancho >= laptopMin;
+
+  /// Retorna `true` cuando [ancho] admite layout dividido POS/sidebar (`>= 800dp`).
+  static bool esSplitPos(double ancho) => ancho >= splitPosMin;
+}
+
 /// Puntos de corte para diseño adaptativo y responsivo.
 enum PuntoQuiebre {
   /// Pantallas compactas (<600dp) como smartphones.

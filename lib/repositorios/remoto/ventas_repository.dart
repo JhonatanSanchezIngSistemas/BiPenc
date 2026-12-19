@@ -113,7 +113,7 @@ class SupabaseVentasRepository implements VentasRemotoRepository {
       }
       final rows = await req
           .order('created_at', ascending: false)
-          .limit(limit)
+          .limit(limit.clamp(1, 500))
           .timeout(const Duration(seconds: 8));
       return List<Map<String, dynamic>>.from(
         (rows as List).map((e) => Map<String, dynamic>.from(e as Map)),
@@ -159,6 +159,7 @@ class SupabaseVentasRepository implements VentasRemotoRepository {
           .from('venta_items')
           .select('id, venta_id, producto_id, descripcion, cantidad, precio_unitario, subtotal, descuento, sku')
           .eq('venta_id', resolvedVentaId)
+          .limit(500)
           .timeout(const Duration(seconds: 15));
       return (data as List).map((e) => e as Map<String, dynamic>).toList();
     } catch (e) {

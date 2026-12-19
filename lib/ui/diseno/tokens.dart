@@ -93,6 +93,40 @@ abstract final class TokensColor {
   /// Azul cobalto de apoyo corporativo (`#1E3A8A`).
   static const Color azulCobalto = Color(0xFF1E3A8A);
 
+  /// Paleta base oficial de Dark Mode (`TemaApp.darkTheme`).
+  /// Fondo principal (canvas) en tema oscuro (`#0B1120`).
+  static const Color fondoOscuro = Color(0xFF0B1120);
+
+  /// Superficie base para tarjetas, modales y paneles en oscuro (`#151C2C`).
+  static const Color superficieOscuro = Color(0xFF151C2C);
+
+  /// Superficie elevada secundaria en oscuro (`#1E293B`).
+  static const Color superficieElevadaOscuro = Color(0xFF1E293B);
+
+  /// Color primario corporativo en tema oscuro (`#3B82F6`).
+  static const Color primarioOscuro = Color(0xFF3B82F6);
+
+  /// Contenedor primario en tema oscuro (`#1E3A5F`).
+  static const Color primarioContenedorOscuro = Color(0xFF1E3A5F);
+
+  /// Contenedor secundario/dorado en tema oscuro (`#3B2F14`).
+  static const Color doradoContenedorOscuro = Color(0xFF3B2F14);
+
+  /// Borde estándar divisorio en tema oscuro (`#2A344A`).
+  static const Color bordeOscuro = Color(0xFF2A344A);
+
+  /// Texto principal de alto contraste en tema oscuro (`#F8FAFC`).
+  static const Color textoPrimarioOscuro = Color(0xFFF8FAFC);
+
+  /// Texto secundario para descripciones y metadata en oscuro (`#94A3B8`).
+  static const Color textoSecundarioOscuro = Color(0xFF94A3B8);
+
+  /// Contenedor de error profundo usado por `ColorScheme.errorContainer` oscuro (`#450A0A`).
+  static const Color errorContenedorTemaOscuro = Color(0xFF450A0A);
+
+  /// Texto de error suave usado por `ColorScheme.onErrorContainer` oscuro (`#FECACA`).
+  static const Color errorTextoSuaveOscuro = Color(0xFFFECACA);
+
   /// Variantes semánticas de alto contraste para Dark Mode.
   static const Color exitoOscuro = Color(0xFF4ADE80);
   static const Color exitoSolidoOscuro = Color(0xFF15803D);

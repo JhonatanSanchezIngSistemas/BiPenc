@@ -16,7 +16,8 @@ class CategoriasRemotoHelper {
       final res = await _client
           .from('categorias')
           .select('nombre')
-          .order('nombre');
+          .order('nombre')
+          .limit(200);
       return (res as List).map((row) => row['nombre'].toString()).toList();
     } catch (e) {
       RegistroApp.warning(
@@ -45,7 +46,8 @@ class CategoriasRemotoHelper {
           .from('productos')
           .select('id')
           .eq('categoria', nombre)
-          .eq('estado', EstadoProducto.activo);
+          .eq('estado', EstadoProducto.activo)
+          .limit(1);
 
       if ((inUse as List).isNotEmpty) {
         await _client.from('categorias').upsert({'nombre': categoriaFallback});
