@@ -15,9 +15,13 @@ mixin _ImpresionImagen on _ConexionImpresion {
     try {
       ByteData? data;
       try {
-        data = await rootBundle.load('assets/logo/isotipo-leon.png');
+        data = await rootBundle.load('assets/logo/isotipo-leon-termico.png');
       } catch (_) {
-        data = await rootBundle.load('assets/logo/logo.png');
+        try {
+          data = await rootBundle.load('assets/logo/isotipo-leon.png');
+        } catch (_) {
+          data = await rootBundle.load('assets/logo/logo.png');
+        }
       }
       final src = img.decodeImage(data.buffer.asUint8List());
       if (src == null) return null;
