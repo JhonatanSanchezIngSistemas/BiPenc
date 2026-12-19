@@ -6,13 +6,14 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../servicios/servicio_actualizacion.dart';
 import '../servicios/servicio_backend.dart';
 import '../servicios/servicio_impresion.dart';
+import '../utilidades/registro_app.dart';
 import 'componentes/menu_lateral.dart';
 import 'diseno/tokens.dart';
 import 'modales/dialogo_actualizacion.dart';
 
 /// Contenedor principal de la aplicación con navegación adaptativa:
 /// sidebar permanente en Tablet/Laptop (`width >= 800`) y AppBar compacto +
-/// barra inferior de 5 pestañas + Drawer en Celular (`width < 800`).
+/// barra inferior de 5 pestañas en Celular (`width < 800`).
 class LayoutPrincipal extends StatefulWidget {
   final Widget child;
 
@@ -25,7 +26,6 @@ class LayoutPrincipal extends StatefulWidget {
 
 class _LayoutPrincipalState extends State<LayoutPrincipal> {
   static bool _otaCheckedThisRun = false;
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   StreamSubscription<bool>? _btSub;
@@ -141,6 +141,7 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
     if (location.startsWith('/cierre_caja')) return 'Cierre de Caja';
     if (location.startsWith('/admin')) return 'Tablero Admin';
     if (location.startsWith('/boletas')) return 'Boletas y SUNAT';
+    if (location.startsWith('/mas')) return 'Más opciones';
     if (location.startsWith('/settings/profile')) return 'Mi Perfil';
     if (location.startsWith('/settings') || location.startsWith('/config')) {
       return 'Configuración';
@@ -168,15 +169,10 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
 
     final title = _resolveTitle(location);
     return Scaffold(
-      key: _scaffoldKey,
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: _buildMobileAppBar(context, title),
-      drawer: const MenuLateral(),
       body: widget.child,
-      bottomNavigationBar: _BarraNavegacionInferior(
-        location: location,
-        onOpenMore: () => _scaffoldKey.currentState?.openDrawer(),
-      ),
+      bottomNavigationBar: _BarraNavegacionInferior(location: location),
     );
   }
 
@@ -203,24 +199,6 @@ class _LayoutPrincipalState extends State<LayoutPrincipal> {
       ),
       title: Row(
         children: [
-          InkWell(
-            onTap: () => _scaffoldKey.currentState?.openDrawer(),
-            borderRadius: TokensRadio.sm,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: TokensRadio.sm,
-              ),
-              child: Icon(
-                Icons.menu_rounded,
-                color: scheme.primary,
-                size: TokensIcono.md,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
           Expanded(
             child: Text(
               title,
@@ -304,12 +282,21 @@ class _ChipEstadoAppBar extends StatelessWidget {
 
 class _BarraNavegacionInferior extends StatelessWidget {
   final String location;
-  final VoidCallback onOpenMore;
 
-  const _BarraNavegacionInferior({
-    required this.location,
-    required this.onOpenMore,
-  });
+  const _BarraNavegacionInferior({required this.location});
+
+  void _irA(BuildContext context, String ruta) {
+    RegistroApp.info('Tab inferior: $ruta', tag: 'UX_ACCION');
+    context.go(ruta);
+  }
+
+  bool _esRutaMas(String path) =>
+      path.startsWith('/mas') ||
+      path.startsWith('/boletas') ||
+      path.startsWith('/cierre_caja') ||
+      path.startsWith('/admin') ||
+      path.startsWith('/config_dashboard') ||
+      path.startsWith('/settings');
 
   @override
   Widget build(BuildContext context) {
@@ -318,7 +305,7 @@ class _BarraNavegacionInferior extends StatelessWidget {
     final isHome = location == '/';
     final isInv = location.startsWith('/inventario');
     final isPed = location.startsWith('/pedidos');
-    final isMore = !isPos && !isHome && !isInv && !isPed;
+    final isMore = _esRutaMas(location);
 
     return Container(
       decoration: BoxDecoration(
@@ -338,35 +325,35 @@ class _BarraNavegacionInferior extends StatelessWidget {
                 icon: Icons.point_of_sale_outlined,
                 activeIcon: Icons.point_of_sale,
                 isActive: isPos,
-                onTap: () => context.go('/pos'),
+                onTap: () => _irA(context, '/pos'),
               ),
               _ItemNavInferior(
                 label: 'Inicio',
                 icon: Icons.home_outlined,
                 activeIcon: Icons.home,
                 isActive: isHome,
-                onTap: () => context.go('/'),
+                onTap: () => _irA(context, '/'),
               ),
               _ItemNavInferior(
                 label: 'Inventario',
                 icon: Icons.inventory_2_outlined,
                 activeIcon: Icons.inventory_2,
                 isActive: isInv,
-                onTap: () => context.go('/inventario'),
+                onTap: () => _irA(context, '/inventario'),
               ),
               _ItemNavInferior(
                 label: 'Pedidos',
                 icon: Icons.receipt_long_outlined,
                 activeIcon: Icons.receipt_long,
                 isActive: isPed,
-                onTap: () => context.go('/pedidos'),
+                onTap: () => _irA(context, '/pedidos'),
               ),
               _ItemNavInferior(
                 label: 'Más',
                 icon: Icons.more_horiz_rounded,
                 activeIcon: Icons.more_horiz_rounded,
                 isActive: isMore,
-                onTap: onOpenMore,
+                onTap: () => _irA(context, '/mas'),
               ),
             ],
           ),

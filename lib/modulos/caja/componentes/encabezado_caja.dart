@@ -12,12 +12,6 @@ class EncabezadoCaja extends StatelessWidget {
   /// Indica si el usuario actual es administrador.
   final bool isAdmin;
 
-  /// Indica si el modo de escaneo continuo (ráfaga) está activo.
-  final bool modoEscaneoContinuo;
-
-  /// Callback para escaneo simple.
-  final VoidCallback onEscaneoSimple;
-
   /// Callback para activar modo ráfaga.
   final VoidCallback onModoRafaga;
 
@@ -35,8 +29,6 @@ class EncabezadoCaja extends StatelessWidget {
     super.key,
     required this.pos,
     required this.isAdmin,
-    required this.modoEscaneoContinuo,
-    required this.onEscaneoSimple,
     required this.onModoRafaga,
     required this.onRayito,
     required this.onAgregarProducto,
@@ -55,43 +47,26 @@ class EncabezadoCaja extends StatelessWidget {
         color: cs.surface,
         border: Border(bottom: BorderSide(color: cs.outline)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(child: _buildEstadoClientes(context, cs)),
-              const SizedBox(width: 8),
-              _InsigniaIcono(child: IndicadorEstadoImpresora.custom()),
-              const SizedBox(width: 4),
-              _buildMenuSecundario(cs),
-            ],
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: _buildEstadoClientes(context, cs),
+            ),
           ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: _BotonAccionRapida(
-                  icon: Icons.qr_code_scanner_rounded,
-                  label: 'Escanear',
-                  onTap: onEscaneoSimple,
-                  active: modoEscaneoContinuo,
-                  tooltip: 'Escanear producto',
-                  isAdmin: isAdmin,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _BotonAccionRapida(
-                  icon: Icons.add_box_outlined,
-                  label: '+ Producto',
-                  onTap: onAgregarProducto,
-                  tooltip: 'Crear o agregar producto',
-                  isAdmin: isAdmin,
-                ),
-              ),
-            ],
+          const SizedBox(width: 6),
+          _BotonAccionRapida(
+            icon: Icons.add_box_outlined,
+            label: '+ Producto',
+            onTap: onAgregarProducto,
+            tooltip: 'Crear o agregar producto',
+            isAdmin: isAdmin,
           ),
+          const SizedBox(width: 6),
+          _InsigniaIcono(child: IndicadorEstadoImpresora.custom()),
+          const SizedBox(width: 2),
+          _buildMenuSecundario(cs),
         ],
       ),
     );
@@ -345,7 +320,6 @@ class _BotonAccionRapida extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final String tooltip;
-  final bool active;
   final bool isAdmin;
 
   const _BotonAccionRapida({
@@ -353,7 +327,6 @@ class _BotonAccionRapida extends StatelessWidget {
     required this.label,
     required this.onTap,
     required this.tooltip,
-    this.active = false,
     this.isAdmin = false,
   });
 
@@ -361,34 +334,31 @@ class _BotonAccionRapida extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final accentColor = isAdmin ? TokensColor.advertencia : cs.primary;
-    final fgColor = active ? accentColor : cs.onSurface;
     return Tooltip(
       message: tooltip,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: active
-                ? accentColor.withValues(alpha: 0.15)
-                : cs.surfaceContainerHighest,
+            color: cs.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: active ? accentColor : cs.outline,
+              color: cs.outline,
               width: 1.0,
             ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: active ? accentColor : cs.onSurfaceVariant, size: 20),
+              Icon(icon, color: accentColor, size: 20),
               const SizedBox(width: 8),
               Text(
                 label,
                 style: TextStyle(
-                  color: fgColor,
+                  color: cs.onSurface,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),

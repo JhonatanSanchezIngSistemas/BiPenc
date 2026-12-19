@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import '../../../ui/diseno/tokens.dart';
 import '../../../ui/diseno/componentes_base.dart';
 
@@ -129,7 +130,12 @@ class BarraInferiorCaja extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
           ),
-          onPressed: pos.items.isEmpty || !pos.cobroHabilitado ? null : onCobrar,
+          onPressed: pos.items.isEmpty || !pos.cobroHabilitado
+              ? null
+              : () {
+                  RegistroApp.info('Botón COBRAR', tag: 'UX_ACCION');
+                  onCobrar();
+                },
           icon: const Icon(Icons.point_of_sale_rounded, size: 20),
           label: const Text('COBRAR'),
         ),

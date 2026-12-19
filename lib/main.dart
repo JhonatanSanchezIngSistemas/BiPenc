@@ -29,6 +29,7 @@ import 'package:bipenc/modulos/ajustes/pantalla_config_impresora.dart';
 import 'modulos/ajustes/pantalla_correlativos.dart';
 import 'modulos/ajustes/pantalla_perfil.dart';
 import 'modulos/ajustes/pantalla_ajustes.dart';
+import 'modulos/ajustes/pantalla_mas.dart';
 import 'modulos/ajustes/pantalla_logs_debug.dart';
 import 'modulos/administracion/pantalla_tablero_admin.dart';
 import 'modulos/administracion/pantalla_logs_admin.dart';
@@ -351,6 +352,10 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: '/admin/logs',
           builder: (context, state) => const PantallaLogsAdmin(),
+        ),
+        GoRoute(
+          path: '/mas',
+          builder: (context, state) => const PantallaMas(),
         ),
       ],
     ),

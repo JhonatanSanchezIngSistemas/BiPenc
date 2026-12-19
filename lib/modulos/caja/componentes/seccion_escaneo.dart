@@ -29,6 +29,9 @@ class SeccionEscaneo extends StatelessWidget {
   /// Callback al mantener presionado un producto para ver su detalle.
   final void Function(Producto) onDetalleProducto;
 
+  /// Callback opcional para abrir el escáner desde el campo de búsqueda.
+  final VoidCallback? onEscanear;
+
   /// Constructor estándar.
   const SeccionEscaneo({
     super.key,
@@ -40,6 +43,7 @@ class SeccionEscaneo extends StatelessWidget {
     required this.onClear,
     required this.onTapProducto,
     required this.onDetalleProducto,
+    this.onEscanear,
   });
 
   @override
@@ -87,6 +91,16 @@ class SeccionEscaneo extends StatelessWidget {
               IconButton(
                 icon: Icon(Icons.clear, color: cs.onSurfaceVariant, size: 20),
                 onPressed: onClear,
+              ),
+            if (onEscanear != null)
+              IconButton(
+                icon: Icon(
+                  Icons.qr_code_scanner_rounded,
+                  color: cs.primary,
+                  size: 20,
+                ),
+                tooltip: 'Escanear código',
+                onPressed: onEscanear,
               ),
           ],
         ),

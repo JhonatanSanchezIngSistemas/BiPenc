@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:bipenc/modulos/caja/proveedor_caja.dart';
 import 'package:bipenc/ui/comun/imagen_robusta.dart';
 import 'package:bipenc/ui/modales/modal_detalle_producto.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 import 'hoja_vincular_codigo.dart';
 
 /// Resumen del carrito en componente reutilizable con soporte claro/oscuro.
@@ -250,6 +251,10 @@ class FilaItemCarrito extends StatelessWidget {
   }
 
   void _editarCantidad(BuildContext context) {
+    RegistroApp.info(
+      'Botón editar cantidad manual (${item.producto.nombre})',
+      tag: 'UX_ACCION',
+    );
     final cs = Theme.of(context).colorScheme;
     final ctrl = TextEditingController(text: '${item.cantidad}');
     showDialog<void>(

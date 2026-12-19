@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../datos/modelos/venta.dart';
 import '../../../servicios/sunat/servicio_sunat.dart';
+import '../../../utilidades/registro_app.dart';
 
 /// Pestaña exclusiva de Administrador para aprobar o rechazar
 /// comprobantes (Facturas y Boletas) pendientes de emisión a SUNAT.
@@ -239,7 +240,12 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
   Widget _buildActions(Map<String, dynamic> row, bool ocupado, ColorScheme cs) => Row(
         children: [
           OutlinedButton.icon(
-            onPressed: ocupado ? null : () => _rechazarSolicitud(row),
+            onPressed: ocupado
+                ? null
+                : () {
+                    RegistroApp.info('Botón Rechazar SUNAT', tag: 'UX_ACCION');
+                    _rechazarSolicitud(row);
+                  },
             style: OutlinedButton.styleFrom(foregroundColor: cs.error, side: BorderSide(color: cs.error.withValues(alpha: 0.6))),
             icon: const Icon(Icons.close, size: 18),
             label: const Text('Rechazar'),
@@ -247,7 +253,15 @@ class _TabAprobacionesSunatState extends State<TabAprobacionesSunat> {
           const SizedBox(width: 10),
           Expanded(
             child: FilledButton.icon(
-              onPressed: ocupado ? null : () => _aprobarYEmitir(row),
+              onPressed: ocupado
+                  ? null
+                  : () {
+                      RegistroApp.info(
+                        'Botón Aprobar y Emitir SUNAT',
+                        tag: 'UX_ACCION',
+                      );
+                      _aprobarYEmitir(row);
+                    },
               icon: ocupado
                   ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
                   : const Icon(Icons.check_circle_outline, size: 18),

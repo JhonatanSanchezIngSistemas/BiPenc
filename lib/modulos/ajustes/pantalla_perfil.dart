@@ -8,6 +8,7 @@ import 'package:bipenc/base/tema_controller.dart';
 import 'package:bipenc/servicios/servicio_sesion.dart';
 import 'package:bipenc/servicios/servicio_backend.dart';
 import 'package:bipenc/ui/diseno/tokens.dart';
+import 'package:bipenc/utilidades/registro_app.dart';
 
 class PantallaPerfil extends StatefulWidget {
   const PantallaPerfil({super.key});
@@ -242,7 +243,13 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
               style: TextStyle(color: esquema.onSurfaceVariant),
             ),
             value: temaCtrl.isDarkMode,
-            onChanged: temaCtrl.setDarkMode,
+            onChanged: (val) {
+              RegistroApp.info(
+                'Switch Modo Oscuro / Claro: ${val ? 'Oscuro' : 'Claro'}',
+                tag: 'UX_ACCION',
+              );
+              temaCtrl.setDarkMode(val);
+            },
           ),
         ],
       ),

@@ -1087,7 +1087,12 @@ class _AccionesBoleta extends StatelessWidget {
       children: [
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: anulada ? null : onReimprimir,
+            onPressed: anulada
+                ? null
+                : () {
+                    RegistroApp.info('Botón Imprimir boleta', tag: 'UX_ACCION');
+                    onReimprimir();
+                  },
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 44),
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1099,7 +1104,12 @@ class _AccionesBoleta extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: anulada ? null : onPdf,
+            onPressed: anulada
+                ? null
+                : () {
+                    RegistroApp.info('Botón PDF boleta', tag: 'UX_ACCION');
+                    onPdf();
+                  },
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 44),
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1116,8 +1126,10 @@ class _AccionesBoleta extends StatelessWidget {
               case 'preview':
                 onPreview();
               case 'sunat':
+                RegistroApp.info('Botón Enviar a SUNAT', tag: 'UX_ACCION');
                 onSunat();
               case 'anular':
+                RegistroApp.info('Botón Anular / Baja SUNAT', tag: 'UX_ACCION');
                 onAnular();
             }
           },

@@ -184,6 +184,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
   }
 
   Future<void> _iniciarEscaneoSimple(ProveedorCaja pos) async {
+    RegistroApp.info('Botón Escanear código', tag: 'UX_ACCION');
     final code = await openScanner(context, title: 'Escanear Producto');
     if (code == null || !mounted) return;
 
@@ -505,6 +506,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
         HapticFeedback.lightImpact();
       },
       onDetalleProducto: (p) => _mostrarDetalleProducto(p, pos),
+      onEscanear: () => _iniciarEscaneoSimple(pos),
     );
   }
 
@@ -619,8 +621,6 @@ class _PantallaCajaState extends State<PantallaCaja> {
     return EncabezadoCaja(
       pos: pos,
       isAdmin: isAdmin,
-      modoEscaneoContinuo: _modoEscaneoContinuo,
-      onEscaneoSimple: () => _iniciarEscaneoSimple(pos),
       onModoRafaga: () => _activarModoRafaga(pos),
       onRayito: () => _abrirConsultaRapida(pos),
       onAgregarProducto: () => _abrirAgregarProducto(pos),
@@ -629,6 +629,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
   }
 
   Future<void> _abrirAgregarProducto(ProveedorCaja pos) async {
+    RegistroApp.info('Botón + Producto', tag: 'UX_ACCION');
     try {
       await context.push<bool>('/inventario/nuevo');
     } catch (_) {
@@ -638,6 +639,7 @@ class _PantallaCajaState extends State<PantallaCaja> {
 
   Future<void> _iniciarCobro(BuildContext context, ProveedorCaja pos) async {
     if (!mounted) return;
+    RegistroApp.info('Abrir modal Cobrar', tag: 'UX_ACCION');
     final cs = Theme.of(context).colorScheme;
     final venta = await showModalBottomSheet<Venta>(
       context: context,
@@ -700,7 +702,10 @@ class _PantallaCajaState extends State<PantallaCaja> {
                 backgroundColor: cs.surfaceContainerHighest,
                 foregroundColor: cs.onSurface,
               ),
-              onPressed: () => Navigator.pop(ctx, 'pdf'),
+              onPressed: () {
+                RegistroApp.info('Botón PDF post-venta', tag: 'UX_ACCION');
+                Navigator.pop(ctx, 'pdf');
+              },
               icon: const Icon(Icons.picture_as_pdf, size: 18),
               label: const Text('PDF'),
             ),
@@ -709,7 +714,10 @@ class _PantallaCajaState extends State<PantallaCaja> {
                 backgroundColor: cs.primary,
                 foregroundColor: cs.onPrimary,
               ),
-              onPressed: () => Navigator.pop(ctx, 'thermal'),
+              onPressed: () {
+                RegistroApp.info('Botón Imprimir post-venta', tag: 'UX_ACCION');
+                Navigator.pop(ctx, 'thermal');
+              },
               icon: const Icon(Icons.print, size: 18),
               label: const Text('IMPRIMIR'),
             ),
